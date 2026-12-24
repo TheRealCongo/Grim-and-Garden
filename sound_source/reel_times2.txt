@@ -1,0 +1,16 @@
+Grim & Garden, second sample reel (minutes:seconds)
+
+0:00.0 to 0:12.0   The OLD music B, 12 seconds of it
+0:13.2 to 1:26.0   The NEW music B, all of it once (the second time round starts at about 0:48.1)
+1:27.5 to 1:29.2   Bones: skull, deep and hollow
+1:29.6 to 1:31.3   Bones: thigh bone
+1:31.7 to 1:33.4   Bones: pelvis knock
+1:33.8 to 1:35.5   Bones: jaw, with its little bounce
+1:35.9 to 1:37.6   Bones: ribs, dry clacks
+1:38.0 to 1:39.7   Bones: finger-bone rattle
+1:40.1 to 1:41.8   Bones: loose teeth, shaken
+1:42.2 to 1:44.5   Bones: stick down the spine
+1:45.7 to 1:54.2   The bone groove on its own, as it opens the tune
+
+The single bones are played medium, soft, hard, and turned up a little compared with the music.
+In the reel the new tune rings out; music_b2.ogg repeats without a gap.

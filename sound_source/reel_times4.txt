@@ -1,0 +1,20 @@
+Grim & Garden, fourth reel: smoother effects (minutes:seconds)
+
+0:00.0 old, 0:00.8 new   the private's voice
+0:01.9 old, 0:02.6 new   the wasp's wings
+0:03.7 old, 0:04.8 new   the sergeant's whistle
+0:06.3 old, 0:08.0 new   a falling shell
+0:10.0 old, 0:11.2 new   two things grow together
+0:12.7 old, 0:13.8 new   buying in the menu
+0:15.4 old, 0:16.5 new   the puffball fills up
+0:17.9 old, 0:18.5 new   shovel on iron
+
+0:19.9 to 0:21.9   Shovel on stone, wood, earth
+0:22.2 to 0:25.5   Footsteps on leaves, mud, stone, planks (turned up)
+0:25.8 to 0:33.6   Warnings: turnip, grub, beetle, briarling, bone mole, pallbearer, hog, teapot, butler
+0:33.9 to 0:37.9   Last words: turnip, wasp, private, teapot
+0:38.2 to 0:44.8   World: gate slams, tripwire bells, secret found, a new growth, a cursed relic
+0:45.1 to 0:58.3   Duke Rutabaga, the Widow, General Morell and Count Compost arrive
+0:58.6 to 1:04.8   The descent: the floor cracks, yanked, the hat, landing
+1:05.1 to 1:09.2   Gerald: a sip, the saucer, his hat, his opinion
+1:09.5 to 1:12.9   Menus: move, refused, page, seeds counted (turned up)

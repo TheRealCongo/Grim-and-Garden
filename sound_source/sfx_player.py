@@ -1,0 +1,101 @@
+"""The undertaker."""
+from sfx_core import *
+import effects as first
+
+
+def like(fn, spread):
+    """Another take of an approved sound: same recipe, fresh chance, slightly bigger or smaller."""
+    return lambda r, k: speed(fn(r), 1 + spread * [0, -1, .6, 1][k % 4] + r.uniform(-.01, .01))
+
+
+for nm, fn, sp, w in (("shovel_swing", first.shovel_swing, .06, "every swing of the shovel"), ("shovel_hit_turnip", first.shovel_hit_turnip, .06, "the shovel hits any soft vermin"),
+                      ("hurt", first.hurt, .05, "player.hurt() takes health")):
+    sound(nm, 4, keep=1, when=w, voices=3 if nm == "shovel_hit_turnip" else 1, vol=-5 if nm == "shovel_swing" else 0)(like(fn, sp))
+for nm, w, v in (("scoop_mulch", "a pile of mulch reaches you", 2), ("spray", "spraying starts; repeat every 0.45 s while the button is held", 2), ("play_dead", "you lie down", 1),
+              ("composting", "mulch turns into health while you look dead; repeat while it lasts", 1), ("wax_seal", "earn_seal()", 1), ("gourd_burst", "a gourd lands: _boom() from throw_gourd", 2),
+              ("menu_confirm", "a plank or book entry is chosen", 1)):
+    sound(nm, 1, keep=1, when=w, voices=v, vol=-4 if nm in ("spray", "scoop_mulch") else 0)(None)
+
+
+@sound("shovel_stone", 2, vol=-2, when="the swing meets a rock, a tombstone or a wall")
+def _(r, k):
+    return mix(.6, (0, metal(r, 1050 + 90 * k, .30, .75), 0), (0, stone(r, 390 - 30 * k), 1), (0, plank(r, 210, .06), -8), (.02, crumbs(r, .35, 26, 1500, 6000), -9), (.045, metal(r, 1700, .08), -12))
+
+
+@sound("shovel_wood", 2, vol=-2, when="the swing meets a root, a coffin, a crate or a fence of planks")
+def _(r, k):
+    return mix(.6, (0, plank(r, 165 + 25 * k, .17, .8), 0), (.004, env(band(white(r, .05), 700, 4500), (0, 1), (.2, .4), (1, 0)), -7), (0, metal(r, 780, .09, .6), -13), (.06, creak(r, .2, [60, 35, 20], .7), -13), (.03, crumbs(r, .3, 16, 1200, 4500), -14))
+
+
+@sound("shovel_earth", 2, vol=-3, when="the swing meets an earth bank, or digs up a plant")
+def _(r, k):
+    return mix(.7, (0, thud(140 - 12 * k, 75, .2, 36, 24), 0), (0, air(r, .16, [(0, 1700), (1, 600)], .7, (0, 0), (.04, 1), (1, 0)), 0), (.02, crumbs(r, .55, 80, 700, 4800), -3), (.0, metal(r, 1250, .07, .5), -15))
+
+
+@sound("shovel_iron", 2, vol=-3, when="the swing meets iron: a gate, a fence, an iron dummy")
+def _(r, k):
+    rust = crumbs(r, .4, 40, 1500, 6500); hinge = creak(r, .22, [70, 38, 22], .55)
+    return mix(1.1, (0, sheet(r, 330 + 35 * k, .5, .7, .7), 0), (0, metal(r, 610 + 45 * k, .22, .7), -5), (0, thud(180, 100, .12, 40, 28), -2), (.015, rust, -9), (.10, hinge, -12), (.09, ticks(r, .3, [0, .05, .11, .15], 2200, 3600, .03), -14))
+
+
+def step(ground):
+    def make(r, k):
+        heel, toe = 0, r.uniform(.055, .085)
+        side = [0, 1, .35, .7][k]                          # left and right foot, neither quite the same
+        if ground == "earth":
+            return mix(.35, (heel, thud(120 - 14 * side, 70, .09, 40, 45), -3), (heel, air(r, .10, [(0, 900 + 300 * side), (1, 500)], .8, (0, 0), (.1, 1), (1, 0)), -2),
+                       (.01, crumbs(r, .2, 22, 1100, 5200), 0), (toe, crumbs(r, .12, 14, 1600, 6000), -3))
+        if ground == "mud":
+            y = mix(.45, (heel, squelch(r, .13, 700 + 120 * side, 260), 0), (heel, thud(130, 75, .08, 40, 45), -5), (.11, squelch(r, .10, 420, 900 + 200 * side), -4))
+            drops(r, y, .08, .3, 5, 700, 1700, .10 * np.abs(y).max()); return y
+        if ground == "stone":
+            return mix(.35, (heel, stone(r, 330 + 60 * side, .03), 0), (heel, plank(r, 190, .05, .5), -2), (toe, stone(r, 520 + 60 * side, .02), -7), (.01, crumbs(r, .16, 7, 1800, 5500), -10))
+        if ground == "planks":
+            y = mix(.4, (heel, plank(r, 112 + 22 * side, .13, .35), 0), (toe, plank(r, 150 + 20 * side, .09, .5), -6))
+            return y + mix(.4, (.06, creak(r, .22, [22, 34, 18], 1.1), -15 if k % 2 else -11)) 
+        return mix(.35, (heel, stone(r, 760 + 90 * side, .035), 0), (heel, plank(r, 230, .04, .7), -4), (toe, stone(r, 1050, .025), -5), (.015, metal(r, 2300, .05, .5), -17))
+    return make
+
+
+for g, w in (("earth", "leaves, soil and trails (litter, garden, roots, trench, parade)"), ("mud", "ponds and wet ground (any pond tile, fungal, grave)"), ("stone", "stone and bone (bones, crypt, powder)"),
+             ("planks", "wooden boards (bunks, start shafts)"), ("tile", "glazed tile (ward, the Widow's chapel)")):
+    sound("step_" + g, 4, db=-29, voices=2, pitch=.06, when="a footstep on " + w + ", about every 0.33 s of walking", room_=(.10, .25))(step(g))
+
+
+@sound("dash", 2, vol=-4, voices=1, when="the dash starts (0.18 s)")
+def _(r, k):
+    return mix(.5, (0, whoosh(r, .30, 380, 1500 + 200 * k, .3, .5), 0), (0, env(tf_noise(r, .28, lambda t, f: bump(f, 650, .7)) * np.clip(1 + slow_noise(r, int(.28 * SR), 42), 0, 3), (0, 0), (.2, 1), (1, 0)), -3),
+               (.0, crumbs(r, .2, 24, 900, 4500), -6), (.19, crumbs(r, .2, 18, 1100, 5000), -7), (.19, thud(130, 80, .08, 40, 40), -8))
+
+
+@sound("get_up", 1, vol=-3, voices=1, when="you let go of Play Dead and rise (0.35 s)")
+def _(r, k):
+    return mix(.75, (0, throat(r, .36, [(0, 92), (.5, 135), (1, 108)], ["mm", "uh", "mm"], 1.05, .16, .35, 32), 0), (.02, air(r, .33, [(0, 500), (1, 1300)], .7, (0, 0), (.5, 1), (1, 0)), -4),
+               (.05, crumbs(r, .5, 46, 1200, 6000), -4), (.12, ticks(r, .2, [0, .035, .09], 900, 1500, .02), -5), (.38, plank(r, 240, .04), -11))
+
+
+@sound("satchel_full", 1, vol=-3, voices=1, when="the pack becomes overfull (bloated turns true)")
+def _(r, k):
+    d = .55
+    belch = throat(r, d, [(0, 75), (.3, 98), (1, 58)], ["oh", "uh", "oo"], 1.25, .08, .9, 24)
+    return mix(1.0, (.08, belch, 0), (0, creak(r, .2, [40, 90], .55), -8), (.55, air(r, .35, [(0, 1600), (1, 700)], .5, (0, 0), (.1, 1), (1, 0)), -10), (.0, plank(r, 300, .04, .3), -8))
+
+
+@sound("spray_empty", 1, vol=-4, voices=1, when="the spray button is pressed with an empty pack")
+def _(r, k):
+    c = lambda q: ticks(r, .06, [0], 1300 * q, 1500 * q, .02)
+    return mix(.6, (0, c(1), 0), (.03, air(r, .09, [(0, 3500), (1, 2200)], .5), -8), (.15, c(1.06), -2), (.18, air(r, .13, [(0, 2600), (1, 900)], .5), -8), (.33, bubble(r, 420, .06, .9), -8))
+
+
+@sound("gourd_throw", 1, vol=-3, voices=1, when="throw_gourd(): the gourd leaves your hand (it flies 0.5 s)")
+def _(r, k):
+    spin = whoosh(r, .46, 420, 900, .45, .35); spin = spin * (1 + .7 * sway(13, len(spin), r))
+    return mix(.75, (0, throat(r, .13, [(0, 120), (1, 95)], ["uh", "mm"], 1.05, .2, .2), -3), (.04, spin, 0), (.02, fizz(r, .5), -9), (0, plank(r, 260, .05, .3), -8))
+
+
+@sound("death", 1, voices=1, when="world.finish('lost'): the undertaker is buried for good", room_=(.3, .7))
+def _(r, k):
+    lid = mix(.9, (0, plank(r, 92, .30, .5), 0), (0, plank(r, 141, .2, .7), -3), (.07, plank(r, 98, .2, .4), -9))
+    sigh = throat(r, 1.1, [(0, 122), (.15, 128), (1, 58)], ["ah", "uh", "oo", "mm"], 1.05, .25, .15, shape=((0, 0), (.1, 1), (.5, .6), (1, 0)))
+    y = mix(3.3, (0, thud(140, 55, .5, 26, 10), 2), (0, sigh, -2), (.95, creak(r, .5, [14, 26, 44], 1.4), -9), (1.45, lid, 3), (1.8, crumbs(r, .4, 60, 500, 3000), -3), (2.15, crumbs(r, .35, 50, 500, 2600), -6))
+    return y

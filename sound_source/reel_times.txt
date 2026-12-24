@@ -1,0 +1,17 @@
+Grim & Garden sample reel (minutes:seconds)
+
+0:00.0 to 0:36.2   Music A: crooked music-box waltz
+0:37.2 to 1:14.7   Music B: banjo, upright bass, bones and singing saw
+1:16.2 to 1:16.6   Effect 1: Shovel swing
+1:17.4 to 1:17.9   Effect 2: Shovel hits a turnip (wet thunk)
+1:18.7 to 1:19.6   Effect 3: Scooping mulch
+1:20.4 to 1:21.2   Effect 4: Spray
+1:22.0 to 1:24.6   Effect 5: Play Dead: falls over, hat lands, a last little sigh
+1:25.4 to 1:28.0   Effect 6: Composting: bubbling, growing, healed
+1:28.8 to 1:29.4   Effect 7: Getting hurt
+1:30.2 to 1:31.8   Effect 8: Wax seal earned: stamp and small bells
+1:32.6 to 1:34.1   Effect 9: Gourd Grenade bursts
+1:34.9 to 1:35.3   Effect 10: Menu confirm: knock on a coffin lid
+
+In the reel each tune plays once and rings out. In the game files (music_a.ogg, music_b.ogg)
+the ringing end is folded into the start, so they repeat without a gap.
