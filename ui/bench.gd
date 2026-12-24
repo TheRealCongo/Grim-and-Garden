@@ -1,0 +1,273 @@
+extends Control
+## The potting bench: heirloom seeds buy lasting upgrades, and you choose where to dig next. After a run and from the title.
+
+signal dig
+signal leave
+
+const Ink := preload("res://ui/ink.gd")
+const Plank := preload("res://ui/plank.gd")
+const Ware := preload("res://ui/ware.gd")
+const Dig := preload("res://ui/dig.gd")
+const Tag := preload("res://ui/tag.gd")
+const Difficulty := preload("res://ui/difficulty.gd")
+const LedgerBook := preload("res://ui/ledger_book.gd")
+const Wardrobe := preload("res://ui/wardrobe.gd")
+const Ledger := preload("res://ledger.gd")
+const Content := preload("res://content.gd")
+
+const JAR := Vector2(960, 18)
+const BUY := Rect2(878, 604, 364, 88)
+
+var progress: RefCounted
+var last := ""  # one line on the run before, or empty
+var waiting := false  # a run is still going, so nothing may be bought
+var wares := []
+var digger: Dig
+var back: Plank
+var ledger := Tag.new("The Ledger", Rect2(948, 470, 146, 46), 0.015)
+var wardrobe := Tag.new("The Wardrobe", Rect2(1100, 470, 154, 46), -0.02)
+var shelves: Tag = null  # to the hardcore shelves and back; only from the title, and only once there are some
+var picked: Control  # what the writing below is about
+var _seeds: Array[Dictionary] = []  # on their way from the jar to the shelf
+var _shown_seeds := 0.0  # the count runs down instead of jumping
+var _word := ""  # what just happened
+var _word_left := 0.0
+var _no := 0.0  # the Buy button shakes its head
+var _over := Control.new()  # drawn above the shelves
+
+
+func _init(the_progress: RefCounted, the_last := "", is_waiting := false) -> void:
+	progress = the_progress
+	last = the_last
+	waiting = is_waiting
+	_shown_seeds = progress.seeds
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var ids: Array = progress.UPGRADES.keys()
+	for i in ids.size():
+		var ware := Ware.new(ids[i], progress, Rect2(20 + i % 4 * 212, [99, 323][i / 4], 204, 224), [-0.035, 0.026, -0.017, 0.035][(i + i / 4) % 4])
+		ware.pressed.connect(_ware_pressed.bind(ware))
+		add_child(ware)
+		ware.twin = (i + i / 4) % 2 == 1  # nor the ones above each other
+		wares.append(ware)
+	digger = Dig.new(progress, "Dig a new Grave" if not waiting else "Back to your Grave", Rect2(944, 126, 312, 334), -0.012, waiting)
+	digger.dug.connect(func(): dig.emit() if waiting else Difficulty.ask(self, progress, dig.emit))
+	add_child(digger)
+	ledger.pressed.connect(func(): _look_at(LedgerBook.new(), ledger))
+	add_child(ledger)
+	wardrobe.pressed.connect(func(): _look_at(Wardrobe.new(), wardrobe))
+	wardrobe.fresh = func(): return Ledger.fresh.size()
+	add_child(wardrobe)
+	if last == "" and not waiting and (progress.difficulty == "hardcore" or (progress.path != "" and FileAccess.file_exists(progress.hardcore_path))):
+		shelves = Tag.new("", Rect2(640, 30, 270, 48), -0.012)
+		shelves.pressed.connect(_change_shelves)
+		add_child(shelves)
+		_name_shelves()
+	back = Plank.new("Back", Rect2(1096, 526, 152, 54), 0.03)
+	back.pressed.connect(leave.emit)
+	add_child(back)
+	_over.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_over.mouse_filter = MOUSE_FILTER_IGNORE
+	_over.draw.connect(_draw_over)
+	add_child(_over)
+	var affordable := wares.filter(func(ware): return can_buy(ware.id))
+	picked = affordable[0] if not affordable.is_empty() and not waiting else digger
+	picked.grab_focus()
+
+
+## The ledger or the wardrobe, instead of everything here.
+func _look_at(what: Control, from: Control) -> void:
+	var here := get_children().filter(func(child): return child.visible)
+	for child in here:
+		child.hide()
+	add_child(what)
+	what.leave.connect(func():
+		what.queue_free()
+		for child in here:
+			child.show()
+		from.grab_focus())
+
+
+## Hardcore has shelves of its own.
+func _change_shelves() -> void:
+	progress.choose("medium" if progress.difficulty == "hardcore" else "hardcore")
+	Ledger.difficulty = progress.difficulty
+	Ledger.save_file()
+	digger.shown = progress.strata
+	_name_shelves()
+
+
+func _name_shelves() -> void:
+	shelves.label = "to the usual shelves" if progress.difficulty == "hardcore" else "to the hardcore shelves"
+
+
+func can_buy(id: String) -> bool:
+	return progress.price(id) > 0 and progress.price(id) <= progress.seeds
+
+
+func _ware_pressed(ware: Ware) -> void:
+	if not ware.only_picked():
+		buy(ware)
+
+
+func buy(ware: Ware) -> void:
+	var price: int = progress.price(ware.id)
+	if not waiting and progress.buy(ware.id):
+		ware.stamp = 1.0
+		Ink.sound("menu_buy")
+		for i in mini(price, 24):
+			_seeds.append({"wait": i * 0.022, "way": 0.0, "to": ware.position + Vector2(102, 90), "bend": randf_range(-90, 60)})
+		_say("Yours for good." if progress.price(ware.id) > 0 else "Yours for good, and there is no more of it.")
+		return
+	_say("Finish the grave you are in first." if waiting else "You have all there is of it." if price == 0 else "Not enough seeds. Every grave holds a few more.")
+	ware.shudder = 1.0
+	Ink.sound("menu_refused")
+	_no = 1.0
+
+
+func _say(text: String) -> void:
+	_word = text
+	_word_left = 2.6
+
+
+func _input(event: InputEvent) -> void:
+	Ink.notice(event)
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		Ink.sound("menu_back")
+		leave.emit()
+	elif event.is_action_pressed("restart") and not event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		dig.emit()
+
+
+## The Buy button in the bottom bar is for the mouse; it stays out of the way of the arrow keys.
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and BUY.has_point(event.position):
+		if picked is Ware:
+			buy(picked)
+		elif picked == digger:
+			digger._pressed()
+		elif picked is Tag:
+			picked.pressed.emit()
+		else:
+			leave.emit()
+
+
+func _process(delta: float) -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus != null and focus != picked and focus.get_parent() == self:
+		picked = focus
+		_word_left = 0.0
+	_word_left = maxf(_word_left - delta, 0.0)
+	_no = move_toward(_no, 0.0, delta * 2.5)
+	_shown_seeds = move_toward(_shown_seeds, progress.seeds, delta * maxf(18.0, absf(_shown_seeds - progress.seeds) * 4.0))
+	for flying in _seeds.duplicate():
+		flying.wait -= delta
+		if flying.wait <= 0.0:
+			flying.way += delta * 2.4
+			if flying.way >= 1.0:
+				_seeds.erase(flying)
+	queue_redraw()
+	_over.queue_redraw()
+
+
+## What all levels of an upgrade add up to. The rules themselves are in player.gd; test_rules.gd compares the two.
+static func total(id: String, level: int) -> String:
+	var late := maxi(level - 3, 0)
+	match id:
+		"coat": return "+%d" % (5 * level + 7 * late)
+		"blade": return "+%d%%" % (5 * level + 5 * late)
+		"gut": return "+%d%%" % (10 * level)
+		"satchel": return "+%d" % (10 * level)
+		"corpse": return "+%d%%" % (12 * level)
+		"boots": return "+%d%%" % (3 * level)
+		"map": return "marked" if level > 0 else "blank"
+	return "2 relics" if level > 0 else "empty"
+
+
+func _draw() -> void:
+	Ink.draw(self, "bench_back", Vector2.ZERO)
+	Ink.poster(self, "The Potting Bench" if progress.difficulty != "hardcore" else "Hardcore shelves", Vector2(34, 66), 50)
+	if last != "":
+		Ink.write(self, last, Vector2(560, 52), Ink.fitting(last, 340, 20))
+	Ink.draw(self, "seed_jar", JAR)
+	Ink.poster(self, str(roundi(_shown_seeds)), JAR + Vector2(94, 72), 60, Ink.BONE)
+	var beside := JAR.x + 110.0 + Ink.width(str(roundi(_shown_seeds)), 60, Ink.tall)
+	Ink.write(self, "heirloom", Vector2(beside, 66), 21, Ink.BONE)
+	Ink.write(self, "seeds", Vector2(beside, 88), 21, Ink.BONE)
+	Ink.write(self, "dig", Vector2(946 + Ink.hint(self, "restart", Vector2(938, 552), 29), 559), 20, Ink.BONE)
+	Ink.hint(self, "back", Vector2(1040, 552), 29)
+	_draw_bar()
+
+
+## The writing in the ink below: what is picked, what it does now, what it would do next, and what that costs.
+func _draw_bar() -> void:
+	var title := ""
+	var text := ""
+	var button := ""
+	var action := "take"
+	var able := true
+	if picked is Ware:
+		var info: Dictionary = progress.UPGRADES[picked.id]
+		var level: int = progress.level(picked.id)
+		var price: int = progress.price(picked.id)
+		title = info.name
+		text = ("Each level: " if info.levels > 1 else "") + info.text
+		able = can_buy(picked.id) and not waiting
+		button = "Full" if price == 0 else "Buy for %d" % price
+		Ink.tally(self, Vector2(42, 700), level, info.levels, Ink.OCHRE, 15.0)
+		Ink.write(self, "level %d of %d" % [level, info.levels], Vector2(56 + info.levels * 15, 702), 19, Ink.PALE)
+		var prices: Array = progress.UPGRADES.keys().map(progress.price).filter(func(what): return what > 0)
+		if not prices.is_empty() and prices.min() > progress.seeds:
+			Ink.write(self, "Wax seals and secrets bring seeds.", Vector2(170 + info.levels * 15, 702), 19, Ink.OCHRE)
+		var now := total(picked.id, level)
+		if price == 0:
+			Ink.poster(self, now, Vector2(664, 666), 60, Ink.BONE, true)
+		else:
+			var next := total(picked.id, level + 1)
+			var small := Ink.fitting(now, 120, 40, Ink.tall)
+			Ink.poster(self, now, Vector2(556 - Ink.width(now, small, Ink.tall), 662), small, Ink.PALE)
+			Ink.draw(self, "arrow", Vector2(570, 628), 1.0)
+			Ink.poster(self, next, Vector2(664, 668), Ink.fitting(next, 190, 62, Ink.tall), Ink.BONE)
+	elif picked == digger:
+		var strata: Dictionary = Content.STRATA[digger.shown]
+		title = strata.name
+		text = strata.boss_name + " is waiting there" if digger.is_open() else digger.need()
+		button = "Dig" if digger.is_open() else "Locked"
+		able = digger.is_open()
+	elif picked is Tag:
+		title = "The Ledger" if picked == ledger else "The Wardrobe" if picked == wardrobe else "Other shelves"
+		text = "Everything you have ever done down there, in ink" if picked == ledger else "%d of %d pieces are yours" % [Ledger.TREATS.keys().filter(Ledger.has).size(), Ledger.TREATS.size()] if picked == wardrobe else "Hardcore keeps its seeds and upgrades apart from the rest"
+		button = "Open" if picked != shelves else "Change"
+	else:
+		title = "Enough for today"
+		text = "Your seeds and upgrades are kept"
+		button = "Back"
+	Ink.poster(self, title, Vector2(36, 634), 38, Ink.OCHRE)
+	if _word_left > 0.0:
+		text = _word
+	Ink.write(self, text, Vector2(38, 670), Ink.fitting(text, 400 if picked is Ware else 800, 20), Ink.BONE)
+	var over := BUY.has_point(get_local_mouse_position())
+	draw_set_transform(BUY.get_center(), -0.012 + _no * sin(_no * 40.0) * 0.04, Vector2.ONE * (1.03 if over else 1.0))
+	var box := Rect2(-BUY.size / 2.0, BUY.size)
+	Ink.strip(self, "coffin_lit" if able else "coffin_dull", box, 62)
+	var color := Ink.BONE if able else Ink.INK
+	var wide := Ink.width(button, 32, Ink.tall)
+	Ink.hint(self, action, Vector2(-wide / 2.0 - 54, 0), 34)
+	Ink.write(self, button, Vector2(-wide / 2.0 + 2, 11), 32, color, Ink.tall)
+	if button.begins_with("Buy"):
+		Ink.draw(self, "seed", Vector2(wide / 2.0 + 12, -18), 1.15)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_over() -> void:
+	for flying in _seeds:
+		if flying.wait <= 0.0:
+			var way := ease(flying.way, -1.8)
+			var at: Vector2 = (JAR + Vector2(38, 40)).lerp(flying.to, way) + Vector2(0, (flying.bend - 40.0) * sin(way * PI))
+			_over.draw_set_transform(at, way * 9.0)
+			Ink.draw(_over, "seed", Vector2(-13, -16))
+	_over.draw_set_transform(Vector2.ZERO)

@@ -1,0 +1,401 @@
+extends Control
+## Coffins in the earth on the left, a nailed-up page on the right. The pause screen, and the title's settings. The settings and
+## the controls have more to say than one page holds: paper labels along the top turn to the rest.
+
+signal chose(what: String)
+
+const Ink := preload("res://ui/ink.gd")
+const Plank := preload("res://ui/plank.gd")
+const Entry := preload("res://ui/entry.gd")
+const Stroke := preload("res://ui/slider.gd")
+const Choice := preload("res://ui/choice.gd")
+const Binding := preload("res://ui/binding.gd")
+const Tag := preload("res://ui/tag.gd")
+const Cell := preload("res://ui/cell.gd")
+const Settings := preload("res://ui/settings.gd")
+const Keys := preload("res://keys.gd")
+const Content := preload("res://content.gd")
+
+const PAGE := Vector2(536, 58)
+const LEFT := 584.0  # where the writing on the page begins
+const WIDE := 556.0
+const MIDDLE := 862.0
+const MOVES := {"up": "Walk up", "down": "Walk down", "left": "Walk left", "right": "Walk right", "walk": "Walk", "aim": "Aim", "shovel": "Shovel", "dash": "Dash", "scoop": "Scoop mulch",
+	"spray": "Spray mulch", "play_dead": "Play dead", "use": "Take, open", "throw": "Throw a gourd", "turn": "Turn the view", "turn_back": "Turn it back", "pause": "Pause"}
+const TABS := {"settings": {"picture": "Picture", "screen": "Screen", "sound": "Sound", "playing": "Playing"}, "controls": {"keys": "Keyboard and mouse", "pad": "Controller"}}
+const TOP := 224.0  # where the first line of a page stands
+const STEP := 50.0
+const PATIENCE := 8.0  # seconds a line waits for its new button
+const CELL := 46.0  # a place in the table of what you carry
+const HEADINGS := {"carry": "What you carry", "controls": "Controls", "settings": "Settings", "abandon": "Give up this grave?"}
+
+var title := ""
+var player: Node2D  # whose belongings to list, or null on the title
+var page := ""
+var first := ""  # the page it opens on
+var planks := {}  # choice -> its button
+var tabs := {}  # tab -> its label
+var lines := {}  # tab -> what stands on it
+var open_tab := {"settings": "picture", "controls": "keys"}  # page -> its tab
+var may_restart := false  # there is no run to lose
+var again: Control  # the button for it
+var answers := []
+var cells := []  # the table of what you carry
+var _headings := []  # [what, first cell, cell after the last, where]
+var _asking: Binding = null  # the line that waits for a new button
+var _asked := 0.0  # for how long already
+var _said := ""  # what became of the last change
+
+
+func _init(heading: String, choices: Dictionary, first_page: String, whose: Node2D = null) -> void:
+	title = heading
+	player = whose
+	first = first_page
+	for what: String in choices:
+		var i := planks.size()
+		var plank := Plank.new(choices[what], Rect2([128, 146, 122, 140][i % 4], 170 + i * 74, 246, 62), [-0.03, 0.025, -0.015, 0.03][i % 4])
+		plank.pressed.connect(_choose.bind(what))
+		add_child(plank)
+		planks[what] = plank
+	for of: String in TABS:
+		var wide: float = 540.0 / TABS[of].size()
+		for tab: String in TABS[of]:
+			tabs[tab] = Tag.new(TABS[of][tab], Rect2(592 + (wide + 1.0) * lines.size() if of == "settings" else 592 + (wide + 1.0) * (lines.size() - 4), 168, wide - 6.0, 38), [-0.012, 0.01, -0.006, 0.014][lines.size() % 4])
+			tabs[tab].pressed.connect(show_tab.bind(tab))
+			add_child(tabs[tab])
+			lines[tab] = []
+	_fill_settings()
+	_fill_controls()
+	if player != null:
+		_fill_carry()
+	for line in [["No, keep digging", "no"], ["Yes, bury me", "bury"]]:
+		var answer := Plank.new(line[0], Rect2(740, 380 + answers.size() * 82, 290, 66), [0.02, -0.025][answers.size()])
+		answer.finger = Ink.INK
+		answer.pressed.connect(_answer.bind(line[1]))
+		add_child(answer)
+		answers.append(answer)
+	for list: Array in [planks.values(), answers]:  # up and down go round; left and right change sides
+		for i in list.size():
+			list[i].ready.connect(func():
+				list[i].focus_neighbor_top = list[i].get_path_to(list[i - 1])
+				list[i].focus_neighbor_bottom = list[i].get_path_to(list[(i + 1) % list.size()]), CONNECT_DEFERRED)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	turn_to(first)
+	planks.values()[0].grab_focus()
+
+
+func turn_to(what: String) -> void:
+	page = what
+	_stop_asking()
+	_said = ""
+	for of: String in TABS:
+		for tab: String in TABS[of]:
+			tabs[tab].visible = page == of
+			for line: Control in lines[tab]:
+				line.visible = page == of and open_tab[of] == tab
+	again.visible = again.visible and may_restart and Settings.needs_restart()
+	for answer in answers:
+		answer.visible = page == "abandon"
+	for cell in cells:
+		cell.visible = page == "carry"
+
+
+func show_tab(tab: String) -> void:
+	open_tab[page] = tab
+	turn_to(page)
+
+
+func _choose(what: String) -> void:
+	if HEADINGS.has(what):
+		turn_to(what)
+		if TABS.has(what):
+			lines[open_tab[what]][0].grab_focus()
+		elif what == "abandon":
+			answers[0].grab_focus()
+		elif what == "carry":
+			cells[0].grab_focus()
+	else:
+		chose.emit(what)
+
+
+# ---------------------------------------------------------------- what stands on the pages
+
+func _put(tab: String, line: Control) -> void:
+	add_child(line)
+	lines[tab].append(line)
+
+
+func _next_box(tab: String) -> Rect2:
+	return Rect2(600, TOP + lines[tab].size() * STEP, 540, 44)
+
+
+func _add_choice(tab: String, label: String, now: Callable, turned: Callable) -> void:
+	var choice := Choice.new(label, _next_box(tab))
+	choice.now = now
+	choice.turned = turned
+	_put(tab, choice)
+
+
+## One of the choices the settings list themselves.
+func _add_pick(tab: String, label: String, what: String) -> void:
+	var all: Dictionary = Settings.CHOICES[what]
+	_add_choice(tab, label, func() -> String: return all[Settings.now[what]], func(step: int): Settings.change(what, _after(all.keys(), Settings.now[what], step)))
+
+
+func _add_slider(tab: String, label: String, what: String) -> void:
+	var slider := Stroke.new(label, _next_box(tab))
+	slider.least = Settings.RANGES[what][0]
+	slider.most = Settings.RANGES[what][1]
+	slider.value = func() -> float: return Settings.now[what]
+	slider.slid = func(to: float): Settings.change(what, to)
+	_put(tab, slider)
+
+
+func _add_tick(tab: String, label: String, what: String) -> void:
+	var entry := Entry.new(label, _next_box(tab))
+	entry.ticked = func() -> bool: return Settings.now[what]
+	entry.pressed.connect(func(): Settings.change(what, not Settings.now[what]))
+	_put(tab, entry)
+
+
+static func _after(all: Array, one: Variant, step: int) -> Variant:
+	return all[posmod(all.find(one) + step, all.size())]
+
+
+func _fill_settings() -> void:
+	_add_pick("picture", "Graphics", "graphics")
+	_add_slider("picture", "Resolution", "resolution")
+	_add_slider("picture", "Brightness", "brightness")
+	_add_choice("picture", "Graphics engine", func() -> String: return Settings.CHOICES.engine[Settings.now.engine], func(step: int): Settings.pick_engine(_after(Settings.CHOICES.engine.keys(), Settings.now.engine, step)); turn_to(page))
+	if Settings.cards().size() > 1:
+		_add_choice("picture", "Graphics card", func() -> String: return "Automatic" if Settings.now.card == "" else Settings.now.card, func(step: int): Settings.pick_card(_after([""] + Settings.cards(), Settings.now.card, step)); turn_to(page))
+	again = Plank.new("Restart now", Rect2(770, 524, 200, 48), -0.015)
+	again.finger = Ink.INK
+	again.pressed.connect(Settings.restart)
+	_put("picture", again)
+	_add_pick("screen", "Screen", "screen")
+	if DisplayServer.get_screen_count() > 1:
+		_add_choice("screen", "Monitor", func() -> String: return _monitor(Settings.now.monitor), func(step: int): Settings.change("monitor", _after(range(DisplayServer.get_screen_count()), mini(Settings.now.monitor, DisplayServer.get_screen_count() - 1), step)))
+	_add_pick("screen", "Frame limit", "frames")
+	_add_tick("screen", "Wait for the screen (VSync)", "vsync")
+	_add_tick("screen", "Show frames per second", "fps")
+	_add_choice("sound", "Output device", func() -> String: return Settings.now.output, func(step: int): Settings.change("output", _after(AudioServer.get_output_device_list(), Settings.now.output, step)))
+	for line in [["Game volume", "Master"], ["Music", "Music"], ["Effects", "Effects"], ["Surroundings", "Surroundings"], ["Menus", "Menus"]]:
+		_add_slider("sound", line[0], line[1])
+	_add_tick("sound", "Mute when you click away", "quiet_away")
+	_add_slider("playing", "Shake when things hit", "shake")
+	for line in [["To play dead", "play_dead"], ["To scoop", "scoop"], ["To spray", "spray"]]:
+		_add_pick("playing", line[0], line[1])
+	_add_tick("playing", "Pause when you click away", "pause_away")
+
+
+static func _monitor(number: int) -> String:
+	number = mini(number, DisplayServer.get_screen_count() - 1)
+	var wide := DisplayServer.screen_get_size(number)
+	return "%d  (%d x %d)" % [number + 1, wide.x, wide.y]
+
+
+func _fill_controls() -> void:
+	for side: String in ["keys", "pad"]:
+		var actions: Array = Keys.DEFAULTS[side].keys()
+		var rows := ceili(actions.size() / 2.0)
+		for i in actions.size():
+			var line := Binding.new(actions[i], MOVES[actions[i]], side, Rect2(596 + 276 * (i / rows), 216 + (i % rows) * 45, 262, 42))
+			line.pressed.connect(_ask.bind(line))
+			_put(side, line)
+		var reset := Plank.new("Reset to default", Rect2(755, 534, 220, 46), 0.015)
+		reset.finger = Ink.INK
+		reset.pressed.connect(func():
+			Keys.reset(side)
+			Settings.save_file()
+			_said = "Everything is back where it was.")
+		_put(side, reset)
+
+
+# ---------------------------------------------------------------- a new button
+
+func _ask(line: Binding) -> void:
+	_said = ""
+	if Keys.STICKS.has(line.action):  # there are only two of them
+		_give(line, "left stick" if Keys.chosen.pad[line.action] == "right stick" else "right stick")
+		return
+	_stop_asking()
+	_asking = line
+	_asked = 0.0
+	line.waiting = true
+
+
+func _stop_asking() -> void:
+	if _asking != null:
+		_asking.waiting = false
+	_asking = null
+
+
+func _give(line: Binding, code: String) -> void:
+	var other := Keys.put(line.side, line.action, code)
+	Settings.save_file()
+	line.kick = 1.0
+	_said = "" if other == "" else "%s had that one. The two have traded places." % MOVES[other]
+	Ink.sound("menu_confirm")
+
+
+## Everything that is pressed while a line waits is an answer to it.
+func _hear(event: InputEvent) -> void:
+	if event is InputEventMouseMotion or not (event.is_pressed() or event is InputEventJoypadMotion):
+		return
+	get_viewport().set_input_as_handled()
+	if event is InputEventKey and event.physical_keycode == KEY_ESCAPE:
+		Ink.sound("menu_back")
+		_stop_asking()
+		return
+	var code := Keys.read(event)
+	if code == "" or Keys.is_pad(code) != (_asking.side == "pad"):
+		return
+	var line := _asking
+	_stop_asking()
+	_give(line, code)
+
+
+func _answer(what: String) -> void:
+	if what == "bury":
+		chose.emit("abandon")
+	else:
+		_step_back()
+
+
+## From the page back to the coffins. False when we were there already.
+func _step_back() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus in planks.values() or focus == null:
+		return false
+	planks[page].grab_focus()
+	if page == "abandon":
+		turn_to(first)
+	return true
+
+
+func _input(event: InputEvent) -> void:
+	Ink.notice(event)
+	if _asking != null:
+		_hear(event)
+		return
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		Ink.sound("menu_back")
+		if not _step_back():
+			chose.emit("close")
+
+
+func _process(delta: float) -> void:
+	if _asking != null:
+		_asked += delta
+		if _asked > PATIENCE:
+			_stop_asking()
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Ink.INK, 0.55))
+	Ink.draw(self, "earth", Vector2.ZERO)
+	Ink.draw(self, "sheet", PAGE)
+	Ink.poster(self, title, Vector2(214, 122), 62, Ink.BONE, true)
+	Ink.poster(self, HEADINGS[page], Vector2(MIDDLE, 142), 42, Ink.INK, true)
+	match page:
+		"carry": _draw_carry()
+		"settings", "controls": _draw_tabs()
+		"abandon":
+			var hardcore: bool = player.world.progress.difficulty == "hardcore"
+			Ink.write_column(self, "One life. Seeds, upgrades and keys are gone with it.\nThe ledger and the wardrobe are kept." if hardcore else "The run ends here. Growths and relics rot away.\nThe seeds you found are yours to keep.", Vector2(MIDDLE, 210), 500, 23)
+
+
+## Which label is turned up, and a word below the lines.
+func _draw_tabs() -> void:
+	var tab: Control = tabs[open_tab[page]]
+	draw_polyline(PackedVector2Array([Vector2(tab.position.x + 10, 209), Vector2(tab.position.x + tab.size.x * 0.5, 211), Vector2(tab.position.x + tab.size.x - 8, 208)]), Ink.BLOOD, 4.0, true)
+	var word := _said
+	match open_tab[page]:
+		"picture":
+			if Settings.failed != "":
+				word = "%s did not start on this PC, so it is OpenGL again." % Settings.CHOICES.engine[Settings.failed]
+			elif Settings.needs_restart():
+				word = "This needs a restart." if again.visible else "This changes the next time the game starts."
+			elif Settings.now.engine != "opengl":
+				word = "Now on: %s" % RenderingServer.get_video_adapter_name()
+		"keys":
+			word = word if word != "" else "Esc always pauses. Arrows and Enter always work here."
+		"pad":
+			word = word if word != "" else "In menus A and B always work."
+	Ink.write_middle(self, word, Vector2(MIDDLE, 608), Ink.fitting(word, 540, 19))
+
+
+## A table of everything there is to have, each kind under its heading.
+func _fill_carry() -> void:
+	var found: Array = Content.RELICS.keys() + Content.CURSED.keys()
+	_add_cells("Grown on you", Content.MUTATIONS.keys(), Vector2(LEFT, 192), player.mutations)
+	_add_cells("Found", found, Vector2(LEFT, 262), player.relics)
+	_add_cells("Two that work together", Content.SYNERGIES.keys(), Vector2(LEFT + 7 * CELL, 332), player.synergies)
+	_add_cells("From the potting bench", player.world.progress.UPGRADES.keys(), Vector2(LEFT, 402), [])
+	for cell in cells.slice(0, Content.MUTATIONS.size()):
+		cell.count = player.tier(cell.id)
+		cell.most = player.TIERS
+	for cell in cells.slice(_headings[-1][1]):
+		cell.count = player.perk(cell.id)
+		cell.most = player.world.progress.UPGRADES[cell.id].levels
+
+
+func _add_cells(heading: String, ids: Array, at: Vector2, have: Array) -> void:
+	_headings.append([heading, cells.size(), cells.size() + ids.size(), at])
+	for i in ids.size():
+		var row := i / 12
+		var cell := Cell.new(ids[i], Rect2(at + Vector2(i % 12 * CELL, row * 70.0), Vector2(CELL, CELL)))
+		cell.count = have.count(ids[i])
+		add_child(cell)
+		cells.append(cell)
+
+
+func _draw_carry() -> void:
+	for heading: Array in _headings:
+		var mine := 0
+		for cell in cells.slice(heading[1], heading[2]):
+			mine += 1 if cell.count > 0 else 0
+		Ink.write(self, heading[0], heading[3] + Vector2(4, -6), 18, Ink.BLOOD)
+		Ink.write(self, "%d of %d" % [mine, heading[2] - heading[1]], heading[3] + Vector2(14 + Ink.width(heading[0], 18), -6), 16, Color(Ink.INK, 0.9))
+	draw_polyline(PackedVector2Array([Vector2(LEFT + 4, 461), Vector2(MIDDLE - 60, 459), Vector2(LEFT + WIDE - 8, 462)]), Color(Ink.INK, 0.4), 1.5, true)
+	var chosen := get_viewport().gui_get_focus_owner()
+	if chosen not in cells:
+		Ink.write_column(self, "Point at anything to read what it does. What you have not got yet is grey.\nScoop up mulch, then play dead to compost it: that is how things grow on you.", Vector2(MIDDLE, 500), 520, 20)
+		return
+	Ink.icon(self, chosen.id, Vector2(LEFT + 38, 510), 68.0, Color.WHITE if chosen.count > 0 else Cell.GREY)
+	var about := _about(chosen)
+	Ink.write(self, about[0], Vector2(LEFT + 86, 490), 24, Ink.BLOOD)
+	var y := 514.0
+	for text: String in [about[1], about[2]]:
+		draw_multiline_string(Ink.plain, Vector2(LEFT + 86, y), text, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 96.0, 19, -1, Ink.INK if y == 514.0 else Color(Ink.INK, 0.9))
+		y += Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 96.0, 19).y + 6.0
+
+
+## Its name, what it does, and how many you have.
+func _about(cell: Cell) -> Array:
+	var id := cell.id
+	if Content.MUTATIONS.has(id):
+		var grown: Dictionary = Content.MUTATIONS[id]
+		var does: String = grown.text if cell.count < 2 else grown.more[cell.count - 2]
+		var next := "Not grown yet. Compost mostly %s mulch for it." % grown.family if cell.count == 0 else "Tier 3 of 3. It cannot grow any further." if cell.count == cell.most else "Tier %d of 3. Next: %s." % [cell.count, grown.more[cell.count - 1]]
+		return [grown.name, _sentence(does), next]
+	if Content.SYNERGIES.has(id):
+		var both: Dictionary = Content.SYNERGIES[id]
+		var needs: Array = both.needs.map(func(need): return Content.MUTATIONS.get(need, Content.RELICS.get(need)).name + (" (have it)" if need in player.mutations or need in player.relics else ""))
+		return [both.name, _sentence(both.text), "At work, because you have " + " and ".join(both.needs.map(func(need): return Content.MUTATIONS.get(need, Content.RELICS.get(need)).name)) + "." if cell.count > 0 else "Needs " + " and ".join(needs) + "."]
+	if player.world.progress.UPGRADES.has(id):
+		var ware: Dictionary = player.world.progress.UPGRADES[id]
+		return [ware.name, _sentence(ware.text), ("Bought. It stays for every run." if cell.most == 1 else "Level %d of %d. The levels add up and stay for every run." % [cell.count, cell.most]) if cell.count > 0 else "Not bought yet. The potting bench sells it for seeds."]
+	var relic: Dictionary = Content.CURSED.get(id, Content.RELICS.get(id))
+	var cursed := "Cursed. " if Content.CURSED.has(id) else ""
+	return [relic.name, _sentence(relic.text), cursed + ("You have 1, for this run. Relics work once: a second one turns into seeds." if cell.count > 0 else "Not found yet.")]
+
+
+static func _sentence(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1) + "."

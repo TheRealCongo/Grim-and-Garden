@@ -1,0 +1,1218 @@
+extends Node2D
+## One run through the Loam: places what the level asks for and runs loot, secrets, mini dungeons and hazards.
+
+const Player := preload("res://player.gd")
+const Enemy := preload("res://enemy.gd")
+const Duke := preload("res://boss.gd")
+const Widow := preload("res://widow.gd")
+const Morell := preload("res://morell.gd")
+const Count := preload("res://count.gd")
+const Butler := preload("res://butler.gd")
+const Heap := preload("res://heap.gd")
+const Level := preload("res://level.gd")
+const Content := preload("res://content.gd")
+const Progress := preload("res://progress.gd")
+const Gerald := preload("res://gerald.gd")
+const Ledger := preload("res://ledger.gd")
+const Sound := preload("res://sound.gd")
+const Keys := preload("res://keys.gd")
+const Settings := preload("res://ui/settings.gd")
+
+const Champion := preload("res://champion.gd")
+const BOSSES := {"duke": Duke, "widow": Widow, "morell": Morell, "count": Count}
+const KIND_OF := {"t": "turnip", "g": "grub", "p": "puffer", "w": "wasp", "b": "briarling", "n": "needler", "k": "mole",
+	"s": "private", "r": "mortar", "h": "hog", "e": "heapling", "q": "teapot", "v": "tailcoat"}
+const TILE := Level.TILE
+const REACH := 62.0  # how close you must stand to use something
+const JAR_HEAL := 35.0
+const PLANT_MULCH := 10.0
+const THORN_MULCH := 25.0
+const THORN_BLOOD := 20.0
+const THREATS := ["Vermin are tougher, and have learned a new trick", "Tougher again. Some have overgrown", "They are as far gone as you are"]
+const SEALS_NEEDED := 3  # out of the four landmarks that hold one
+
+const DART_SPEED := 360.0
+const DART_RADIUS := 10.0
+const BATTED := 3.0  # a thorn you hit back flies faster and does this much more damage
+const GOURD_FLIGHT := 0.5
+const GOURD_REACH := 120.0
+const GOURD_DAMAGE := 65.0
+const ALLY_TIME := 9.0
+const ALLY_SPEED := 240.0
+const ALLY_BITE := 14.0
+const LOOM_CYCLE := 4.5
+const LOOM_WARN := 0.6
+const LOOM_DAMAGE := 18.0
+const GUN_DAMAGE := 24.0  # each shell on the Proving Ground
+const WIRE_SNARE := 0.9
+const WIRE_DAMAGE := 8.0
+const COCOON_FUSE := 0.55
+const COCOON_REACH := 115.0
+const COCOON_DAMAGE := 70.0  # to vermin; you take a quarter
+const NURSERY_WAKE := 250.0  # this close to the middle, or one burst cradle, and all of them begin to rock
+const NURSERY_FIRST := 1.6
+const NURSERY_NEXT := 1.5
+
+const SPORE_SPEED := 0.7  # of a thorn's: bouncing spores are slower, but they stay
+const SPORE_TIME := 4.5
+const SHELL_TIME := 1.3  # a pumpkin shell's flight
+const SHELL_LATE := 0.45  # it can be batted in the last moments
+const SHELL_HARM := 40.0  # to vermin it lands on
+const SHELL_DAZE := 2.4
+const BAT_REACH := 340.0
+const BEAM_REACH := 330.0
+const BEAM_ARC := deg_to_rad(40.0)
+const BEAM_TURN := 0.6
+const BEAM_NOTICE := 0.5  # this long in the light, standing, raises the alarm
+const BEAM_OUT := 7.0
+const ALARM_DAMAGE := 20.0
+const FLAG_REACH := 130.0
+const FLAG_TIME := 14.0
+const TEA_TIME := 4.0  # a puddle of tea stays hot
+
+const PEACE_TIME := 6.0  # after a boss, before the floor cracks open
+const GRAB_TIME := 4.1  # and how long you are pulled down
+const GRAB_SKIP := 0.5  # after this much of it you may skip the rest
+const FAREWELL_TIME := 5.6  # the end of the last boss, until the picture is all sun
+const FALL_TOUGH := [1.0, 1.2, 1.3, 1.45]  # vermin are this much stronger after so many strata in one run: you bring everything with you
+const FALL_HP := 0.5  # you land in the next strata with at least this share of your health
+
+const GEYSER_CYCLE := 2.6
+const GEYSER_ON := 0.7
+const GEYSER_WARN := 0.5
+const GEYSER_DAMAGE := 16.0
+
+const EYE_CYCLE := 5.2
+const EYE_WARN := 1.0
+const EYE_OPEN := 1.2
+const EYE_DAMAGE := 14.0
+
+## What you hear when you reach for a relic that is still held.
+const BOUND := {
+	"loom": "Threads hold it fast. Bat the thorns back at the stones.",
+	"nursery": "Silk holds it fast until the last cradle is empty.",
+	"colours": "Not under their flag. Stand by the pole until yours is up.",
+	"range": "Chained to the iron dummies. Only a shell can break them.",
+	"banquet": "Not before you have finished. Clear every plate.",
+	"pendulum": "Locked in the clock. Hit all four weights before it strikes.",
+}
+
+## Heirloom seeds for what you find and beat, twice as many in the second strata, and so on. They are kept when you die.
+const SEEDS := {"place": 1, "seal": 2, "secret": 1, "hollow": 4, "spare": 2, "boss_half": 3, "boss": 12}
+
+var progress := Progress.new()
+var earned := 0  # seeds this run
+var rng := RandomNumberGenerator.new()
+var level: Level
+var player: Player
+var enemies: Array[Enemy] = []
+var boss: Enemy = null
+var strata := {}  # the entry of Content.STRATA this run is in
+var piles: Array[Dictionary] = []    # {pos, amount, family}
+var pots: Array[Vector2] = []
+var plants: Array[Dictionary] = []   # {pos, family}: dig them up for mulch
+var things: Array[Dictionary] = []   # {kind: relic / jar / thorns, pos, ...}
+var geysers: Array[Dictionary] = []  # {pos, phase}
+var blasts: Array[Dictionary] = []   # {pos, radius, left, time, damage, cloud}
+var clouds: Array[Dictionary] = []   # {pos, radius, left, dps, hurts}
+var truffles: Array[Dictionary] = []  # {pos, left}
+var darts: Array[Dictionary] = []    # {pos, way, damage, left, owner}: thorns in the air; owner is the player once batted
+var wires: Array[Dictionary] = []    # {a, b}
+var cocoons: Array[Dictionary] = []  # {pos, fuse, hatch}: fuse runs once hit, hatch only for the Widow's own
+var gourds: Array[Dictionary] = []   # {from, to, left}: in the air
+var allies: Array[Dictionary] = []   # {pos, left, bite}: bone moles on your side
+var looms: Array[Dictionary] = []    # {pos, phase, shot, quiet}: a stone, horn or gun; quiet once you hit it with its own thorn
+var watchers: Array[Dictionary] = []  # {pos, turn, lit, out}: lantern caps; lit counts up while they see you, out while they are dark
+var targets: Array[Vector2] = []     # iron dummies only a shell can break
+var flag := 0.0  # how far your colours are up
+var soil := Vector2.ZERO  # where a dandelion seed can resprout
+var time := 0.0
+var over := ""  # "", "won", "lost" or "descended": dragged below, and waiting for go_down() or go_home()
+var heap: Heap = null  # the rules of the last strata, while you are in it
+var gerald: Gerald = null
+var gerald_gave := false  # his present for this run
+var gerald_sulks := false  # he sits further away the next time
+var descent := 0.0  # runs down once a boss is beaten: first some peace, then the pull
+var remains := {}  # {pos, boss}: the heap a beaten boss leaves; the last one's {size} too
+var farewell := 0.0  # seconds of the last boss's end still to come; the run is won and booked from its first moment
+var _won_at := 0.0
+var shovel_win := false  # nothing but the shovel hurt that boss
+var descended := 0  # how many strata this run has behind it
+var shake := 0.0
+var here := -1  # the landmark the player is in, or -1
+var region := ""
+static var _made := {}  # a land that is already dug, see prepare()
+var regions_seen: Array[String] = []
+var seals := 0
+var banner := ""
+var banner_tip := ""
+var banner_left := 0.0
+## How much the vermin have learned from you: one step for every three growths at their last tier.
+var threat := 0
+var ambush_wave := 0
+var secrets_found := 0
+var secrets_total := 0
+var _eye_struck := false
+var _last_tile := Vector2i(-1, -1)
+var _next_region := ""
+var _region_steps := 0
+var _groups := 0
+
+@onready var actors: Node2D = $Actors
+@onready var view: Node2D = $View
+@onready var camera: Camera2D = $Camera
+
+
+## Digs the land for the next run beside the game, on the title or while this one lies on the losing screen: most take a
+## third of a second, but one in twenty is thrown away so often that it takes two. `from`: the dice of the world that will
+## ask for it, so that it comes out as start() would have made it; 0 for a new game. Call it as often as you like.
+static func prepare(the_strata: Dictionary, from := 0) -> void:
+	if not is_prepared() or (not _made.is_empty() and _made.from == from and _made.land.strata == the_strata):
+		return
+	_drop_made()
+	var land := Level.new()
+	land.strata = the_strata
+	var dice := RandomNumberGenerator.new()
+	if from == 0:
+		dice.randomize()
+	else:
+		dice.state = from
+	_made = {"land": land, "dice": dice, "from": from, "task": WorkerThreadPool.add_task(land.generate.bind(dice))}
+
+
+static func is_prepared() -> bool:
+	return _made.is_empty() or WorkerThreadPool.is_task_completed(_made.task)
+
+
+## Returns what was made, once it is finished.
+static func _drop_made() -> Dictionary:
+	var made := _made
+	_made = {}
+	if not made.is_empty():
+		WorkerThreadPool.wait_for_task_completion(made.task)
+	return made
+
+
+func _ready() -> void:
+	_add_inputs()
+	progress.load_file()
+	rng.randomize()
+	start()
+
+
+## Builds a new grotto. The same seed always gives the same one. `faller`: the undertaker who comes down from the last one.
+func start(run_seed := -1, arena := false, faller: Player = null) -> void:
+	if run_seed >= 0:
+		rng.seed = run_seed
+	for child in actors.get_children():
+		if child != faller:
+			actors.remove_child(child)
+			child.queue_free()
+	for list: Array in [enemies, piles, pots, things, geysers, blasts, clouds, truffles, plants, regions_seen, darts, wires, cocoons, looms, gourds, allies, watchers, targets]:
+		list.clear()
+	boss = null
+	time = 0.0
+	over = ""
+	descent = 0.0
+	farewell = 0.0
+	remains = {}
+	descended = descended + 1 if faller != null else 0
+	shake = 0.0
+	here = -1
+	region = ""
+	_next_region = ""
+	_region_steps = 0
+	seals = 0
+	threat = threat if faller != null else 0
+	earned = 0
+	_last_tile = Vector2i(-1, -1)
+	banner_left = 0.0
+	ambush_wave = 0
+	flag = 0.0
+	secrets_found = 0
+	_eye_struck = false
+	progress.strata = clampi(progress.strata, 0, progress.open_strata() - 1)
+	strata = Content.STRATA[progress.strata]
+	var made := _drop_made()
+	if not made.is_empty() and (run_seed >= 0 or arena or made.land.strata != strata or made.from not in [0, rng.state]):
+		made = {}
+	level = Level.new() if made.is_empty() else made.land
+	level.strata = strata
+	heap = Heap.new(self) if strata.boss == "count" else null
+	if faller != null:
+		player.let_go()
+		player.hp = maxf(player.hp, player.max_hp() * FALL_HP)
+	else:
+		player = Player.new()
+		player.world = self
+		player.hp = player.max_hp()
+		actors.add_child(player)
+	if arena:
+		gerald = null
+		level.make_arena()
+		player.position = Vector2(level.size) * TILE / 2.0
+	else:
+		if made.is_empty():
+			level.generate(rng)
+		else:
+			rng.state = made.dice.state  # as if it had been rolled here
+		for mark in level.marks:
+			_place(mark)
+		gerald = Gerald.new(self, level.beside_the_trail(6.5 if gerald_sulks else 4.5), gerald_sulks)
+		gerald_gave = gerald_gave and faller != null
+		gerald_sulks = false
+		if progress.level("keepsake") > 0 and faller == null:
+			offer_relics(player.position + Vector2(-60, -60), Content.RELICS)
+	secrets_total = level.tiles.count(Level.CRACKED) + level.places.filter(func(place): return place.type == "nook").size()
+	view.reset()
+	camera.position = view.iso(player.position)
+
+
+func _place(mark: Dictionary) -> void:
+	var at: Vector2 = mark.pos
+	match mark.kind:
+		"S": player.position = at
+		"o": pots.append(at)
+		"m": add_pile(at, 15.0, "bloom")
+		"H": things.append({"kind": "jar", "pos": at})
+		"C": offer_relics(at, Content.RELICS)
+		"K": offer_relics(at, Content.RELICS, true)
+		"X": offer_relics(at, Content.CURSED)
+		"T": things.append({"kind": "thorns", "pos": at})
+		"G": geysers.append({"pos": at, "phase": mark.ring * 0.31 * GEYSER_CYCLE})
+		"P": plants.append({"pos": at, "family": Content.REGIONS[level.region_at(Level.tile_of(at))].family})
+		"L": pass  # a light; the view sees to it
+		"c": cocoons.append({"pos": at, "fuse": -1.0, "hatch": -1.0, "place": mark.place})
+		"|": wires.append({"a": mark.ends[0], "b": mark.ends[1]})
+		"Z": looms.append({"pos": at, "phase": mark.ring * 5 % 6 * LOOM_CYCLE / 6.0, "shot": true, "quiet": false})
+		"W": watchers.append({"pos": at, "turn": rng.randf() * TAU, "lit": 0.0, "out": 0.0})
+		"V": targets.append(at)
+		"Y": heap.tables.append({"pos": at, "eaten": 0.0})
+		"Q": heap.pendulums.append({"a": mark.ends[0], "b": mark.ends[1], "phase": mark.ring * 0.25, "place": mark.place})
+		"U": heap.weights.append({"pos": at, "wound": false})
+		"B": spawn_guard("elite", at, mark.place)
+		"M": spawn_guard("loot", level.slide(at, Vector2.ZERO, 24.0), mark.place).asleep = true
+		"D": spawn(strata.boss, at).home_place = mark.place
+		"$": _place_secret(at)
+		"A", "E": pass
+		_: spawn(KIND_OF[mark.kind], at).home_place = mark.place
+
+
+## One find behind a crack. There are two to a room, but never two offers of relics.
+func _place_secret(at: Vector2) -> void:
+	var find := rng.randi_range(0, 3)
+	if find == 0 and things.any(func(thing): return thing.kind == "relic" and thing.pos.distance_to(at) < 4.0 * TILE):
+		find = 1
+	match find:
+		0: offer_relics(at, Content.RELICS)
+		1: things.append({"kind": "jar", "pos": at})
+		_: add_pile(at, 40.0, ["rotten", "bloom", "burrow"][rng.randi_range(0, 2)])
+
+
+## Two relics, of which you may take one, or with `both` the pair.
+func offer_relics(at: Vector2, pool: Dictionary, both := false) -> void:
+	var offered := things.filter(func(thing): return thing.kind == "relic").map(func(thing): return thing.id)
+	var choices := pool.keys().filter(func(id): return id not in player.relics and id not in offered)
+	if choices.size() < 2:
+		choices = pool.keys().filter(func(id): return id not in player.relics)
+	if choices.is_empty():  # you own them all: a spare is worth seeds
+		choices = pool.keys()
+	_groups += 1
+	for side: float in [-1.0, 1.0]:
+		if choices.is_empty():
+			break
+		_groups += 1 if both else 0
+		var id: String = choices.pop_at(rng.randi() % choices.size())
+		var spot := level.slide(at, Vector2(side * 40.0, 0), 12.0)
+		things.append({"kind": "relic", "id": id, "pos": spot, "group": _groups, "cursed": pool == Content.CURSED, "place": level.place_at(at)})
+
+
+func add_pile(at: Vector2, amount: float, family: String) -> void:
+	piles.append({"pos": at, "amount": amount, "family": family})
+
+
+## A mini-boss with a seal: the one that belongs to this kind of place.
+func spawn_guard(type: String, at: Vector2, place: int) -> Enemy:
+	var who: Dictionary = strata.guards[type]
+	var enemy := spawn(who.kind, at, type != "elite")
+	enemy.home_place = place
+	if type == "elite":
+		enemy.title = who.name
+		enemy.seal = true
+	else:
+		enemy.crown(who)
+	return enemy
+
+
+func spawn(kind: String, at: Vector2, champion := false) -> Enemy:
+	var enemy: Enemy = Champion.new() if champion else BOSSES[kind].new() if BOSSES.has(kind) else Butler.new() if kind == "butler" else Enemy.new()
+	enemy.setup(kind, self)
+	if not champion:  # that one does it itself, once it has its name
+		enemy.harden(threat)
+	enemy.position = at
+	enemy.home = at
+	enemies.append(enemy)
+	actors.add_child(enemy)
+	if BOSSES.has(kind):
+		boss = enemy
+	return enemy
+
+
+func kill(enemy: Enemy) -> void:
+	Sound.play(enemy.kind + ("_defeat" if enemy == boss else "_die"), enemy.position)
+	enemies.erase(enemy)
+	Ledger.add("slain_" + enemy.kind)
+	add_pile(enemy.position, enemy.stats.mulch * enemy.worth, enemy.stats.family)
+	shake = maxf(shake, 5.0)
+	if player.grew("spore_burst"):
+		clouds.append({"pos": enemy.position, "radius": player.by_tier("spore_burst", 0.0, 95.0, 125.0, 160.0), "left": 1.6, "dps": player.by_tier("spore_burst", 0.0, 26.0, 39.0, 52.0), "hurts": "vermin"})
+	if "locket" in player.relics:
+		player.heal(2.0)
+	if enemy.kind == strata.elite:
+		offer_relics(enemy.position, Content.RELICS)
+	if enemy.seal:
+		earn_seal()
+		if enemy.home_place >= 0 and level.places[enemy.home_place].type != "ambush":  # that one opens its gates first
+			level.places[enemy.home_place].state = "done"
+	enemy.queue_free()
+	if enemy == boss:
+		earn_seeds("boss")
+		if strata.boss not in progress.keys:
+			progress.keys.append(strata.boss)
+			Sound.play("key_taken")
+		shovel_win = enemy.only_shovel
+		Ledger.won(strata.boss, progress.difficulty, time, shovel_win)
+		if progress.strata + 1 >= Content.STRATA.size():
+			_begin_farewell(enemy)
+		elif over == "":
+			_begin_descent(enemy)
+		progress.save_file()
+
+
+func finish(result: String) -> void:
+	if descent > 0.0:  # the boss is beaten already: giving up only skips the rest of the way
+		descent = 0.0
+		over = "descended"
+	elif over == "":
+		over = result
+		progress.runs += 1
+		if result == "lost":
+			progress.died()
+		progress.save_file()
+
+
+# ---------------------------------------------------------------- the way down
+
+## The boss is a heap, the rest of the vermin crumbles, and nothing can hurt you any more.
+func _begin_descent(fallen: Enemy) -> void:
+	_clear_away(fallen)
+	descent = PEACE_TIME + GRAB_TIME
+	shake = 12.0
+	player.tell("It is over. Take what is left, and catch your breath.")
+
+
+## Whatever could still hurt or warn is gone at once.
+func _clear_away(fallen: Enemy) -> void:
+	remains = {"pos": fallen.position, "boss": fallen.kind}
+	boss = null
+	for enemy in enemies:
+		add_pile(enemy.position, enemy.stats.mulch * enemy.worth, enemy.stats.family)
+		enemy.hp = 0.0
+		enemy.queue_free()
+	for list: Array in [enemies, blasts, clouds, truffles, darts, cocoons, gourds, allies, watchers]:
+		list.clear()
+	if player.seed_left > 0.0:
+		player.resprout()
+
+
+## The last one sinks into his own heap, and the sun comes in. See view.gd (_draw_farewell).
+func _begin_farewell(fallen: Enemy) -> void:
+	finish("won")
+	if over != "won":  # you were first
+		boss = null
+		return
+	_won_at = time
+	_clear_away(fallen)
+	piles = piles.filter(func(pile): return pile.pos != fallen.position)  # he is that pile himself
+	var swing := player.shovel_cooldown  # it is allowed to end
+	player.let_go()
+	player.shovel_cooldown = swing
+	remains.size = fallen.size()
+	farewell = FAREWELL_TIME
+	shake = 14.0
+
+
+func _run_farewell(delta: float) -> void:
+	var was := FAREWELL_TIME - farewell
+	farewell = maxf(farewell - delta, 0.0)
+	time += delta  # the picture lives by this clock; the run's own time stopped with him
+	player.shovel_cooldown = maxf(player.shovel_cooldown - delta, 0.0)
+	player.grace_left = 0.0
+	for jerk: Array in [[1.5, 8.0], [1.9, 11.0], [2.3, 17.0], [3.1, 6.0]]:  # he sinks in three, then the hat lands: see view.gd
+		if was < jerk[0] and was + delta >= jerk[0]:
+			shake = jerk[1]
+	if was > GRAB_SKIP and _skips():
+		farewell = 0.0
+	if farewell == 0.0:
+		time = _won_at
+
+
+func _run_descent(delta: float) -> void:
+	var was := descent
+	descent = maxf(descent - delta, 0.0)
+	if descent > GRAB_TIME:
+		if descent < GRAB_TIME + 1.2:
+			shake = maxf(shake, 5.0)
+		return
+	if was > GRAB_TIME:
+		shake = 14.0
+		player.let_go()
+	for jerk: Array in [[0.32, 12.0], [0.6, 15.0], [0.88, 20.0], [3.03, 9.0]]:  # the crack opens further, and down you go: see view.gd
+		if was > GRAB_TIME - jerk[0] and descent <= GRAB_TIME - jerk[0]:
+			shake = jerk[1]
+	if descent == 0.0 or descent < GRAB_TIME - GRAB_SKIP and _skips():
+		descent = 0.0
+		over = "descended"
+
+
+static func _skips() -> bool:
+	return ["shovel", "dash", "use", "restart"].any(func(action): return Input.is_action_just_pressed(action))
+
+
+## How far you have been pulled down: 0 while you are free, 1 when you are gone.
+func pulled() -> float:
+	return 1.0 if over == "descended" else 1.0 - minf(descent / GRAB_TIME, 1.0) if descent > 0.0 else 0.0
+
+
+## Nothing can hurt you once the boss is beaten or the run is over.
+func is_safe() -> bool:
+	return over != "" or descent > 0.0
+
+
+## The share of their usual health and damage vermin have in this run.
+func toughness() -> float:
+	return FALL_TOUGH[descended]
+
+
+## The same run goes on in the next strata.
+func go_down() -> void:
+	if over == "descended":
+		progress.strata += 1
+		start(-1, false, player)
+		player.tell("They heard you fall. The vermin here are wide awake.")
+
+
+## The run ends here, as a win.
+func go_home() -> void:
+	if over == "descended":
+		progress.runs += 1
+		progress.save_file()
+
+
+func earn_seeds(what: String) -> void:
+	var found := roundi(SEEDS[what] * (progress.strata + 1) * progress.factor("seeds"))
+	earned += found
+	progress.seeds += found
+	Ledger.add("seeds", found)
+
+
+func _physics_process(delta: float) -> void:
+	shake = maxf(shake - 30.0 * delta, 0.0)
+	if farewell > 0.0:
+		_run_farewell(delta)
+	if over != "":
+		return
+	time += delta
+	banner_left = maxf(banner_left - delta, 0.0)
+	_look_around()
+	if descent > 0.0:
+		_run_descent(delta)
+		return
+	if gerald != null:
+		gerald.run(delta)
+	if heap != null:
+		heap.run(delta)
+	_run_places(delta)
+	_run_blasts(delta)
+	_run_clouds(delta)
+	_run_truffles(delta)
+	_run_darts(delta)
+	_run_wires()
+	_run_cocoons(delta)
+	_run_looms()
+	_run_gourds(delta)
+	_run_watchers(delta)
+	for geyser in geysers:
+		if geyser.pos.distance_to(player.position) < 27.0 and geyser_state(geyser) == "on":
+			player.hurt(GEYSER_DAMAGE, null, "geyser")
+	for thing in things:
+		if thing.kind == "jar" and player.hp < player.max_hp() and thing.pos.distance_to(player.position) < 34.0:
+			player.heal(JAR_HEAL)
+			Sound.play("jar_drunk")
+			things.erase(thing)
+			break
+
+
+## Notices which landmark or region you walk into, and fills in the map.
+func _look_around() -> void:
+	var tile := Level.tile_of(player.position)
+	if tile == _last_tile:
+		return
+	_last_tile = tile
+	view.map_seen(level.look_around(player.position, 11))
+	here = level.place_at(player.position)
+	if here >= 0:
+		if not level.places[here].visited:
+			level.places[here].visited = true
+			if level.places[here].type != "start":
+				earn_seeds("place")
+			if level.places[here].type == "nook":
+				secrets_found += 1
+				Ledger.add("secrets")
+				if player.tier("worm") == player.TIERS:
+					earn_seeds("secret")
+			_announce(level.places[here].name, level.places[here].tip)
+		return
+	var ground := level.region_at(tile)
+	if ground != region:
+		_region_steps = _region_steps + 1 if ground == _next_region else 1
+		_next_region = ground
+		if _region_steps >= 4:  # not for every step along a ragged border
+			region = ground
+			if ground not in regions_seen:
+				regions_seen.append(ground)
+				_announce(Content.REGIONS[ground].name, "")
+
+
+## Something on you has grown to its last tier. Every third time, everything down here takes note.
+func stir() -> void:
+	var now: int = mini(player.tiers.values().count(player.TIERS) / 3, THREATS.size())
+	if now <= threat:
+		return
+	threat = now
+	for enemy: Enemy in enemies:
+		enemy.harden(threat)
+	Sound.play("relic_cursed")
+	shake = maxf(shake, 8.0)
+	_announce("They are growing too", THREATS[now - 1])
+
+
+func _announce(title: String, tip: String) -> void:
+	banner = title
+	banner_tip = tip
+	banner_left = 4.0
+
+
+func _run_places(delta: float) -> void:
+	var court: Dictionary = level.places[1] if level.places.size() > 1 else {}
+	if not court.is_empty() and court.state == "" and seals >= SEALS_NEEDED:
+		court.state = "open"
+		_shut(1, false)
+		player.tell(strata.gate_opens)
+	if here < 0:
+		return
+	var place := level.places[here]
+	match place.type:
+		"ambush":
+			if place.state == "" and player.position.distance_to(place.pos) < 110.0:
+				place.state = "shut"
+				_shut(here, true)
+				_ambush(place)
+			elif place.state == "shut" and enemies.all(func(enemy): return enemy.home_place != here):
+				if ambush_wave < strata.waves.size():
+					_ambush(place)
+				else:
+					place.state = "done"
+					Ledger.add("dungeons")
+					_shut(here, false)
+					offer_relics(place.pos, Content.RELICS)
+		"boss":
+			if place.state == "open" and player.position.distance_to(place.pos) < 8.2 * TILE:
+				place.state = "shut"
+				_shut(here, true)
+				boss.awake = true
+		"nursery":
+			if place.state == "" and (player.position.distance_to(place.pos) < NURSERY_WAKE or cocoons.any(func(cocoon): return cocoon.fuse >= 0.0 and cocoon.get("place", -1) == here)):
+				place.state = "awake"
+				_rock_cradles()
+		"colours":
+			if place.state == "":
+				_raise_flag(place, delta)
+		"vigil":
+			if eye_state() != "open":
+				_eye_struck = false
+			elif not _eye_struck and not player.lying and seen_by_eye():
+				_eye_struck = true
+				player.hurt(EYE_DAMAGE, null, "eye")
+
+
+## The Eye stands on a solid stone, so look from just beside it, on your side.
+func seen_by_eye() -> bool:
+	var eye: Vector2 = level.places[here].pos
+	return level.in_sight(eye + eye.direction_to(player.position) * TILE * 1.2, player.position)
+
+
+func earn_seal() -> void:
+	seals += 1
+	Ledger.add("seals")
+	earn_seeds("seal")
+	if seals > SEALS_NEEDED:
+		_announce("A spare wax seal", "The gate is open already, but it is worth seeds")
+	else:
+		_announce("A wax seal", "%d of %d. %s" % [seals, SEALS_NEEDED, strata.gate_opens.split(". ")[1] if seals == SEALS_NEEDED else "Three open " + strata.gate])
+
+
+## Places that still have a seal to give.
+func holds_seal(place: Dictionary) -> bool:
+	return place.state != "done" and place.type in ["elite", "loot", "ambush", "vigil", "gauntlet", "loom", "nursery", "colours", "range", "banquet", "pendulum"]
+
+
+## The mini-boss you are fighting, or null.
+func guard() -> Enemy:
+	for enemy: Enemy in enemies:
+		if enemy.title != "" and enemy.alert and enemy.position.distance_to(player.position) < 900.0:
+			return enemy
+	return null
+
+
+func _shut(index: int, closed: bool) -> void:
+	for tile: Vector2i in level.places[index].doors:
+		level.set_tile(tile, Level.SHUT if closed else Level.FLOOR)
+	if closed:  # nobody gets stuck in a closing gate
+		for body: Node2D in enemies + [player]:
+			for i in 20:
+				if not level.blocked(body.position, 16.0) or body.position.distance_to(level.places[index].pos) > (level.places[index].radius + 4.0) * TILE:
+					break
+				body.position = body.position.move_toward(level.places[index].pos, 12.0)
+	view.tiles_changed()
+	shake = 8.0
+
+
+func _ambush(place: Dictionary) -> void:
+	Sound.play("coffin_open", place.pos)
+	var kinds: Array = strata.waves[ambush_wave]
+	ambush_wave += 1
+	if ambush_wave == strata.waves.size():  # the last to get up is the one with the seal
+		var guard := spawn_guard("ambush", place.pos if player.position.distance_to(place.pos) > 120.0 else level.slide(place.pos, player.position.direction_to(place.pos) * 200.0, 24.0), here)
+		guard.alert = true
+		guard.last_known = player.position
+		_announce(guard.title, "The seal is on this one")
+		kinds = kinds.slice(0, 2)  # and brings only two
+	for i in kinds.size():
+		var offset := Vector2.from_angle(TAU * (i + 0.5) / kinds.size()) * Vector2(330, 210)
+		var at := level.slide(place.pos, offset, 24.0)  # never inside a wall
+		var enemy := spawn(kinds[i], at)
+		enemy.home_place = here
+		enemy.alert = true
+		enemy.last_known = player.position
+
+
+## "shut", "warn" or "open". It never opens again once its relic is taken.
+func eye_state() -> String:
+	if here >= 0 and level.places[here].state == "done":
+		return "shut"
+	var clock := fmod(time, EYE_CYCLE)
+	return "open" if clock > EYE_CYCLE - EYE_OPEN else "warn" if clock > EYE_CYCLE - EYE_OPEN - EYE_WARN else "shut"
+
+
+func geyser_state(geyser: Dictionary) -> String:
+	var clock := fmod(time + geyser.phase, GEYSER_CYCLE)
+	return "on" if clock > GEYSER_CYCLE - GEYSER_ON else "warn" if clock > GEYSER_CYCLE - GEYSER_ON - GEYSER_WARN else "off"
+
+
+## `by`: who or what to blame.
+func add_blast(at: Vector2, radius: float, delay: float, damage: float, by: String, cloud := false) -> void:
+	blasts.append({"pos": at, "radius": radius, "left": delay, "time": delay, "damage": damage, "by": by, "cloud": cloud})
+
+
+func _run_blasts(delta: float) -> void:
+	for blast in blasts.duplicate():
+		blast.left -= delta
+		if blast.left > 0.0:
+			continue
+		blasts.erase(blast)
+		if blast.has("from"):
+			_land_shell(blast)
+		if blast.cloud:
+			clouds.append({"pos": blast.pos, "radius": blast.radius, "left": 2.2, "dps": 20.0, "hurts": "player", "by": blast.by})
+			clouds[-1].left = blast.get("stays", TEA_TIME if blast.has("tea") else 2.2)
+			clouds[-1].tea = blast.has("tea")
+		else:
+			Sound.play("shell_land", blast.pos)
+			shake = maxf(shake, 6.0)
+		if blast.pos.distance_to(player.position) < blast.radius + player.RADIUS * 0.5:
+			player.hurt(blast.damage, null, blast.by)
+
+
+func _run_clouds(delta: float) -> void:
+	for cloud in clouds.duplicate():
+		cloud.left -= delta
+		if cloud.left <= 0.0:
+			clouds.erase(cloud)
+		elif cloud.hurts == "player":
+			if cloud.pos.distance_to(player.position) < cloud.radius:
+				player.sicken(cloud.dps * delta, cloud.by)
+		else:
+			for enemy in enemies.duplicate():
+				if enemy.position.distance_to(cloud.pos) < cloud.radius + enemy.stats.radius:
+					enemy.hurt(cloud.dps * delta, Vector2.ZERO)
+
+
+func _run_truffles(delta: float) -> void:
+	for truffle in truffles.duplicate():
+		truffle.left -= delta
+		if truffle.left <= 0.0:
+			truffles.erase(truffle)
+		elif enemies.any(func(enemy): return enemy.position.distance_to(truffle.pos) < enemy.stats.radius + 16.0 and not enemy.get("buried")):
+			truffles.erase(truffle)
+			_burst(truffle.pos)
+
+
+func _burst(at: Vector2) -> void:
+	Sound.play("truffle_burst", at)
+	var splinter: bool = "splinter" in player.synergies
+	var reach := 150.0 if splinter else 90.0
+	shake = maxf(shake, 5.0)
+	clouds.append({"pos": at, "radius": reach, "left": 1.8 if splinter else 0.25, "dps": 26.0 if splinter else 0.0, "hurts": "vermin"})
+	for enemy in enemies.duplicate():
+		if enemy.position.distance_to(at) < reach + enemy.stats.radius:
+			enemy.daze(1.6)
+			enemy.hurt(30.0 * player.power(), at.direction_to(enemy.position) * 120.0)
+
+
+# ---------------------------------------------------------------- the Bramble Catacombs
+
+func shoot(from: Vector2, way: Vector2, damage: float, owner: Node2D, by: String, bounces := 0) -> void:
+	if owner == null:
+		Sound.play("thorn_shot", from)
+	darts.append({"pos": from + way * 30.0, "way": way, "damage": damage, "left": 2.6 if bounces == 0 else SPORE_TIME, "owner": owner, "by": by, "bounces": bounces, "spore": bounces > 0})
+
+
+func dart_speed(dart: Dictionary) -> float:
+	return DART_SPEED * (1.9 if dart.owner == player else SPORE_SPEED if dart.get("spore", false) else 1.0)
+
+
+func _run_darts(delta: float) -> void:
+	for dart in darts.duplicate():
+		dart.left -= delta
+		var step: Vector2 = dart.way * dart_speed(dart) * delta
+		if dart.get("bounces", 0) > 0 and _stops_dart(dart.pos + step):
+			_bounce(dart, step)
+		else:
+			dart.pos += step
+		if dart.owner == player:
+			for loom in looms:
+				if not loom.quiet and loom.pos.distance_to(dart.pos) < 44.0:
+					loom.quiet = true
+					Sound.play("stone_silenced", loom.pos)
+					dart.left = 0.0
+					shake = maxf(shake, 6.0)
+					var awake := looms.filter(func(other): return not other.quiet).size()
+					if level.places[here].type == "colours":
+						player.tell("A horn is stopped. %d still blow." % awake)
+					else:
+						player.tell("A stone falls silent. %d still spin." % awake if awake > 0 else "The Loom is still. Take one.")
+		if dart.left <= 0.0 or _stops_dart(dart.pos):
+			darts.erase(dart)
+		elif dart.owner == player:
+			for enemy in enemies.duplicate():
+				if enemy.position.distance_to(dart.pos) < enemy.stats.radius + DART_RADIUS and not enemy.get("buried"):
+					darts.erase(dart)
+					if enemy.has_method("pierce"):
+						enemy.pierce()
+					enemy.hurt(dart.damage * BATTED * player.power(), dart.way * 160.0, true)
+					break
+		elif dart.pos.distance_to(player.position) < player.RADIUS + DART_RADIUS and not player.lying:  # they fly over a corpse
+			darts.erase(dart)
+			player.hurt(dart.damage, null, dart.by)
+
+
+func _stops_dart(at: Vector2) -> bool:
+	return level.tile_at(Level.tile_of(at)) in [Level.WALL, Level.CRACKED, Level.TREE]
+
+
+## Turns a spore back at whatever side of a wall it met.
+func _bounce(dart: Dictionary, step: Vector2) -> void:
+	Sound.play("spore_bounce", dart.pos)
+	dart.bounces -= 1
+	var flat := _stops_dart(dart.pos + Vector2(step.x, 0))
+	var steep := _stops_dart(dart.pos + Vector2(0, step.y))
+	if flat or not steep:
+		dart.way.x = -dart.way.x
+	if steep or not flat:
+		dart.way.y = -dart.way.y
+	if dart.bounces == 0:
+		dart.left = minf(dart.left, 1.2)
+
+
+## What else the shovel meets: thorns and shells fly back the way you aim, wires snap, cocoons light up, lantern caps burst.
+func swing_at(aim: Vector2, reach: float, arc: float) -> void:
+	var in_swing := func(at: Vector2, room: float) -> bool:
+		return at.distance_to(player.position) < reach + room and absf(aim.angle_to(at - player.position)) < arc / 2.0
+	for dart in darts:
+		if dart.owner != player and in_swing.call(dart.pos, 26.0):
+			dart.owner = player
+			dart.way = aim
+			dart.left = 1.6
+			Sound.play("thorn_batted", dart.pos)
+			shake = maxf(shake, 4.0)
+	for blast in blasts.duplicate():
+		if blast.has("from") and blast.left < SHELL_LATE and (in_swing.call(blast.pos, 26.0) or blast.pos.distance_to(player.position) < 40.0):
+			_bat_shell(blast, aim)
+	for watcher in watchers.duplicate():
+		if in_swing.call(watcher.pos, 16.0):
+			watchers.erase(watcher)
+			Sound.play("lantern_burst", watcher.pos)
+			add_pile(watcher.pos, PLANT_MULCH, "rotten")
+	if gerald != null and in_swing.call(gerald.pos, 16.0):
+		gerald.struck()
+	if heap != null:
+		heap.struck(in_swing)
+	for wire in wires.duplicate():
+		if in_swing.call(Geometry2D.get_closest_point_to_segment(player.position, wire.a, wire.b), 0.0):
+			wires.erase(wire)
+			Sound.play("wire_cut", player.position)
+	for cocoon in cocoons:
+		if cocoon.fuse < 0.0 and in_swing.call(cocoon.pos, 16.0):
+			cocoon.fuse = COCOON_FUSE
+			cocoon.shovel = true
+			Sound.play("cocoon_fuse", cocoon.pos)
+
+
+func _run_wires() -> void:
+	if player.dash_left > 0.0 or player.seed_left > 0.0:
+		return
+	for wire in wires.duplicate():
+		if Geometry2D.get_closest_point_to_segment(player.position, wire.a, wire.b).distance_to(player.position) < 9.0:
+			wires.erase(wire)
+			Sound.play("tripwire_bells", player.position)
+			player.snared_left = WIRE_SNARE
+			player.hurt(WIRE_DAMAGE, null, "wire")
+			_rouse()
+
+
+## Bells and alarms are heard far around.
+func _rouse() -> void:
+	for enemy in enemies:
+		if enemy != boss and enemy.home_place < 0 and enemy.position.distance_to(player.position) < 620.0:
+			enemy.alert = true
+			enemy.last_known = player.position
+
+
+func _run_cocoons(delta: float) -> void:
+	for cocoon in cocoons.duplicate():
+		if cocoon.fuse >= 0.0:
+			cocoon.fuse -= delta
+			if cocoon.fuse < 0.0:
+				cocoons.erase(cocoon)
+				_pop(cocoon)
+		elif cocoon.hatch > 0.0:
+			cocoon.hatch -= delta
+			if cocoon.hatch <= 0.0:
+				cocoons.erase(cocoon)
+				Sound.play("cocoon_hatch", cocoon.pos)
+				var hatchling := spawn(cocoon.get("holds", "briarling"), cocoon.pos)
+				hatchling.alert = true
+				hatchling.last_known = player.position
+				hatchling.home_place = cocoon.get("place", -1)
+
+
+## One cradle after the other hatches, the furthest first: burst the rest before they do.
+func _rock_cradles() -> void:
+	Sound.play("cradles_rock")
+	player.tell("The cradles begin to rock. Burst them before they hatch!")
+	shake = maxf(shake, 6.0)
+	var rocking := cocoons.filter(func(cocoon): return cocoon.get("place", -1) == here)
+	rocking.sort_custom(func(a, b): return a.pos.distance_to(player.position) > b.pos.distance_to(player.position))
+	for i in rocking.size():
+		rocking[i].hatch = NURSERY_FIRST + i * NURSERY_NEXT
+		rocking[i].holds = "needler" if i % 4 == 3 else "briarling"
+
+
+## A burst cocoon hurts everything around it, stuns, and lights the next one.
+func _pop(cocoon: Dictionary) -> void:
+	Sound.play("cocoon_burst", cocoon.pos)
+	_boom(cocoon.pos, COCOON_REACH, COCOON_DAMAGE, 2.2, cocoon.get("shovel", false))
+	if player.position.distance_to(cocoon.pos) < COCOON_REACH:
+		player.hurt(COCOON_DAMAGE * 0.25, null, "cocoon")
+
+
+## The burst of a cocoon or a gourd, as vermin and other cocoons feel it.
+func _boom(at: Vector2, reach: float, damage: float, daze: float, shovel: bool) -> void:
+	shake = maxf(shake, 7.0)
+	clouds.append({"pos": at, "radius": reach, "left": 0.3, "dps": 0.0, "hurts": "vermin"})
+	for enemy in enemies.duplicate():
+		if enemy.position.distance_to(at) < reach + enemy.stats.radius:
+			enemy.daze(daze)
+			enemy.hurt(damage * player.power(), at.direction_to(enemy.position) * 260.0, shovel)
+	for other in cocoons:
+		if other.fuse < 0.0 and other.pos.distance_to(at) < reach:
+			other.fuse = 0.18
+			other.shovel = shovel
+
+
+func throw_gourd(from: Vector2, to: Vector2) -> void:
+	Sound.play("gourd_throw", from)
+	gourds.append({"from": from, "to": to, "left": GOURD_FLIGHT})
+
+
+func _run_gourds(delta: float) -> void:
+	for gourd in gourds.duplicate():
+		gourd.left -= delta
+		if gourd.left > 0.0:
+			continue
+		gourds.erase(gourd)
+		Sound.play("shell_land" if gourd.has("shell") else "gourd_burst", gourd.to)
+		_boom(gourd.to, GOURD_REACH, GOURD_DAMAGE, SHELL_DAZE if gourd.has("shell") else 1.8, gourd.has("shell"))
+		_break_targets(gourd.to, GOURD_REACH)
+		var middle := Level.tile_of(gourd.to)
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				if level.tile_at(middle + Vector2i(x, y)) == Level.CRACKED:
+					break_wall(middle + Vector2i(x, y))
+		if "moles" in player.synergies and not gourd.has("shell"):
+			for side in [-30.0, 30.0]:
+				allies.append({"pos": gourd.to + Vector2(side, 0), "left": ALLY_TIME, "bite": 0.0})
+	for ally in allies.duplicate():
+		ally.left -= delta
+		ally.bite -= delta
+		if ally.left <= 0.0:
+			allies.erase(ally)
+			continue
+		var prey: Enemy = null
+		for enemy in enemies:
+			if enemy.position.distance_to(ally.pos) < (prey.position.distance_to(ally.pos) if prey != null else 420.0):
+				prey = enemy
+		if prey == null:
+			ally.pos = ally.pos.move_toward(player.position, ALLY_SPEED * delta * (1.0 if ally.pos.distance_to(player.position) > 70.0 else 0.0))
+		elif prey.position.distance_to(ally.pos) > prey.stats.radius + 20.0:
+			ally.pos = ally.pos.move_toward(prey.position, ALLY_SPEED * delta)  # they dig, so nothing is in their way
+		elif ally.bite <= 0.0:
+			ally.bite = 0.5
+			prey.hurt(ALLY_BITE * player.power(), ally.pos.direction_to(prey.position) * 40.0)
+
+
+## Seconds until this stone of the Loom shoots.
+func loom_wait(loom: Dictionary) -> float:
+	return LOOM_CYCLE - fmod(time + loom.phase, LOOM_CYCLE)
+
+
+func _run_looms() -> void:
+	if here < 0 or level.places[here].state == "done" or level.places[here].type not in ["loom", "colours", "range"]:
+		return
+	var type: String = level.places[here].type
+	if (type == "colours" and (flag == 0.0 or level.places[here].state != "")) or (type == "range" and targets.is_empty()):
+		return
+	for loom in looms:
+		if loom.quiet:
+			continue
+		if loom_wait(loom) < 0.1:
+			if not loom.shot:
+				loom.shot = true
+				if type == "range":
+					lob(loom.pos, player.position, GUN_DAMAGE, null, "gun")
+					lob(loom.pos, level.slide(player.position, Vector2.from_angle(rng.randf() * TAU) * 125.0, 10.0), GUN_DAMAGE, null, "gun", 78.0, SHELL_TIME + 0.5)
+				else:
+					shoot(loom.pos + loom.pos.direction_to(player.position) * 22.0, loom.pos.direction_to(player.position), LOOM_DAMAGE, null, "horn" if type == "colours" else "loom", 3 if type == "colours" else 0)
+		else:
+			loom.shot = loom_wait(loom) > LOOM_WARN
+
+
+# ---------------------------------------------------------------- the Spore Barracks
+
+## A pumpkin shell: a marked circle that you can also bat back, just before it lands.
+func lob(from: Vector2, to: Vector2, damage: float, owner: Node2D, by: String, radius := 78.0, time := SHELL_TIME) -> void:
+	Sound.play("shell_whistle", to)
+	add_blast(to, radius, time, damage, by)
+	blasts[-1].from = from
+	blasts[-1].owner = owner
+
+
+func _land_shell(blast: Dictionary) -> void:
+	_break_targets(blast.pos, blast.radius)
+	if blast.has("mulch"):
+		add_pile(blast.pos, blast.mulch, ["rotten", "bloom", "burrow"][rng.randi_range(0, 2)])
+	for enemy in enemies.duplicate():
+		if enemy != boss and enemy.position.distance_to(blast.pos) < blast.radius:
+			enemy.hurt(SHELL_HARM, blast.pos.direction_to(enemy.position) * 200.0)
+
+
+## Back to whoever fired it, or onto an iron dummy, if you aim roughly that way; otherwise just far off.
+func _bat_shell(blast: Dictionary, aim: Vector2) -> void:
+	Sound.play("shell_batted", blast.pos)
+	blasts.erase(blast)
+	shake = maxf(shake, 6.0)
+	var goals: Array[Vector2] = targets.duplicate()
+	if is_instance_valid(blast.owner):
+		goals.append(blast.owner.position)
+	var to: Vector2 = player.position + aim * BAT_REACH
+	var best := 0.7
+	for goal in goals:
+		var off := absf(aim.angle_to(goal - player.position))
+		if off < best and goal.distance_to(player.position) < BAT_REACH * 2.0:
+			best = off
+			to = goal
+	gourds.append({"from": blast.pos, "to": to, "left": GOURD_FLIGHT, "shell": true})
+
+
+func _break_targets(at: Vector2, reach: float) -> void:
+	for target: Vector2 in targets.duplicate():
+		if target.distance_to(at) < reach + 14.0:
+			targets.erase(target)
+			Sound.play("stone_silenced", target)
+			level.set_tile(Level.tile_of(target), Level.FLOOR)
+			view.tiles_changed()
+			shake = maxf(shake, 7.0)
+			player.tell("An iron dummy falls. %d still stand." % targets.size() if not targets.is_empty() else "The guns fall silent. Take one.")
+
+
+## Your colours rise while you stand by the pole, and sink when you leave it or lie down.
+func _raise_flag(place: Dictionary, delta: float) -> void:
+	var by_the_pole: bool = player.position.distance_to(place.pos) < FLAG_REACH and not player.lying
+	flag = clampf(flag + (delta if by_the_pole else delta * -0.5) / FLAG_TIME, 0.0, 1.0)
+	if flag >= 1.0:
+		place.state = "up"
+		shake = 8.0
+		player.tell("Your colours fly over the yard. Take one.")
+
+
+func in_beam(watcher: Dictionary) -> bool:
+	var offset: Vector2 = player.position - watcher.pos
+	return not player.lying and offset.length() < BEAM_REACH and absf(Vector2.from_angle(watcher.turn).angle_to(offset)) < BEAM_ARC / 2.0 \
+		and level.in_sight(watcher.pos, player.position)
+
+
+## Lantern caps sweep their light round. A corpse is no news; anyone else gets three shells and company.
+func _run_watchers(delta: float) -> void:
+	for watcher in watchers:
+		watcher.out = maxf(watcher.out - delta, 0.0)
+		if watcher.out > 0.0:
+			continue
+		if not in_beam(watcher):
+			watcher.lit = maxf(watcher.lit - delta, 0.0)
+			watcher.turn = fmod(watcher.turn + BEAM_TURN * delta, TAU)
+			continue
+		watcher.lit += delta
+		if watcher.lit >= BEAM_NOTICE:
+			watcher.lit = 0.0
+			watcher.out = BEAM_OUT
+			Sound.play("lantern_alarm", watcher.pos)
+			player.tell("Alarm! Move!")
+			_rouse()
+			for i in 3:
+				var spread := Vector2.ZERO if i == 0 else Vector2.from_angle(rng.randf() * TAU) * 110.0
+				lob(watcher.pos, level.slide(player.position, spread, 10.0), ALARM_DAMAGE, null, "beam", 78.0, SHELL_TIME + i * 0.45)
+
+
+## Marks soil a good drift away from where you fell.
+func plant_soil() -> void:
+	soil = player.position
+	for i in 60:
+		var at := player.position + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(380.0, 620.0)
+		if not level.blocked(at, 30.0) and not level.paths.get_id_path(Level.tile_of(player.position), Level.tile_of(at)).is_empty():
+			soil = at
+			return
+
+
+## The nearest thing the use button would act on, or an empty dictionary.
+func usable() -> Dictionary:
+	var best := {}
+	for thing in things:
+		if thing.kind != "jar" and thing.pos.distance_to(player.position) < REACH + (12.0 if thing.kind == "thorns" else 0.0) \
+				and (best.is_empty() or thing.pos.distance_to(player.position) < best.pos.distance_to(player.position)):
+			best = thing
+	return best
+
+
+## Some mini dungeons hold their relics until you have done what they ask.
+func is_bound(thing: Dictionary) -> bool:
+	if thing.kind != "relic" or thing.place < 0:
+		return false
+	match level.places[thing.place].type:
+		"loom": return looms.any(func(loom): return not loom.quiet)
+		"nursery": return cocoons.any(func(cocoon): return cocoon.get("place", -1) == thing.place) or enemies.any(func(enemy): return enemy.home_place == thing.place)
+		"colours": return level.places[thing.place].state == ""
+		"range": return not targets.is_empty()
+		"banquet", "pendulum": return level.places[thing.place].state == ""
+	return false
+
+
+func use(thing: Dictionary) -> void:
+	if is_bound(thing):
+		Sound.play("relic_bound")
+		player.tell(BOUND[level.places[thing.place].type])
+	elif thing.kind == "relic":
+		Sound.play("relic_cursed" if thing.get("cursed", false) else "relic_taken")
+		if thing.id in player.relics:
+			earn_seeds("spare")
+			player.tell("You have one of these. The seed merchant will want it.")
+		else:
+			player.take_relic(thing.id)
+		if here >= 0 and level.places[here].type in ["vigil", "gauntlet", "loom", "nursery", "colours", "range", "banquet", "pendulum"] and level.places[here].state != "done":
+			level.places[here].state = "done"
+			Ledger.add("dungeons")
+			earn_seal()
+		elif here >= 0 and level.places[here].type == "hollow" and level.places[here].state != "done":
+			level.places[here].state = "done"
+			Ledger.add("dungeons")
+			earn_seeds("hollow")
+		for other in things.duplicate():
+			if other.get("group", 0) == thing.group:
+				things.erase(other)
+	elif thing.kind == "thorns":
+		if player.pack_total() >= THORN_MULCH:
+			player.spend(THORN_MULCH)
+		elif player.hp > THORN_BLOOD:
+			player.hp -= THORN_BLOOD
+		else:
+			return
+		Sound.play("thorns_cleared", thing.pos)
+		level.set_tile(Level.tile_of(thing.pos), Level.FLOOR)
+		view.tiles_changed()
+		things.erase(thing)
+		shake = 5.0
+
+
+func smash_pot(at: Vector2) -> void:
+	Sound.play("pot_break", at)
+	pots.erase(at)
+	shake = maxf(shake, 2.0)
+	var roll := rng.randf()
+	if "button" in player.relics:
+		roll *= 0.6
+	if roll < 0.12:
+		things.append({"kind": "jar", "pos": at})
+	elif roll < 0.6:
+		add_pile(at, 12.0, ["rotten", "bloom", "burrow"][rng.randi_range(0, 2)])
+	elif roll < 0.72:
+		spawn(strata.swarm, at).alert = true
+
+
+func dig_up(plant: Dictionary) -> void:
+	Sound.play("shovel_earth", plant.pos)
+	plants.erase(plant)
+	add_pile(plant.pos, PLANT_MULCH, plant.family)
+	shake = maxf(shake, 2.0)
+
+
+func break_wall(tile: Vector2i) -> void:
+	Sound.play("secret_found")
+	level.set_tile(tile, Level.FLOOR)
+	view.tiles_changed()
+	secrets_found += 1
+	Ledger.add("secrets")
+	for i in 2 if player.tier("worm") == player.TIERS else 1:
+		earn_seeds("secret")
+	shake = 7.0
+	banner_left = 0.0
+
+
+func _process(delta: float) -> void:
+	view.turn_view(delta)
+	camera.zoom = Vector2.ONE * view.close_in(delta)
+	camera.position = view.looks_at() + Vector2(0, -32.0 * view.near - view.look_up())
+	camera.offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake)) * Settings.now.shake / camera.zoom + Vector2(0, -20)
+
+
+static func _add_inputs() -> void:
+	Keys.add()

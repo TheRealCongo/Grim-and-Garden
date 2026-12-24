@@ -1,0 +1,838 @@
+"""The ledger, the wardrobe, the four graves and the credits: python ui/source/extras.py [names].
+Everything lands in ui/pictures/ as x_<name>.png, twice as large as it is shown. The clothes are in doll.py."""
+import math
+import sys
+from multiprocessing import Pool
+from pathlib import Path
+from PIL import Image, ImageChops
+import paint
+from nib import INK, Sheet, along, limb, place, spline
+from paint import MOSS, OCHRE, PAPER, PLUM, RUST, SCRATCH, SOIL, TEAL, WALL, WOOD, grave, hairs, rag, soil_scratches, tower, tree
+from pen import Page, curve, ellipse, move
+from undertaker import SKIN, SKIN2, hand, oval, topper
+from doll import BONE, BONE2, BRASS, BRASS2, blob, dot, leaf, poly, rose, stitches
+
+PICTURES = {}
+DUSK = (-0.5, -0.86)
+
+
+def picture(f):
+    PICTURES[f.__name__] = f
+    return f
+
+
+def moths(p, shape, color, gap=84, size=26):
+    """Wallpaper. In a wardrobe it had to be moths."""
+    xs, ys = [q[0] for q in shape], [q[1] for q in shape]
+    with p.inside(shape):
+        everything = []
+        for row in range(int((max(ys) - min(ys)) / gap / 0.62) + 2):
+            for col in range(int((max(xs) - min(xs)) / gap) + 2):
+                x, y, t = min(xs) + col * gap + (gap / 2 if row % 2 else 0), min(ys) + row * gap * 0.62, p.rng.uniform(-9, 9)
+                everything.append(move(curve([(0, -0.5), (0.1, -0.1), (0.07, 0.6), (-0.07, 0.6), (-0.1, -0.1)], True, 5), x, y, size, t))
+                for s in (-1, 1):
+                    everything.append(move(curve([(s * 0.1, -0.25), (s * 0.7, -0.62), (s * 0.98, -0.3), (s * 0.62, 0.06), (s * 0.12, 0.05)], True, 5), x, y, size, t))
+                    everything.append(move(curve([(s * 0.12, 0.1), (s * 0.55, 0.14), (s * 0.5, 0.5), (s * 0.2, 0.42)], True, 5), x, y, size, t))
+                    everything.append(move([(s * 0.03, -0.45), (s * 0.3, -0.85), (s * 0.25, -0.86), (0, -0.5)], x, y, size, t))
+        p._strokes(everything, color)
+
+
+@picture
+def wardrobe_back():
+    """Left the little stage he stands on, his heels at 215, 562; right three rows: hats on 200, coats from a rail at 218, tools on hooks at 396."""
+    p = Page(1280, 720, PAPER, 301)
+    wall = rag(p, curve([(-20, 86), (240, 74), (520, 92), (900, 76), (1300, 90)]) + [(1300, 640), (-20, 640)], 4)
+    p.fill(wall, "9c8a5e")
+    moths(p, wall, "8d7b53")
+    # one hard wedge of light from somewhere above
+    p.fill(rag(p, [(150, 74), (268, 74), (372, 566), (60, 566)], 2), "cdb67e", 0.6)
+    for zone, a in (([(-10, 80), (120, 80), (40, 210), (-10, 330)], 48), ([(-10, 80), (80, 80), (-10, 220)], -42), ([(330, 90), (440, 90), (440, 300)], 130)):
+        p.hatch(zone, a, 6, 1.2, keep=0.8)
+    # the stage: two crates and good intentions
+    top = curve([(28, 556), (120, 545), (310, 545), (404, 556), (392, 574), (216, 582), (40, 574)], True)
+    side = [(40, 566), (392, 566), (380, 640), (52, 640)]
+    p.fill(side, "5b3c33")
+    with p.inside(side):
+        p.hatch(side, 88, 7, 1.4, keep=0.8)
+        for x in range(60, 392, 30):  # a tasselled cloth over it
+            p.fill(curve([(x - 17, 566), (x + 17, 566), (x + 9, 600), (x, 607), (x - 9, 600)], True), PLUM if x // 30 % 2 else "6a4663")
+            p.pen(curve([(x - 16, 566), (x - 9, 600), (x, 607), (x + 9, 600), (x + 16, 566)]), 2)
+    p.fill(top, "8a5f43")
+    with p.inside(top):
+        p.hatch(top, 2, 6, 1.2, keep=0.7)
+    p.outline(top, 3, again=2.4)
+    # the wardrobe
+    frame = rag(p, curve([(446, 108), (470, 92), (640, 84), (850, 60), (1060, 82), (1240, 92), (1262, 110)]) + [(1256, 640), (452, 640)], 1.6)
+    p.fill(frame, "5b3a36")
+    with p.inside(frame):
+        p.hatch(frame, 88, 6, 1.3, keep=0.7)
+    p.outline(frame, 4, again=3)
+    for s in (-1, 1):  # curls, because a cabinet maker was paid by the hour
+        p.pen(curve([(853 + s * 190, 84), (853 + s * 120, 58), (853 + s * 60, 54), (853 + s * 42, 72), (853 + s * 62, 80), (853 + s * 70, 68)]), 5)
+    p.fill(ellipse(853, 58, 17, 15), OCHRE)
+    p.outline(ellipse(853, 58, 17, 15), 2.6)
+    inner = rag(p, [(468, 112), (1238, 108), (1236, 640), (470, 640)], 1.2)
+    p.fill(inner, "3a2836")
+    with p.inside(inner):
+        paint.turnips(p, [(468, 108), (1238, 108), (1238, 640), (468, 640)], "433040", 64, 23)
+        p.hatch([(468, 108), (560, 108), (500, 260), (468, 640)], 60, 7, 1.4, keep=0.7)
+        p.hatch([(1160, 108), (1240, 108), (1240, 640), (1200, 640)], 118, 7, 1.4, keep=0.8)
+    p.outline(inner, 3, again=2)
+    for y, lip in ((201, 2), (380, -3)):
+        board = [(466, y - lip), (1240, y + lip), (1240, y + 12 + lip), (466, y + 13 - lip)]
+        p.fill(board, "8a5b3c")
+        with p.inside(board):
+            p.hatch(board, 2, 4, 1.1, keep=0.6)
+        p.outline(board, 2.6, again=2)
+    p.pen(curve([(468, 225), (850, 229), (1238, 224)]), 6.5, taper=(0, 0))
+    p.pen(curve([(470, 223.5), (850, 227), (1236, 222.5)]), 2, BRASS, taper=(0, 0))
+    bar = rag(p, curve([(-20, 604), (200, 594), (480, 606), (800, 592), (1060, 604), (1300, 594)]) + [(1300, 740), (-20, 740)], 3)
+    p.fill(bar, paint.INK)
+    hairs(p, curve([(-20, 604), (200, 594), (480, 606), (800, 592), (1060, 604), (1300, 594)]), 90)
+    return p
+
+
+@picture
+def ledger_back():
+    """A desk with the open book on it. Pages: 96..628 and 652..1184, from 40 to 660."""
+    p = Page(1280, 720, "3d2b33", 302)
+    for x in (-10, 236, 470, 742, 1010, 1300):  # boards
+        p.pen([(x, -10), (x + 14, 360), (x - 6, 730)], 3.4)
+    for zone, a in (([(-20, -20), (300, -20), (120, 300), (-20, 420)], 82), ([(980, 420), (1300, 260), (1300, 740), (900, 740)], 96), ([(-20, 560), (400, 600), (300, 740), (-20, 740)], 88), ([(900, -20), (1300, -20), (1300, 160)], 84)):
+        p.hatch(zone, a, 6, 1.2, "2a1d26", keep=0.7)
+    ring = ellipse(1232, 86, 40, 37)
+    p.pen(ring, 5, "57324a", again=2)  # somebody put a glass down
+    # an ink pot that has had an evening
+    blot = rag(p, curve([(-20, 566), (30, 552), (62, 590), (70, 640), (40, 690), (-20, 700)], True), 2)
+    p.fill(blot, paint.INK)
+    for x, y, r in ((82, 560, 5), (92, 612, 3), (66, 704, 6)):
+        p.fill(ellipse(x, y, r, r * 0.9), paint.INK)
+    cover = rag(p, curve([(74, 30), (350, 24), (640, 40), (930, 24), (1206, 30)]) + curve([(1212, 360), (1206, 690)]) + curve([(930, 684), (640, 700), (350, 684), (74, 690)]) + curve([(68, 360), (74, 30)]), 1.4)
+    p.fill(move(cover, 10, 13), paint.INK)
+    p.fill(cover, "6b3a3a")
+    with p.inside(cover):
+        p.hatch(cover, 45, 6, 1.2, keep=0.7)
+    p.outline(cover, 4, again=3)
+    for k in range(4, 0, -1):  # the pages below
+        left = curve([(94 - k * 2.4, 46), (360, 36 + k), (636, 56)]) + curve([(638, 670), (360, 652 + k * 3), (94 - k * 2.4, 664 + k * 3)])
+        right = [(1280 - x, y) for x, y in left]
+        for side in (left, right):
+            p.fill(side, "bfae86" if k % 2 else "cdbd95")
+            p.outline(side, 1.6, again=0.8)
+    for flip in (False, True):
+        half = curve([(94, 44), (240, 34), (420, 34), (560, 42), (640, 58)]) + curve([(640, 668), (560, 652), (420, 646), (240, 648), (94, 660)])
+        half = [(1280 - x, y) for x, y in half] if flip else half
+        p.fill(half, PAPER)
+        with p.inside(half):
+            fold = [(640, 40), (604, 40), (618, 350), (600, 670), (640, 670)] if not flip else [(640, 40), (690, 40), (664, 350), (694, 670), (640, 670)]
+            p.hatch(fold, 90, 5, 1.1, SCRATCH, keep=0.8)
+            corner = [(94, 560), (150, 660), (94, 664)] if not flip else [(1186, 540), (1186, 664), (1090, 660)]
+            p.hatch(corner, 46, 6, 1.1, SCRATCH, keep=0.7)
+        p.outline(half, 2.6, again=1.8)
+    ribbon = [(664, 640), (682, 640), (690, 712), (676, 702), (664, 716)]
+    p.fill(ribbon, RUST)
+    p.outline(ribbon, 2.4)
+    return p
+
+
+@picture
+def ledger_leaf():
+    """One page on its way over: 544 x 630, fastened at its left edge."""
+    p = Page(548, 632, seed=303)
+    half = curve([(2, 24), (80, 8), (220, 2), (400, 4), (540, 14)]) + curve([(540, 622), (400, 612), (220, 610), (80, 618), (2, 630)])
+    p.fill(half, PAPER)
+    with p.inside(half):
+        p.hatch([(0, 0), (50, 0), (24, 320), (54, 640), (0, 640)], 90, 5, 1.1, SCRATCH, keep=0.8)
+    p.outline(half, 2.6, again=1.6)
+    return p
+
+
+@picture
+def ledger_blot():
+    """Has not been met yet: 100 x 100."""
+    p = Page(100, 100, seed=304)
+    q = rag(p, curve([(18, 56), (22, 28), (46, 14), (72, 22), (84, 48), (76, 76), (52, 88), (28, 78)], True), 2.4)
+    p.fill(q, "8d7b6c")
+    for x, y, r in ((10, 40, 3), (90, 72, 4), (60, 95, 3)):
+        p.fill(ellipse(x, y, r, r), "8d7b6c")
+    return p
+
+
+# ---------------------------------------------------------------- four ways to be buried
+
+@picture
+def graves_back():
+    p = Page(1280, 720, "c9b07c", 311)
+    r = p.rng
+    p.fill(rag(p, curve([(-20, -20), (300, 60), (520, 30), (760, 120), (1000, 90), (1300, 190)]) + [(1300, -20)], 4), PLUM, 0.8)
+    p.fill(rag(p, curve([(520, -20), (760, 40), (980, 10), (1300, 80)]) + [(1300, -20)], 4), WALL, 0.75)
+    moon = ellipse(1108, 104, 50, 48, wob=0.02, rng=r)
+    p.fill(moon, BONE)
+    p.outline(moon, 2, again=2.5)
+    p.hatch(ellipse(1126, 112, 36, 40), 64, 5, 1, keep=0.6)
+    for pts, c in (([(-20, 330), (160, 262), (330, 300), (520, 240), (760, 306), (980, 252), (1300, 320)], "8a8255"), ([(-20, 398), (220, 352), (430, 390), (700, 342), (930, 388), (1130, 350), (1300, 386)], "5f6440")):
+        hill = curve(pts) + [(1300, 560), (-20, 560)]
+        p.fill(hill, c)
+        with p.inside(hill):
+            p.hatch(hill, 76, 8, 1.1, keep=0.5)
+        p.pen(curve(pts), 2.4, again=2)
+    tree(p, 38, 442, 104, -80, 22)
+    tree(p, 1256, 440, 96, -102, 20)
+    line = [(-20, 446), (180, 434), (420, 450), (680, 436), (900, 450), (1100, 438), (1300, 446)]
+    top = curve(line)
+    soil = top + [(1300, 740), (-20, 740)]
+    p.fill(soil, SOIL)
+    soil_scratches(p, soil, ((-20, 470, 12, 15), (380, 480, -8, 17), (800, 474, 14, 15), (0, 610, -14, 19), (480, 630, 9, 19), (860, 620, -10, 17)))
+    p.pen(top, 5, again=3)
+    for i in range(170):
+        x, y = top[r.randrange(6, len(top) - 6)]
+        p.pen([(x, y + 2), (x + r.uniform(-7, 7), y - r.uniform(5, 15))], 1.7, taper=(0, 0.8))
+    return p
+
+
+def headstone(s, at, w, h, color="a5a6a2", dark="77788a", side=20, top="round"):
+    """Its foot at 0, 0. Returns the front."""
+    s.form([at([(w - 6, 0), (w - 4, -h * 0.55), (w - 8, -h * 0.72)]), at([(w - 8, -h * 0.72), (w + side * 0.4, -h * 0.74), (w + side - 4, -h * 0.62)]), at([(w + side - 4, -h * 0.62), (w + side, -h * 0.4), (w + side - 4, -4)]), at([(w + side - 4, -4), (w - 6, 0)])] if top == "broken" else [at([(w - 6, 0), (w - 4, -h * 0.6), (w - 8, -h * 0.78)]), at([(w - 8, -h * 0.78), (w * 0.4, -h + 2), (w + side - 10, -h * 0.82)]), at([(w + side - 10, -h * 0.82), (w + side, -h * 0.5), (w + side - 4, -4)]), at([(w + side - 4, -4), (w - 6, 0)])], "5a5768", "3c3949", 7, 0, (1.3, 4.4), skip=(3,))
+    if top == "round":
+        head = [at([(-w, -h * 0.7), (-w * 0.82, -h * 0.9), (-w * 0.3, -h), (w * 0.34, -h * 0.99), (w * 0.84, -h * 0.88), (w, -h * 0.68)])]
+    else:
+        head = [at([(-w, -h * 0.72), (-w * 1.08, -h * 0.8), (-w * 0.8, -h * 0.85)]), at([(-w * 0.8, -h * 0.85), (-w * 0.5, -h * 0.87), (0, -h * 1.02)]), at([(0, -h * 1.02), (w * 0.24, -h * 0.9), (w * 0.3, -h * 0.93)]), at([(w * 0.3, -h * 0.93), (w * 0.72, -h * 0.84), (w * 1.06, -h * 0.77)]), at([(w * 1.06, -h * 0.77), (w, -h * 0.68)])]
+    f = s.form([at([(-w * 0.97, 0), (-w * 1.03, -h * 0.4), (-w, -h * (0.7 if top == "round" else 0.72))])] + head + [at([(w, -h * 0.68), (w * 1.03, -h * 0.36), (w * 0.96, 0)]), at([(w * 0.96, 0), (0, 5), (-w * 0.97, 0)])], color, dark, 8, 2.8, (1.4, 5))
+    s.across(at([(w, -h * 0.7), (w * 1.02, -h * 0.4), (w * 0.96, -4)]), at([(w * 0.76, -h * 0.68), (w * 0.8, -h * 0.4), (w * 0.72, -4)]), 22, 1.4, (0, 0.9), f)
+    return f
+
+
+def turf(s, at, w, seed=0):
+    m = s.form([at([(-w, 8), (-w * 0.9, -12), (-w * 0.6, -8), (-w * 0.4, -22), (-w * 0.1, -8), (w * 0.3, -16), (w * 0.6, -6), (w, 6)]), at([(w, 6), (0, 16), (-w, 8)])], "6d7d52", "414f3f", 6, 1.4, (1, 3), skip=(1,))
+    for k in range(18):
+        x = -w + 2 * w * (k + 0.5) / 18
+        h = float(s.rng.uniform(9, 22))
+        s.line(at([(x, 6), (x + 1, -h * 0.5), (x + h * 0.35, -h)]), 2.4, 1.6, 0.3)
+
+
+def daisy(s, at, x, y, r, petals="e9dcb8", heart="c99b48", stalk=26):
+    s.line(at([(x, y), (x - 3, y + stalk * 0.5), (x + 1, y + stalk)]), 3.2, 2.6, 2.6, ink="414f3f")
+    for a in range(7):
+        q = place(*at([(x, y)])[0], 1, a * 51.4 + 9)
+        s.form([q([(0, -r * 0.2), (-r * 0.34, -r * 0.8), (0, -r * 1.12)]), q([(0, -r * 1.12), (r * 0.34, -r * 0.8), (0, -r * 0.2)])], petals, None, 0, 0, (0.8, 1.6))
+    blob(s, *at([(x, y)])[0], r * 0.34, r * 0.32, heart, "8a6a32", 1.5, 0, (0.8, 1.6), 0)
+
+
+@picture
+def grave_easy():
+    """260 x 330, all four stand at 130, 312; the name goes round 122, 170."""
+    s = Sheet(260, 330, DUSK, seed=321)
+    at = place(124, 306, 1, -2)
+    headstone(s, at, 88, 206, "b3b09e", "858395")
+    # somebody plumped up a pillow
+    s.form([at([(-96, -4), (-100, -26), (-86, -44)]), at([(-86, -44), (-40, -36), (20, -46), (72, -40), (92, -48)]), at([(92, -48), (102, -28), (96, -2)]), at([(96, -2), (40, 6), (-20, -2), (-60, 6), (-96, -4)])], "c9b9c4", "8f7a94", 9, 2.2, (1.2, 4.4))
+    for pts in ([(-86, -44), (-74, -32), (-60, -30)], [(92, -48), (78, -34), (64, -32)], [(-96, -4), (-80, -14), (-66, -14)], [(96, -2), (82, -12), (70, -12)], [(-20, -30), (0, -20), (24, -26)]):
+        s.line(at(pts), 2.4, 1.4, 0.3)
+    for x in (-60, -30, 0, 30, 58):
+        s.line(at([(x, -10), (x + 5, -34)]), 5, 5, ink="a07a9a")
+    turf(s, at, 118)
+    daisy(s, at, -104, -46, 13, stalk=48)
+    daisy(s, at, -82, -66, 10, "dcb9a4", stalk=66)
+    daisy(s, at, 110, -52, 14, stalk=54)
+    daisy(s, at, 92, -78, 9, "c9a9c4", stalk=76)
+    return s
+
+
+@picture
+def grave_medium():
+    s = Sheet(260, 330, DUSK, seed=322)
+    at = place(122, 306, 1, 3)
+    f = headstone(s, at, 90, 250)
+    s.line(at([(-92, -190), (-74, -182), (-78, -168), (-62, -158)]), 3.6, 2.4, 1.6, 0.3, clip=f)
+    # the usual skull, the usual wings
+    k = place(*at([(0, -204)])[0], 0.62, 3)
+    for side in (1, -1):
+        w = lambda q: k([(side * a, b) for a, b in q])
+        for n, (x, y) in enumerate(((78, -20), (80, -2), (66, 13))):
+            s.form([w([(18, -4 + n * 4), (50, y - 12 + n * 2), (x, y)]), w([(x, y), (48, y + 7 - n), (16, 4 + n * 4)]), w([(16, 4 + n * 4), (18, -4 + n * 4)])], "b9bab4", "77788a", 3, 0.8, (0.8, 2.2), skip=(2,))
+    s.form([k([(-20, 2), (-23, -16), (-12, -32), (10, -33), (23, -17), (20, 2)]), k([(20, 2), (12, 8), (11, 20)]), k([(11, 20), (0, 23), (-11, 20)]), k([(-11, 20), (-12, 8), (-20, 2)])], "c9c9c0", "8a8a98", 4, 1, (1, 2.8))
+    for x in (-9, 9):
+        dot(s, *k([(x, -9)])[0], 4, INK)
+    # a trowel left behind
+    s.rod(at([(78, -62), (88, -44)]), (9, 11), "9a6b42", "5c3b2a", 3, 1, (1, 3))
+    s.line(at([(88, -44), (93, -34)]), 6, 6)
+    s.form([at([(84, -32), (92, -38), (103, -38)]), at([(103, -38), (106, -16), (102, 4)]), at([(102, 4), (90, -10), (84, -32)])], "8f9aa6", "5b6372", 4, 1.2, (1, 3.2))
+    turf(s, at, 112)
+    return s
+
+
+@picture
+def grave_hard():
+    s = Sheet(260, 330, DUSK, seed=323)
+    at = place(126, 306, 1, -4)
+    f = headstone(s, at, 86, 280, "8b8b92", "5c5b70", top="broken")
+    for pts, w in (([(-30, -250), (-20, -226), (-36, -212), (-22, -196)], 5), ([(88, -126), (66, -116), (72, -98), (50, -92)], 4.4), ([(-88, -84), (-62, -76), (-68, -58), (-44, -46), (-50, -28)], 4.6)):
+        s.line(at(pts), w, w * 0.7, w * 0.5, 0.3, clip=f)
+    # brambles, and they are not decorative
+    for pts, w in (([(-108, 6), (-84, -40), (-30, -52), (30, -36), (84, -60), (112, -112), (92, -146)], 10), ([(112, 8), (96, -26), (40, -20), (-30, -28), (-88, -78), (-112, -150), (-88, -196), (-100, -226)], 9)):
+        q = spline(at(pts))
+        s.ribbon(q, along((w + 4, w + 2, w * 0.6, 2.4), len(q)))
+        s.ribbon(q, along((w, w - 2, w * 0.35, 0.6), len(q)), "5e5a3c")
+        for i in range(10, len(q) - 8, 17):
+            (x0, y0), (x1, y1) = q[i], q[i + 1]
+            d = math.hypot(x1 - x0, y1 - y0) or 1
+            side = 1 if i // 17 % 2 else -1
+            nx, ny = -(y1 - y0) / d * side, (x1 - x0) / d * side
+            s.form([[(x0 - (x1 - x0) / d * 4, y0 - (y1 - y0) / d * 4), (x0 + nx * 15, y0 + ny * 15)], [(x0 + nx * 15, y0 + ny * 15), (x0 + (x1 - x0) / d * 5, y0 + (y1 - y0) / d * 5)]], "b3a184", None, 0, 0, (1, 2.2))
+    turf(s, at, 112)
+    for x, y, t in ((-96, -14, -12), (100, -8, 9)):  # spikes
+        q = place(*at([(x, y)])[0], 1, t)
+        s.form([q([(-6, 14), (-5, -44), (0, -70)]), q([(0, -70), (6, -44), (7, 14)])], "3d3850", INK, 4, 1.4, (1, 3))
+    rose(s, *at([(52, -40)])[0], 13)
+    return s
+
+
+@picture
+def grave_hardcore():
+    """No stone. A coffin, already open a crack; somebody is keeping it warm."""
+    s = Sheet(260, 330, DUSK, seed=324)
+    at = place(126, 306, 1, 1.5)
+    s.form([at([(-58, 4), (-74, -110), (-88, -214)]), at([(-88, -214), (-52, -282)]), at([(-52, -282), (0, -288), (58, -283)]), at([(58, -283), (98, -214)]), at([(98, -214), (88, -110), (74, 4)]), at([(74, 4), (0, 10), (-58, 4)])], "120c14", None, 0, 0, (1.4, 5))
+    lid = [at([(-66, 6), (-82, -110), (-96, -212)]), at([(-96, -212), (-60, -280)]), at([(-60, -280), (-6, -286), (44, -278)]), at([(44, -278), (80, -210)]), at([(80, -210), (70, -108), (56, 6)]), at([(56, 6), (0, 12), (-66, 6)])]
+    m = s.form(lid, "6e4634", "432a28", 10, 2.6, (1.5, 5.2))
+    for x in (-52, -18, 16, 46):
+        s.line(at([(x * 1.05, -276), (x * 1.3, -200), (x, 4)]), 1.4, 2.4, 1.4, ink="432a28", clip=m)
+    for x, y in ((-84, -204), (68, -204), (-54, -266), (38, -266), (-60, -12), (48, -12)):
+        dot(s, *at([(x, y)])[0], 5, INK)
+        dot(s, *at([(x - 0.8, y - 0.8)])[0], 3, "a9a1ae")
+    for y in (-236, -58):  # iron bands: nobody is getting out again
+        s.form([at([(-90, y + 6), (0, y + 10), (76, y + 4)]), at([(76, y + 4), (75, y + 19)]), at([(75, y + 19), (0, y + 25), (-89, y + 21)]), at([(-89, y + 21), (-90, y + 6)])], "5d5866", "393545", 5, 1.4, (1, 3.2))
+        for x in (-70, -26, 18, 60):
+            dot(s, *at([(x, y + 16)])[0], 3.4, INK)
+    for k in range(4):  # fingers round the edge of the lid
+        s.rod(at([(92, -96 + k * 11), (76, -99 + k * 11), (66, -92 + k * 11)]), (9, 8.4, 7), SKIN, SKIN2, 2.4, 0.8, (0.9, 2.8))
+    # a candle nearly through
+    s.form([at([(-116, 4), (-118, -22), (-114, -30)]), at([(-114, -30), (-104, -26), (-94, -31)]), at([(-94, -31), (-92, -18), (-95, 4)]), at([(-95, 4), (-106, 8), (-116, 4)])], BONE, BONE2, 5, 1.2, (1, 3.2))
+    s.line(at([(-104, -28), (-104, -37)]), 2, 1.4)
+    s.form([at([(-104, -34), (-111, -44), (-103, -62)]), at([(-103, -62), (-96, -46), (-104, -34)])], "e0a94a", "b36a30", 3, 0, (0.8, 2))
+    turf(s, at, 120)
+    return s
+
+
+# ---------------------------------------------------------------- the credits
+
+def edge(y, side, k):
+    """The wall of the shaft; comes out the same 720 lower."""
+    a = y / 720 * math.tau
+    return (352 + 13 * math.sin(a * 2 + k) + 8 * math.sin(a * 5 + k * 2) + 4 * math.sin(a * 11 + k)) if side < 0 else (928 - 14 * math.sin(a * 3 + k) - 7 * math.sin(a * 4 + k * 3) - 4 * math.sin(a * 9))
+
+
+@picture
+def credits_soil():
+    """A piece of shaft, 1280 x 720, that goes on below itself. Pale, so that the game can tint it for every strata."""
+    p = Page(1280, 720, "8f7c80", 331)
+    for x, y, a, g in ((-40, 60, 12, 15), (60, 230, -9, 17), (-60, 410, 14, 15), (40, 540, -12, 17), (930, 60, -12, 15), (860, 250, 9, 17), (960, 390, -14, 15), (900, 540, 11, 17)):
+        zone = curve([(x, y), (x + 200, y - 26), (x + 440, y + 16), (x + 420, y + 110), (x + 160, y + 140), (x - 30, y + 80)], True)
+        p.hatch(zone, a, g / 2.2, 1.2, "5f4f5a", keep=0.5, bend=5)
+        p.hatch(zone, a + 70, g / 2, 1.0, "5f4f5a", keep=0.3, bend=4)
+    for x, y, r in ((62, 180, 15), (238, 380, 10), (96, 660, 12), (1190, 130, 13), (1010, 330, 9), (1130, 640, 17), (300, 70, 8), (980, 690, 7)):
+        q = ellipse(x, y, r, r * 0.72, p.rng.uniform(-30, 30), wob=0.07, rng=p.rng)
+        p.fill(q, "b3a19c")
+        with p.inside(q):
+            p.hatch(move(q, r * 0.4, r * 0.3), 50, 4, 1.1, keep=0.8)
+        p.outline(q, 2.2)
+    left = [(edge(y, -1, 1), y) for y in range(-12, 740, 6)]
+    right = [(edge(y, 1, 1), y) for y in range(-12, 740, 6)]
+    p.fill(left + right[::-1], "201722")
+    for side, line in ((-1, left), (1, right)):
+        p.pen(line, 4.4, taper=(0, 0), shake=0)
+        for i in range(8, len(line) - 8):  # loose strokes along the wall
+            x, y = line[i]
+            if 24 < y < 696:
+                p.pen([(x - side * 3, y), (x + side * p.rng.uniform(10, 30), y + p.rng.uniform(-9, 9))], 1.7, taper=(0, 0.7))
+    return p
+
+
+@picture
+def credits_top():
+    """The surface, 1280 x 720; the soil begins at 560 and the hole is right in the middle."""
+    p = Page(1280, 720, "8f7c80", 332)
+    r = p.rng
+    sky = curve([(-20, 560), (200, 546), (352, 556)]) + curve([(928, 552), (1100, 544), (1300, 560)]) + [(1300, -20), (-20, -20)]
+    p.fill(sky, OCHRE)
+    with p.inside(sky):
+        p.fill(rag(p, curve([(-20, -20), (240, 130), (520, 90), (800, 170), (1060, 120), (1300, 200)]) + [(1300, -20)], 4), "b98a7a")
+        p.fill(rag(p, curve([(300, -20), (600, 60), (900, 20), (1300, 90)]) + [(1300, -20)], 4), PLUM)
+        sun = ellipse(248, 330, 74, 72, wob=0.02, rng=r)
+        p.fill(sun, "e9c77e")
+        p.outline(sun, 2.2, again=2.5)
+        for pts, c in (([(-20, 420), (180, 350), (420, 410), (700, 340), (960, 404), (1300, 330)], "8a8255"), ([(-20, 480), (240, 440), (520, 492), (800, 436), (1060, 486), (1300, 446)], "5f6440")):
+            hill = curve(pts) + [(1300, 620), (-20, 620)]
+            p.fill(hill, c)
+            with p.inside(hill):
+                p.hatch(hill, 76, 8, 1.1, keep=0.5)
+            p.pen(curve(pts), 2.4, again=2)
+        tower(p, 1086, 470)
+    tree(p, 118, 556, 112, -84, 24)
+    for x, y, s, t, k, c in ((214, 552, 34, -7, 0, TEAL), (1000, 552, 32, 9, 1, PLUM), (1206, 552, 42, -5, 2, TEAL)):
+        grave(p, x, y, s, t, k, c)
+    p.fill(curve([(326, 552), (640, 546), (954, 550)]) + [(940, 740), (346, 740)], "201722")
+    left = [(edge(y, -1, 1) - max(0, 604 - y) * 0.4, y) for y in range(556, 740, 6)]
+    right = [(edge(y, 1, 1) + max(0, 604 - y) * 0.4, y) for y in range(556, 740, 6)]
+    ground = [curve([(-20, 560), (200, 546), (left[0][0], 556)]) + left + [(-20, 740)], curve([(right[0][0], 552), (1100, 544), (1300, 560)]) + [(1300, 740)] + right[::-1]]
+    for g in ground:
+        p.fill(g, "8f7c80")
+        with p.inside(g):
+            p.hatch(g, 12, 9, 1.2, "5f4f5a", keep=0.4, bend=5)
+    for line in (left, right):
+        p.pen(line, 4.4, taper=(0, 0), shake=0)
+    for line in (curve([(-20, 560), (200, 546), (left[0][0], 556)]), curve([(right[0][0], 552), (1100, 544), (1300, 560)])):
+        p.pen(line, 5, again=3)
+        for i in range(70):
+            x, y = line[r.randrange(1, len(line) - 1)]
+            p.pen([(x, y + 2), (x + r.uniform(-7, 7), y - r.uniform(6, 18))], 1.8, taper=(0, 0.8))
+    return p
+
+
+@picture
+def dug_soil():
+    """Earth with things in it, 1280 x 720, for the timelapse: pale, and tinted a little darker with every layer. The middle stays calm."""
+    p = Page(1280, 720, "84727a", 341)
+    r = p.rng
+    for x, y, a, g in ((-40, 90, 10, 16), (300, 60, -8, 19), (700, 110, 9, 18), (1000, 70, -12, 16), (-60, 330, -11, 17), (360, 300, 7, 21), (760, 340, -8, 20), (1020, 300, 12, 17), (-30, 540, 12, 15), (320, 560, -9, 18), (700, 540, 10, 18), (1010, 560, -10, 15)):
+        zone = curve([(x, y), (x + 200, y - 26), (x + 420, y + 16), (x + 400, y + 120), (x + 160, y + 150), (x - 30, y + 80)], True)
+        p.hatch(zone, a, g / 2, 1.1, "6a5963", keep=0.5, bend=6)
+    for x, y, s in ((22, 96, 15), (1260, 128, 12), (18, 402, 11), (1262, 470, 17), (236, 618, 13), (900, 612, 11), (1010, 624, 9), (640, 606, 8), (520, 62, 8), (860, 48, 10)):
+        q = ellipse(x, y, s, s * 0.72, r.uniform(-30, 30), wob=0.07, rng=r)
+        p.fill(q, "a9979a")
+        with p.inside(q):
+            p.hatch(move(q, s * 0.4, s * 0.3), 50, 4, 1.1, keep=0.8)
+        p.outline(q, 2.2)
+    for x, y, turn, long in ((1190, 612, 14, 46), (76, 606, -24, 54), (1050, 44, 8, 40)):  # somebody's
+        shaft = move([(-long / 2, -4), (long / 2, -4), (long / 2, 4), (-long / 2, 4)], x, y, 1, turn)
+        knobs = [move(ellipse(side * long / 2, up * 5, 7, 6), x, y, 1, turn) for side in (-1, 1) for up in (-1, 1)]
+        for part in knobs + [shaft]:
+            p.outline(part, 5)
+        for part in knobs + [shaft]:
+            p.fill(part, BONE)
+    for x, y, down in ((250, -6, 74), (1130, -6, 92), (420, -6, 40), (980, -6, 52)):  # roots from above
+        p.pen(curve([(x, y), (x + 14, y + down * 0.4), (x - 5, y + down * 0.7), (x + 8, y + down)]), 5, "4a3a44", taper=(0, 0.9))
+        p.pen(curve([(x + 10, y + down * 0.4), (x + 30, y + down * 0.6), (x + 34, y + down * 0.85)]), 3, "4a3a44", taper=(0, 0.9))
+    return p
+
+
+def gag(w, h, light=DUSK):
+    def keep(f):
+        def make():
+            s = Sheet(w, h, light, "f0e0b8", 340 + len(f.__name__) * 3 + w % 7)
+            f(s)
+            return s
+        PICTURES["gag_" + f.__name__] = make
+        return f
+    return keep
+
+
+@gag(230, 240)
+def congo(s):
+    """A wind-up robot, holding up its payslip as proof."""
+    tin, tin2 = "9aa3a0", "5f6c70"
+    for x in (84, 124):
+        poly(s, [(x - 10, 182), (x + 10, 182), (x + 12, 216), (x - 12, 216)], tin, tin2, 4, 1)
+        s.form([[(x - 20, 226), (x - 16, 212), (x, 208), (x + 17, 213), (x + 22, 226)], [(x + 22, 226), (x, 229), (x - 20, 226)]], "7a4a3c", "4a2a28", 5, 1.4, (1, 3.6))
+    s.line([(52, 150), (30, 150)], 8, 8)
+    s.line([(52, 150), (32, 150)], 3.4, 3.4, ink=BRASS)
+    for y in (136, 164):
+        blob(s, 24, y, 10, 13, BRASS, BRASS2, 4, 0, (1, 3.2))
+        dot(s, 24, y, 4, INK)
+    s.rod([(56, 128), (40, 158), (52, 182)], (13, 11, 10), tin, tin2, 4, 1.2, (1, 3.4))
+    poly(s, [(52, 108), (156, 104), (152, 186), (58, 188)], tin, tin2, 12, 2.4, (1.3, 4.6))
+    poly(s, [(74, 124), (112, 122), (112, 150), (76, 152)], "d9c9a0", "a89668", 4, 0, (1, 2.4))  # a gauge
+    s.line([(80, 146), (92, 132), (106, 144)], 1.4, 2, 1.4)
+    s.line([(93, 148), (104, 130)], 3.4, 1.4, ink=RUST)
+    for x, y in ((62, 116), (145, 113), (143, 177), (67, 179)):
+        dot(s, x, y, 3.2, INK)
+    s.rod([(104, 104), (104, 92)], (20, 18), tin2, INK, 4, 0, (1, 3))
+    head = s.form([[(62, 92), (58, 60), (66, 40)], [(66, 40), (102, 30), (142, 38)], [(142, 38), (150, 62), (146, 90)], [(146, 90), (104, 97), (62, 92)]], tin, tin2, 11, 2.4, (1.3, 4.6))
+    for x, r in ((84, 13), (124, 11)):
+        blob(s, x, 60, r, r, "f0e2b8", "c9a052", 3, 0, (1.2, 3.4))
+        dot(s, x + 3, 61, 3.4, INK)
+    s.line([(70, 44), (92, 47)], 5, 4)
+    s.line([(114, 48), (138, 41)], 4, 5)
+    for x in range(84, 128, 8):
+        s.line([(x, 77), (x, 87)], 2, 2)
+    s.line([(80, 76), (130, 75)], 2.4, 2.4)
+    s.line([(80, 88), (130, 87)], 2.4, 2.4)
+    s.line([(103, 32), (105, 14)], 5, 4)
+    blob(s, 105, 12, 7, 7, RUST, "5a2730", 3, 0, (1, 3))
+    # the payslip
+    poly(s, [(160, 26), (216, 20), (222, 92), (164, 98)], "e3d6b2", "b9a684", 5, 1, (1, 3))
+    s.line([(168, 38), (208, 34)], 4.4, 4.4)
+    for y in (50, 60, 70):
+        s.line([(168, y), (212, y - 4)], 1.6, 1.6)
+    s.line([(172, 84), (186, 78), (190, 88), (208, 78)], 1.8, 2.4, 1.4, ink=RUST)
+    s.rod([(152, 124), (182, 128), (188, 98)], (13, 12, 10), tin, tin2, 4, 1.2, (1, 3.4))
+    for a in (((186, 100), (178, 88), (182, 80)), ((190, 100), (198, 90), (194, 80))):
+        s.rod(list(a), (7, 6, 4), tin, tin2, 2, 0.6, (0.9, 2.6))
+
+
+@gag(240, 230)
+def dirt(s):
+    """The target, untouched; and everything next to it."""
+    for a, b in (((74, 128), (48, 220)), ((132, 128), (160, 220))):
+        s.rod([a, b], (9, 9), "9a6b42", "5c3b2a", 3, 1, (1, 3.4))
+    for r, c, d in ((78, "e0d2ab", "a9957e"), (58, "a04526", "6a2c26"), (39, "e0d2ab", "a9957e"), (20, "a04526", "6a2c26")):
+        blob(s, 102, 86, r, r * 0.98, c, d, r * 0.13, 0, (1.3, 4.2), 1.4 if r == 78 else 0)
+    # one arrow in the leg, one in the ground, one in a hat that did not deserve it
+    def arrow(x, y, t, long=74):
+        at = place(x, y, 1, t)
+        s.line(at([(0, 0), (0, -long)]), 5.4, 5.4)
+        s.line(at([(0, 0), (0, -long)]), 2.4, 2.4, ink="b98d5c")
+        for k in range(3):
+            for sd in (-1, 1):
+                s.form([at([(0, -long + 24 - k * 9), (sd * 12, -long + 12 - k * 9)]), at([(sd * 12, -long + 12 - k * 9), (sd * 11, -long + 3 - k * 9), (0, -long + 14 - k * 9)])], "8b5a80" if k % 2 else BONE, None, 0, 0, (0.9, 2))
+    arrow(144, 172, 58, 72)
+    arrow(192, 222, 9, 58)
+    arrow(32, 222, -11, 64)
+    s.line([(6, 224), (60, 221), (130, 226), (230, 221)], 1, 3.4, 3, 1)
+    for x in (14, 60, 118, 176, 210):
+        s.line([(x, 222), (x + 3, 214), (x + 8, 208)], 2.4, 1.6, 0.4)
+
+
+@gag(250, 200)
+def monkey(s):
+    """Three graves, one tenant, one banana."""
+    for i, (x, h, t) in enumerate(((52, 104, -7), (122, 122, 3), (194, 96, 9))):
+        at = place(x, 180, 1, t)
+        headstone(s, at, 27, h, "a5a6a2", "77788a", 9)
+        for k in range(i + 1):
+            s.line(at([(-9 + k * 9, -h * 0.72), (-10 + k * 9, -h * 0.46)]), 4.4, 3)
+    s.line([(6, 184), (90, 180), (170, 185), (244, 181)], 1, 4, 3.4, 1)
+    at = place(121, 54, 1, 3)
+    peel, peel2, pith = "cfa84c", "94702f", "eadfb8"
+    s.form([at([(2, -6), (24, -2), (40, 14), (44, 34)]), at([(44, 34), (34, 30), (22, 14), (4, 8)]), at([(4, 8), (2, -6)])], pith, "b8a27c", 4, 1, (1, 3.2))
+    s.form([at([(-4, -6), (-28, -4), (-46, 16), (-50, 42)]), at([(-50, 42), (-38, 34), (-24, 14), (-2, 8)]), at([(-2, 8), (-4, -6)])], peel, peel2, 6, 1.4, (1.1, 3.8))
+    s.form([at([(-9, -8), (-16, 14), (-12, 38), (0, 56)]), at([(0, 56), (13, 36), (14, 12), (8, -8)]), at([(8, -8), (0, -11), (-9, -8)])], peel, peel2, 7, 1.4, (1.1, 3.8))
+    s.line(at([(-2, 0), (-4, 22), (0, 44)]), 1.4, 2.4, 0.6, ink=peel2)
+    s.form([at([(-7, -6), (-5, -16), (-9, -22)]), at([(-9, -22), (3, -23)]), at([(3, -23), (4, -14), (7, -6)]), at([(7, -6), (0, -3), (-7, -6)])], "8a6a32", "5a4526", 3, 0.8, (1, 3.2))
+
+
+@gag(240, 210)
+def inky(s):
+    """A pot of ink, a pencil, and a ruler with a very small measurement on it."""
+    s.form([[(20, 190), (60, 172), (120, 178), (176, 170), (224, 186)], [(224, 186), (190, 204), (90, 206), (20, 190)]], INK, None, 0, 0, (1, 2))
+    r = poly(s, [(20, 164), (214, 150), (216, 176), (22, 190)], "c9a566", "8f7040", 5, 1.4)
+    for i in range(20):
+        x = 28 + i * 9.4
+        s.line([(x, 164 - i * 0.68), (x + 0.5, (175 if i % 5 == 0 else 170) - i * 0.68)], 1.6, 1.4, clip=r)
+    s.line([(66, 146), (66, 158)], 2.6, 1.6, ink=RUST)
+    s.line([(76, 145), (76, 157)], 2.6, 1.6, ink=RUST)
+    s.line([(50, 152), (64, 151)], 2, 2.6, ink=RUST)
+    s.line([(92, 149), (78, 150)], 2, 2.6, ink=RUST)
+    pot = s.form([[(112, 154), (106, 110), (126, 92)], [(126, 92), (124, 74)], [(124, 74), (174, 72)], [(174, 72), (174, 90)], [(174, 90), (196, 108), (192, 152)], [(192, 152), (152, 161), (112, 154)]], "5d7f86", "3a525c", 11, 2.4, (1.3, 4.8))
+    poly(s, [(118, 112), (182, 109), (181, 140), (120, 143)], "e3d6b2", "b9a684", 4, 0, (1, 2.6))
+    s.line([(128, 126), (140, 118), (146, 132), (158, 116), (170, 128)], 1.6, 3.4, 3, 1.4)
+    blob(s, 149, 73, 27, 7, "3a525c", None, 0, 0, (1.2, 3))
+    dot(s, 149, 73, 19, INK, flat=0.24)
+    s.line([(184, 92), (190, 112), (187, 132)], 6, 6, 3)
+    dot(s, 187, 139, 4, INK)
+    pen = place(150, 72, 1, 24)  # a dip pen
+    s.form([pen([(-4, 0), (-7, -52), (0, -70)]), pen([(0, -70), (8, -50), (4, 0)])], "8b5a80", "553558", 4, 1.4, (1, 3.6))
+
+
+@gag(240, 210)
+def buttons(s):
+    """Version one to version eleven."""
+    paper, paper2 = "e0d3ae", "a99a86"
+    def ball(x, y, r, k):
+        pts = [(x + math.cos(a * math.tau / 9 + k) * r * (0.86 + 0.2 * ((a * 7 + int(k * 10)) % 3) / 2), y + math.sin(a * math.tau / 9 + k) * r * (0.86 + 0.2 * ((a * 5 + int(k * 10)) % 3) / 2)) for a in range(9)]
+        poly(s, pts, paper, paper2, r * 0.3, 1.2, (1, 3.2))
+        for a in range(3):
+            q = pts[a * 3]
+            s.line([q, ((q[0] + x) / 2 + 3, (q[1] + y) / 2 - 2), (x + a * 3 - 3, y + a * 2 - 2)], 2, 1.2, 0.4)
+    for x, y, r, k in ((110, 62, 17, 0.4), (142, 56, 19, 1.3), (126, 40, 17, 2.1), (90, 76, 14, 0.9), (162, 76, 15, 2.6), (126, 72, 21, 0.7)):
+        ball(x, y, r, k)
+    b = s.form([[(80, 80), (90, 140), (96, 192)], [(96, 192), (128, 199), (162, 191)], [(162, 191), (168, 140), (178, 78)], [(178, 78), (128, 90), (80, 80)]], "7a5a5a", "4a3440", 14, 2.4, (1.3, 4.8))
+    for i in range(6):
+        s.line([(88 + i * 16, 84), (100 + i * 11.6, 194)], 1.8, 1.4, clip=b)
+        s.line([(80, 100 + i * 17), (128, 108 + i * 17), (178, 98 + i * 17)], 1.4, 1.8, 1.4, clip=b)
+    for x, y, r, k in ((38, 178, 20, 0.2), (66, 188, 14, 1.8), (200, 182, 19, 2.9), (222, 192, 11, 0.8), (188, 156, 13, 1.1)):
+        ball(x, y, r, k)
+
+
+@gag(250, 230)
+def bones(s):
+    """A gramophone, and an ear trumpet pointed the wrong way."""
+    poly(s, [(54, 176), (176, 172), (182, 214), (50, 217)], "7a4f38", "4a2e28", 9, 2, (1.3, 4.6))
+    for x in (74, 104, 134, 160):
+        s.line([(x, 184), (x + 1, 206)], 1.8, 1.2)
+    blob(s, 114, 172, 58, 10, INK, None, 0, 0, (1, 2))
+    blob(s, 114, 169, 56, 9, "3d3646", "241f2c", 3, 0, (1, 2.6))
+    blob(s, 114, 169, 15, 3.4, RUST, None, 0, 0, (0.8, 1.6), 0)
+    s.line([(170, 168), (190, 150), (176, 122), (150, 112)], 14, 13, 12, 12)
+    s.line([(170, 168), (190, 150), (176, 122), (150, 112)], 8, 7.4, 7, 7, ink=BRASS)
+    horn = s.form([[(156, 104), (124, 88), (92, 40), (84, 8)], [(84, 8), (40, 30), (10, 66)], [(10, 66), (52, 82), (104, 116), (150, 120)], [(150, 120), (156, 104)]], "b98d48", "7a5a32", 12, 2.4, (1.4, 5), skip=(3,))
+    for pts in ([(152, 110), (104, 88), (62, 18)], [(150, 114), (90, 96), (36, 38)], [(152, 107), (116, 82), (80, 14)]):
+        s.line(pts, 1, 2.4, 1.8, clip=horn)
+    s.form([[(84, 8), (58, 22), (10, 66)], [(10, 66), (34, 58), (70, 26), (84, 8)]], "3a2a2e", None, 0, 0, (1.4, 3.4))
+    for x, y in ((210, 56), (230, 88), (206, 26)):  # not a note arrives
+        s.line([(x - 6, y - 6), (x + 6, y + 6)], 4, 2.4)
+        s.line([(x + 6, y - 6), (x - 6, y + 6)], 4, 2.4)
+
+
+@gag(230, 240)
+def dizzy(s):
+    """A camera that has been round a few times."""
+    for a, b in (((110, 140), (60, 230)), ((116, 140), (118, 234)), ((122, 140), (176, 228))):
+        s.rod([a, b], (9, 7), "9a6b42", "5c3b2a", 3, 1, (1, 3.4))
+    at = place(114, 100, 1, -14)
+    poly(s, at([(-50, -34), (44, -34), (46, 34), (-50, 36)]), "5a4450", "352733", 10, 2.4, (1.3, 4.8))
+    for k in range(5):  # bellows
+        x = 46 + k * 9
+        poly(s, at([(x, -26 + k * 2.4), (x + 9, -21 + k * 2.4), (x + 9, 22 - k * 2.4), (x, 27 - k * 2.4)]), "8b5a80" if k % 2 else "6a4663", None, 0, 0, (1, 2.8))
+    poly(s, at([(91, -21), (104, -23), (104, 23), (91, 21)]), BRASS, BRASS2, 4, 1.2, (1.1, 3.4))
+    s.form([at([(-50, -34), (-30, -50), (20, -48), (44, -34)]), at([(44, -34), (0, -30), (-50, -34)])], "2c2130", INK, 6, 1.2, (1.1, 3.6))
+    s.form([at([(-50, -34), (-66, 0), (-74, 54), (-60, 60), (-50, 44), (-40, 58), (-36, -10), (-30, -32)]), at([(-30, -32), (-40, -36), (-50, -34)])], "2c2130", INK, 6, 1.2, (1.1, 3.6))
+    # which way was left
+    for turn, rx in ((0, 72), (30, 60)):
+        q = [(110 + math.cos(a * 0.32 + turn) * rx * (1 - a * 0.02), 34 + math.sin(a * 0.32 + turn) * 17 * (1 - a * 0.02)) for a in range(15)]
+        s.line(q, 0.8, 3.6, 2.6, ink=OCHRE)
+        x, y = q[-1]
+    s.form([[(176, 22), (194, 34)], [(194, 34), (172, 44)], [(172, 44), (176, 22)]], OCHRE, None, 0, 0, (1, 2.4))
+
+
+@gag(260, 180)
+def danny(s):
+    """The donuts. One time."""
+    lid = poly(s, [(40, 92), (62, 18), (226, 10), (220, 88)], "cbb58c", "927c60", 10, 2, (1.3, 4.6))
+    s.line([(88, 44), (122, 36), (156, 46), (192, 34)], 2, 5, 5, 2, ink=RUST, clip=lid)
+    s.line([(96, 62), (140, 58), (186, 60)], 2, 3, 2, ink=RUST, clip=lid)
+    poly(s, [(40, 92), (220, 86), (226, 108), (34, 114)], "4a3530", None, 0, 0, (1.2, 3))
+    def donut(x, y, r, icing, dark, bitten=False):
+        m = blob(s, x, y, r, r * 0.62, "b98a52", "7a5638", r * 0.25, 0, (1.2, 4))
+        top = blob(s, x, y - r * 0.12, r * 0.86, r * 0.46, icing, dark, r * 0.16, 0, (0.9, 2.4), 1)
+        blob(s, x, y - r * 0.1, r * 0.3, r * 0.14, "4a3530", None, 0, 0, (1, 2.6), 0)
+        for a in range(8):
+            c, q = math.cos(a * 0.8 + x), math.sin(a * 0.8 + x)
+            s.line([(x + c * r * 0.6 - 2, y - r * 0.12 + q * r * 0.32), (x + c * r * 0.6 + 2, y - r * 0.12 + q * r * 0.32 + 1.6)], 2.6, 2.6, ink=("e9dcb8", "a04526", "5f8283")[a % 3], clip=top)
+    donut(92, 92, 34, "8b5a80", "5c3a5c")
+    donut(168, 90, 34, "a86a5c", "6e3f3e")
+    f = poly(s, [(32, 108), (228, 102), (222, 160), (42, 166)], "cbb58c", "927c60", 10, 2, (1.3, 4.6))
+    s.line([(58, 124), (58, 150)], 1.6, 1.0, clip=f)
+    s.line([(206, 120), (204, 148)], 1.6, 1.0, clip=f)
+    for x, y in ((238, 166), (248, 158), (14, 168), (24, 172)):
+        dot(s, x, y, 2.6, "b98a52")
+
+
+@gag(230, 380)
+def terrys(s):
+    """Big Terry, and Small Terry, who is the ladder."""
+    # Big Terry: mostly coat
+    s.form([[(196, 370), (192, 250), (176, 150)], [(176, 150), (190, 110), (222, 98)], [(222, 98), (232, 240), (232, 372)], [(232, 372), (212, 374), (196, 370)]], "5f7472", "3a4c50", 12, 2, (1.4, 5))
+    s.form([[(188, 92), (184, 60), (196, 40)], [(196, 40), (214, 34), (232, 40)], [(232, 40), (232, 98)], [(232, 98), (206, 104), (188, 92)]], SKIN, SKIN2, 7, 1.6, (1.2, 4))
+    dot(s, 204, 66, 3.2, INK)
+    s.line([(194, 56), (212, 58)], 5, 3)
+    s.line([(196, 86), (212, 84)], 3, 1.6)
+    s.form([[(180, 46), (190, 28), (212, 20), (232, 22)], [(232, 22), (232, 46)], [(232, 46), (200, 44), (180, 46)]], "6b3a3a", "432329", 6, 1.6, (1.2, 4))
+    # Small Terry: rails, rungs, shoes, a cap
+    for x0, x1 in ((60, 40), (112, 132)):
+        s.rod([(x0, 66), ((x0 + x1) / 2, 200), (x1, 346)], (10, 11, 11), "a5784a", "6a4630", 4, 1.4, (1.1, 3.8))
+    for i in range(7):
+        y = 104 + i * 36
+        k = (y - 66) / 280
+        s.rod([(60 - 20 * k - 4, y), (112 + 20 * k + 4, y - 3)], (9, 9), "a5784a", "6a4630", 3, 1, (1, 3.4))
+    for x, f in ((38, True), (134, False)):
+        at = place(x, 356, 0.7, 0, f)
+        s.form([at([(-12, -20), (-14, -4)]), at([(-14, -4), (12, 2), (46, 0), (60, -6)]), at([(60, -6), (34, -16), (12, -26)]), at([(12, -26), (0, -28), (-12, -20)])], "4e3428", "2e1d1a", 5, 1.4, (1.2, 4))
+    s.form([[(56, 62), (54, 38), (68, 22)], [(68, 22), (88, 16), (108, 24), (118, 40), (116, 62)], [(116, 62), (86, 72), (56, 62)]], SKIN, SKIN2, 7, 1.6, (1.2, 4))
+    for x in (76, 100):
+        blob(s, x, 42, 7, 7.6, "f7f0d8", None, 0, 0, (0.9, 2.4), 0)
+        dot(s, x + 1, 44, 2.4, INK)
+    s.line([(76, 58), (88, 55), (100, 58)], 1.4, 2.8, 1.2)
+    s.form([[(50, 30), (60, 12), (88, 4), (112, 12), (122, 28)], [(122, 28), (90, 24), (50, 30)]], "8b5a80", "553558", 6, 1.6, (1.2, 4))
+    s.form([[(44, 34), (70, 24), (100, 26)], [(100, 26), (70, 34), (44, 34)]], "553558", None, 0, 0, (1, 3))
+    # and the hand that holds him
+    for k in range(4):
+        s.rod([(168, 170 + k * 12), (140, 162 + k * 12), (112, 166 + k * 12)], (13, 12, 10), SKIN, SKIN2, 3, 1, (1, 3.4))
+    s.form([[(160, 158), (186, 156), (200, 168)], [(200, 168), (200, 214), (176, 220)], [(176, 220), (160, 214), (160, 158)]], "5f7472", "3a4c50", 7, 1.6, (1.2, 4.2))
+
+
+@gag(220, 230)
+def doug(s):
+    """Stunt digging. Went well until it stopped going well."""
+    from undertaker import boot, trousers
+    trousers(s, (88, 206), (80, 130), (60, 72), (17, 12, 10), 0.6)
+    trousers(s, (124, 206), (134, 132), (158, 84), (17, 12, 10), 0.6)
+    boot(s, place(58, 44, 0.95, 192, True))
+    boot(s, place(164, 56, 0.95, 158))
+    s.form([[(8, 218), (40, 196), (80, 188), (110, 198), (150, 186), (188, 198), (214, 218)], [(214, 218), (110, 228), (8, 218)]], "5d4452", "39293a", 9, 2, (1.3, 4.6))
+    for x, y, r in ((30, 178, 5), (192, 172, 6), (204, 188, 3.6), (18, 192, 3.4)):
+        blob(s, x, y, r, r * 0.8, "5d4452", "39293a", 2, 0, (1, 2.4), 0)
+
+
+@gag(230, 220)
+def barry(s):
+    """The helmet did its job. It is fine."""
+    at = place(106, 204, 1, -5)
+    headstone(s, at, 52, 130, side=14)
+    s.line(at([(-26, -66), (28, -68)]), 3.4, 3)
+    s.line(at([(-20, -50), (18, -51)]), 2.6, 2)
+    hat = place(*at([(2, -132)])[0], 1, -12)
+    s.form([hat([(-46, 4), (-44, -22), (-22, -42), (4, -46)]), hat([(4, -46), (32, -40), (46, -18), (48, 4)]), hat([(48, 4), (0, 12), (-46, 4)])], "d0a23e", "8f6a2c", 11, 2.4, (1.3, 4.8))
+    s.form([hat([(-8, -45), (-10, -20), (-6, 6)]), hat([(-6, 6), (8, 6)]), hat([(8, 6), (12, -20), (8, -47)]), hat([(8, -47), (0, -51), (-8, -45)])], "e0b95a", "a57c34", 4, 1.2, (1, 3))
+    s.form([hat([(-56, 6), (-20, 4), (30, 2), (62, -2)]), hat([(62, -2), (40, 14), (-20, 18), (-56, 6)])], "d0a23e", "8f6a2c", 5, 1.6, (1.2, 4.2))
+    q = place(166, 206, 0.8, 34)  # mind the
+    s.rod(q([(0, 0), (0, -30)]), (6, 6), "9a6b42", "5c3b2a", 2, 0.8, (1, 3))
+    s.form([q([(-32, -36), (0, -92)]), q([(0, -92), (32, -36)]), q([(32, -36), (-32, -36)])], "e0d2ab", "a9957e", 6, 1.6, (1.4, 4.8))
+    s.line(q([(0, -74), (0, -54)]), 6, 3.4, ink=RUST)
+    dot(s, *q([(0, -46)])[0], 3.4, RUST)
+    s.line([(8, 208), (90, 204), (160, 210), (226, 205)], 1, 3.6, 3, 1)
+
+
+@gag(190, 300)
+def carol(s):
+    """What the shovel cost, with every line in order."""
+    paper, paper2 = "e3d6b2", "b9a684"
+    slip = s.form([[(140, 10), (144, 78), (130, 138), (142, 198), (126, 250)], [(126, 250), (96, 264), (62, 262), (44, 248)], [(44, 248), (52, 200), (38, 140), (52, 80), (48, 12)], [(48, 12)] + [(48 + i * 9.2, 12 + (5 if i % 2 else -4)) for i in range(1, 10)] + [(140, 10)]], paper, paper2, 7, 1.8, (1.2, 4.4))
+    s.form([[(44, 248), (62, 262), (96, 264), (126, 250)], [(126, 250), (140, 262), (134, 282)], [(134, 282), (92, 294), (52, 284), (38, 264), (44, 248)]], paper2, "8d7a66", 6, 1.2, (1.2, 4.2))
+    s.line([(66, 34), (92, 32), (120, 33)], 5, 6, 5)
+    for i in range(10):
+        y = 54 + i * 17
+        x = 62 + 7 * math.sin(y / 19)
+        s.line([(x, y), (x + 30 + (i * 13) % 12, y - 1)], 2, 1.6)
+        s.line([(x + 46, y - 1), (x + 57, y - 1.6)], 2.4, 2, clip=slip)
+    s.line([(66, 228), (128, 226)], 3, 3)
+    s.line([(98, 240), (128, 238)], 4.4, 4.4, ink=RUST)
+    for a in range(16):
+        r = a * 0.42
+        s.line([(110 + math.cos(r) * 27, 220 + math.sin(r) * 13), (110 + math.cos(r + 0.42) * 28, 220 + math.sin(r + 0.42) * 14)], 2.6, 2.6, ink=RUST)
+
+
+@gag(250, 210)
+def mildred(s):
+    """The can has a knitted cosy. The skull is coming along nicely."""
+    pot = s.form([[(158, 198), (150, 164), (146, 142)], [(146, 142), (190, 146), (234, 140)], [(234, 140), (230, 166), (222, 198)], [(222, 198), (190, 203), (158, 198)]], "a8623c", "6e3a2c", 9, 2, (1.3, 4.6))
+    s.form([[(140, 128), (190, 134), (240, 127)], [(240, 127), (238, 146)], [(238, 146), (190, 152), (143, 146)], [(143, 146), (140, 128)]], "a8623c", "6e3a2c", 6, 1.6, (1.2, 4))
+    s.line([(190, 130), (188, 108), (191, 92)], 6, 5, 5, ink="5f6e38")
+    for t in (-64, 60):
+        leaf(s, lambda p, t=t: place(190, 116, 0.62, t)(p), 44, 12)
+    s.form([[(170, 84), (166, 60), (180, 44), (200, 43), (214, 60), (211, 84)], [(211, 84), (203, 90), (202, 102)], [(202, 102), (190, 105), (179, 102)], [(179, 102), (178, 90), (170, 84)]], BONE, BONE2, 6, 1.6, (1.2, 3.8))
+    for x in (181, 200):
+        blob(s, x, 68, 6, 7.4, INK, None, 0, 0, (0.6, 1), 0)
+    s.line([(190, 78), (189, 84)], 3, 1)
+    for x in (184, 190, 196):
+        s.line([(x, 93), (x, 101)], 1.6, 1.2)
+    # the can
+    s.line([(52, 84), (30, 96), (24, 128), (44, 152)], 10, 11, 11, 10)
+    s.line([(52, 84), (30, 96), (24, 128), (44, 152)], 5, 5.6, 5.6, 5, ink="6f9490")
+    s.form([[(108, 132), (128, 100), (144, 66)], [(144, 66), (152, 70)], [(152, 70), (140, 112), (110, 156)], [(110, 156), (108, 132)]], "6f9490", "41605f", 5, 1.6, (1.2, 4), skip=(3,))
+    poly(s, [(134, 62), (160, 72), (166, 58), (142, 46)], "6f9490", "41605f", 4, 1.4, (1.2, 3.8))
+    c = s.form([[(42, 92), (40, 140), (44, 178)], [(44, 178), (78, 186), (112, 177)], [(112, 177), (114, 136), (110, 90)], [(110, 90), (76, 98), (42, 92)]], "9c5a64", "643444", 11, 2, (1.3, 4.6))
+    for y in range(104, 182, 11):
+        s.line([(38, y - 3), (76, y + 5), (116, y - 4)], 1.6, 2, 1.6, clip=c)
+        for x in range(46, 112, 8):
+            s.line([(x, y + 1), (x + 3, y + 7), (x + 7, y + 1)], 1, 1.2, 1, ink="d3a08a", clip=c)
+    blob(s, 76, 90, 34, 7, "41605f", INK, 3, 0, (1.2, 3))
+    for x, y in ((174, 24), (166, 38), (186, 30), (160, 26)):
+        s.form([[(x, y - 7), (x - 3.6, y + 2), (x, y + 6)], [(x, y + 6), (x + 3.6, y + 2), (x, y - 7)]], "9cc4c2", None, 0, 0, (0.8, 1.8))
+
+
+@gag(200, 170)
+def kevin(s):
+    """Kevin."""
+    s.form([[(20, 150), (60, 138), (118, 136), (150, 120), (150, 92)], [(150, 92), (164, 78), (182, 90)], [(182, 90), (186, 126), (170, 150)], [(170, 150), (100, 158), (20, 150)]], "a59a72", "6c6450", 7, 2, (1.2, 4.4))
+    shell = s.form([[(48, 138), (36, 98), (58, 58), (100, 46), (138, 68), (146, 110), (124, 138)], [(124, 138), (86, 146), (48, 138)]], "8b5a80", "553558", 13, 2.4, (1.4, 5))
+    s.line([(92 + math.cos(a * 0.5) * (6 + a * 1.75), 98 + math.sin(a * 0.5) * (5 + a * 1.6)) for a in range(25)], 1.4, 5, 5.4, 4, clip=shell)
+    for x, y in ((156, 50), (182, 54)):
+        s.rod([(x + (8 if x < 170 else -4), 88), (x + 2, 70), (x, y)], (6, 5, 5), "a59a72", "6c6450", 2, 0.8, (1, 2.8))
+        blob(s, x, y - 4, 8, 8.4, "f7f0d8", None, 0, 0, (1, 3))
+        dot(s, x + 1, y - 3, 2.8, INK)
+    s.line([(162, 110), (170, 113), (178, 110)], 1.2, 2.6, 1.2)
+    s.form([[(146, 128), (160, 134)], [(160, 134), (150, 142)], [(150, 142), (146, 128)]], RUST, None, 0, 0, (1, 2.6))
+    s.form([[(176, 128), (162, 134)], [(162, 134), (174, 142)], [(174, 142), (176, 128)]], RUST, None, 0, 0, (1, 2.6))
+    dot(s, 161, 134, 3.4, INK)
+
+
+@gag(300, 300)
+def hooks(s):
+    """Two hooks, and the outline of what is missing."""
+    b = poly(s, [(20, 14), (282, 20), (276, 284), (26, 288)], "7a5a44", "4a3430", 12, 2, (1.4, 5))
+    for y in (82, 150, 220):
+        s.line([(22, y), (150, y + 4), (280, y - 1)], 1.6, 2.6, 1.6, clip=b)
+    at = place(150, 40, 0.5, 6)
+    ghost = "a98a6c"
+    s.line(at([(0, 0), (0, 370)]), 11, 11, ink=ghost)
+    s.line(at([(-22, 0), (22, 0)]), 11, 11, ink=ghost)
+    s.lay(s.mask(spline(at([(-30, 356), (-30, 396), (-16, 434), (0, 452), (16, 434), (30, 396), (30, 356), (0, 364), (-30, 356)]))), ghost)
+    for x, y in ((126, 60), (170, 62)):
+        s.line([(x, y - 14), (x, y + 4), (x + 8, y + 12), (x + 14, y + 4)], 7, 6.4, 6, 4)
+        s.line([(x, y - 13), (x, y + 4), (x + 8, y + 11), (x + 13, y + 4)], 3, 2.6, 2.4, 1.4, ink="a9adb6")
+        dot(s, x, y - 14, 4, INK)
+    for x, y in ((34, 28), (268, 32), (40, 274), (262, 272)):
+        dot(s, x, y, 4.4, INK)
+        dot(s, x - 0.6, y - 0.8, 2.4, "a9adb6")
+
+
+def gerald(step):
+    """Gerald on his way somewhere else, from left to right, stool under his arm: 210 x 270, his feet at 262."""
+    s = Sheet(210, 270, DUSK, "f0e0b8", 390)
+    violet, violet2 = "a0527f", "643456"
+    a = step / 8 * math.tau
+    bob = -abs(math.sin(a)) * 5
+    limb_ = lambda pts, w: s.rod(pts, w, violet, violet2, 4, 1.4, (1, 3.6), 0.9)
+    def leg(phase, x):
+        c, q = math.cos(a + phase), math.sin(a + phase)
+        foot = (x + c * 25, 256 - max(q, 0) * 17)
+        knee = (x + c * 11 + 9, 230 + bob * 0.5 - max(q, 0) * 7)
+        limb_([(x, 202 + bob), knee, (foot[0] - 2, foot[1] - 4), (foot[0] + 14, foot[1])], (17, 13, 10, 6))
+    y0 = bob
+    # the far arm with the folded stool
+    for dx in (0, 9):
+        s.rod([(28 + dx, 128 + y0), (22 + dx * 2, 196 + y0)], (7, 7), "9a6b42", "5c3b2a", 2.4, 1, (1, 3.2))
+    s.form([[(14, 134 + y0), (34, 126 + y0), (52, 130 + y0)], [(52, 130 + y0), (50, 142 + y0), (16, 146 + y0)], [(16, 146 + y0), (14, 134 + y0)]], "a8433a", "642630", 4, 1.4, (1.1, 3.4))
+    leg(math.pi, 96)
+    up = lambda pts: [(x, y + y0) for x, y in pts]
+    left, right = up([(102, 80), (58, 88), (32, 122), (42, 166), (76, 192), (108, 206)]), up([(108, 206), (142, 190), (174, 164), (180, 120), (150, 88), (102, 80)])
+    m = s.form([left, right], "dccfae", "97838e", 15, 2.8, (1.4, 5))
+    cap = ImageChops.multiply(s.mask(spline(up([(20, 60), (28, 128), (52, 138), (76, 128), (102, 140), (130, 130), (156, 140), (190, 126), (190, 60), (20, 60)]))), m)
+    s.lay(cap, violet)
+    s.lay(ImageChops.multiply(ImageChops.subtract(m, s.moved(m, DUSK[0] * 15, DUSK[1] * 15)), cap), violet2)
+    s.contour(spline(left), (1.4, 5), -1.0)
+    s.contour(spline(right), (1.4, 5), -1.0)
+    for x, r in ((112, 15), (152, 13)):
+        ball = s.form(oval(x, 128 + y0, r, r * 0.92), "f6efd9", None, 0, 0, (0.8, 2.4))
+        s.lay(ImageChops.multiply(s.mask(spline(oval(x + 6, 132 + y0, 3, 3.8)[0])), ball), INK)
+        s.lay(ImageChops.multiply(s.mask([(x - 20, 100 + y0), (x + 20, 100 + y0), (x + 20, 128 + y0), (x - 20, 129 + y0)]), s.mask(spline(oval(x, 128 + y0, r * 1.05, r)[0]))), violet2)
+        s.line(up([(x - r - 2, 130), (x, 128), (x + r + 2, 129)]), 1.2, 4.2, 1.2)
+    s.line(up([(120, 162), (134, 166), (148, 160)]), 0.8, 3, 0.8)
+    leg(0, 108)
+    # the bowler
+    s.form([up([(66, 66), (68, 36), (98, 20), (130, 32), (138, 62)]), up([(138, 62), (102, 72), (66, 66)])], "4a3a48", "2c212e", 10, 2.4, (1.3, 4.6))
+    s.form([up([(66, 54), (102, 62), (136, 52)]), up([(136, 52), (138, 66)]), up([(138, 66), (102, 74), (66, 67)]), up([(66, 67), (66, 54)])], "6b5a4c", "3f332f", 5, 0, (0.9, 2.6), skip=(1, 3))
+    s.form([up([(42, 64), (54, 60), (72, 68), (102, 72), (134, 66), (154, 54), (164, 58)]), up([(164, 58), (148, 74), (104, 84), (60, 80), (42, 64)])], "4a3a48", "2c212e", 5, 2, (1.2, 4.2))
+    # tea, level at all times
+    limb_(up([(62, 172), (40, 176), (27, 160), (30, 146)]), (11, 9, 9, 8))
+    c = lambda pts: [(x, y + y0 * 0.3) for x, y in pts]
+    s.form([c([(170, 138), (174, 156), (184, 160)]), c([(184, 160), (196, 156), (200, 137)]), c([(200, 137), (170, 138)])], BONE, BONE2, 5, 1.4, (1, 3.4))
+    s.line(c([(172, 138), (186, 140), (199, 137)]), 2, 4, 2, ink="7a4a2c")
+    limb_([(160, 170 + y0), (182, 180 + y0 * 0.6), (190, 172 + y0 * 0.3), (184, 158 + y0 * 0.3)], (11, 9, 8, 6))
+    return s
+
+
+for n in range(8):
+    PICTURES[f"gerald_{n}"] = lambda n=n: gerald(n)
+
+
+@picture
+def treat_new():
+    """A paper tag that says what the game writes on it: 64 x 34."""
+    p = Page(64, 34, seed=351)
+    q = rag(p, [(3, 8), (12, 3), (60, 5), (58, 28), (12, 30), (3, 24)], 0.8)
+    p.fill(q, RUST)
+    p.outline(q, 2, again=1)
+    p.fill(ellipse(11, 16, 2.6, 2.6), paint.INK)
+    return p
+
+
+def save(name):
+    PICTURES[name]().save(Path(__file__).resolve().parent.parent / "pictures" / f"x_{name}.png")
+    return name
+
+
+if __name__ == "__main__":
+    with Pool(4) as pool:
+        print(pool.map(save, sys.argv[1:] or PICTURES, 1))

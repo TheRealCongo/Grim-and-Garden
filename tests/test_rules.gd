@@ -1,0 +1,2374 @@
+extends SceneTree
+## Rule checks, in one empty cave unless a check needs a real grotto. Headless:
+##   godot --headless --fixed-fps 60 --path . -s tests/test_rules.gd [-- _duke _descent, for only those groups]
+
+const Bot := preload("res://tests/bot.gd")
+const Level := preload("res://level.gd")
+const Content := preload("res://content.gd")
+const View := preload("res://view.gd")
+const Ledger := preload("res://ledger.gd")
+
+var save := "user://test_progress_%d.json" % OS.get_process_id()  # several test runs at once share user://
+var world: Node2D
+var player: Node2D
+var failures := 0
+var passed := 0
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	world = Bot.open(self)
+	world.hide()
+	await physics_frame
+	for group in [_buttons, _directions, _turning, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _spray_and_dash,
+			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _power_ups, _gourd, _synergies, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _beetle, _duke, _catacombs, _barracks, _heap, _blame, _only_the_shovel, _descent, _farewell, _gerald, _ledger, _difficulty, _spares, _endings, _bench]:
+		var asked := OS.get_cmdline_user_args()
+		if asked.is_empty() or group.get_method() in asked:
+			await group.call()
+	Bot.release_all()
+	if FileAccess.file_exists(save):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
+	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d RULE CHECKS PASSED" % passed)
+	quit(1 if failures else 0)
+
+
+var picks := true  # takes whatever growth is on offer
+
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passed += 1
+	else:
+		failures += 1
+		print("FAIL  " + what)
+
+
+func near(value: float, wanted: float, slack := 0.5) -> bool:
+	return absf(value - wanted) <= slack
+
+
+func fresh(run_seed := 7, arena := true) -> void:
+	Bot.release_all()
+	await frames(2)
+	world.start(run_seed, arena)
+	player = world.player
+
+
+func frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+		if picks and player != null:
+			Bot.pick(world)
+
+
+func seconds(time: float) -> void:
+	await frames(roundi(time * 60.0))
+
+
+func hold(action: String, time: float) -> void:
+	Input.action_press(action)
+	await seconds(time)
+	Input.action_release(action)
+	await frames(1)
+
+
+## An enemy that stands still and does nothing until told otherwise.
+func dummy(kind: String, offset: Vector2) -> Node2D:
+	var enemy = world.spawn(kind, player.position + offset)
+	enemy.recover_left = 1000.0
+	return enemy
+
+
+## Sends device events, not actions, so a wrong button mapping shows up here.
+func _buttons() -> void:
+	await fresh()
+	var keys := {"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "dash": KEY_SPACE, "scoop": KEY_E, "use": KEY_F, "throw": KEY_Q, "play_dead": KEY_SHIFT, "restart": KEY_R, "turn": KEY_CTRL}
+	var mouse := {"shovel": MOUSE_BUTTON_LEFT, "spray": MOUSE_BUTTON_RIGHT}
+	var pads := {"dash": JOY_BUTTON_A, "use": JOY_BUTTON_X, "throw": JOY_BUTTON_Y, "spray": JOY_BUTTON_RIGHT_SHOULDER, "scoop": JOY_BUTTON_LEFT_SHOULDER, "restart": JOY_BUTTON_START,
+		"turn": JOY_BUTTON_DPAD_RIGHT, "turn_back": JOY_BUTTON_DPAD_LEFT}
+	var axes := {"left": [JOY_AXIS_LEFT_X, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0], "aim_right": [JOY_AXIS_RIGHT_X, 1.0], "aim_up": [JOY_AXIS_RIGHT_Y, -1.0],
+		"shovel": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "play_dead": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
+	var bad := []
+	for device in [0, 1]:
+		for action in keys:
+			var event := InputEventKey.new()
+			event.physical_keycode = keys[action]
+			await _press(event, action, device, bad)
+		for action in mouse:
+			var event := InputEventMouseButton.new()
+			event.button_index = mouse[action]
+			await _press(event, action, device, bad)
+		for action in pads:
+			var event := InputEventJoypadButton.new()
+			event.button_index = pads[action]
+			await _press(event, action, device, bad)
+		for action in axes:
+			var event := InputEventJoypadMotion.new()
+			event.axis = axes[action][0]
+			event.axis_value = axes[action][1]
+			await _press(event, action, device, bad)
+	check(bad.is_empty(), "keyboard, mouse and controller buttons all reach the game %s" % [bad])
+
+
+func _press(event: InputEvent, action: String, device: int, bad: Array) -> void:
+	event.device = device
+	if not event is InputEventJoypadMotion:
+		event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	if not Input.is_action_pressed(action):
+		bad.append("%s from %s %d" % [action, event.get_class(), device])
+	var release: InputEvent = event.duplicate()
+	if release is InputEventJoypadMotion:
+		release.axis_value = 0.0
+	else:
+		release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	await physics_frame
+	if Input.is_action_pressed(action):
+		bad.append("%s stuck" % action)
+
+
+## What you press must be what you see, although the map is turned under the isometric view.
+func _directions() -> void:
+	for pair in [["up", Vector2(0, -1)], ["down", Vector2(0, 1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]:
+		await fresh()
+		var from: Vector2 = View.iso(player.position)
+		await hold(pair[0], 0.4)
+		check(from.direction_to(View.iso(player.position)).dot(pair[1]) > 0.99, "pressing %s walks %s on the screen" % [pair[0], pair[0]])
+		Input.action_press("aim_" + pair[0])
+		await frames(2)
+		check(View.iso(player.aim).normalized().dot(pair[1]) > 0.99, "aiming %s points %s on the screen" % [pair[0], pair[0]])
+	check(View.flat(View.iso(Vector2(130, -45))).distance_to(Vector2(130, -45)) < 0.01, "screen and map positions convert both ways")
+
+
+## The view turns, and up stays up on the screen: at all eight sides, and on the way from one to the next.
+func _turning() -> void:
+	await fresh()
+	for i in 8:
+		check(world.view.step == i and is_equal_approx(View.turn, i * PI / 4.0), "side %d is %d degrees round" % [i, i * 45])
+		await _presses_match("at side %d" % i)
+		await process_frame
+		Input.action_press("turn")
+		await frames(3)
+		Input.action_release("turn")
+		check(world.view.way == 1 and View.turn > i * PI / 4.0, "the view glides on from side %d" % i)
+		await _presses_match("gliding from side %d" % i, 1)
+		await seconds(0.5)
+	check(world.view.step == 0 and View.laid == View.GROUND, "eight turns come back to exactly where you began")
+	await process_frame
+	await hold("turn_back", 0.1)
+	await seconds(0.5)
+	check(world.view.step == 7, "the other button turns the other way, and one tap is one step")
+	await process_frame
+	Input.action_press("turn")
+	await seconds(1.0)
+	Input.action_release("turn")
+	await seconds(0.5)
+	check(world.view.step == 3, "holding the button for a second turns four steps (%d)" % world.view.step)
+	await fresh()
+	check(world.view.step == 0 and View.turn == 0.0, "a new run starts at the usual side")
+
+	# Ctrl is held together with everything else, and the keys then carry it as a modifier.
+	for pair in [["up", KEY_W], ["play_dead", KEY_SHIFT], ["dash", KEY_SPACE], ["shovel", MOUSE_BUTTON_LEFT]]:
+		var ctrl := InputEventKey.new()
+		ctrl.physical_keycode = KEY_CTRL
+		ctrl.ctrl_pressed = true
+		ctrl.pressed = true
+		Input.parse_input_event(ctrl)
+		var event: InputEventWithModifiers = InputEventMouseButton.new() if pair[0] == "shovel" else InputEventKey.new()
+		if event is InputEventKey:
+			event.physical_keycode = pair[1]
+		else:
+			event.button_index = pair[1]
+		event.ctrl_pressed = true
+		event.pressed = true
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		var both: bool = Input.is_action_pressed(pair[0]) and Input.is_action_pressed("turn")
+		for down: InputEvent in [ctrl.duplicate(), event.duplicate()]:  # Ctrl is let go first
+			down.pressed = false
+			Input.parse_input_event(down)
+		Input.flush_buffered_events()
+		check(both and not Input.is_action_pressed(pair[0]) and not Input.is_action_pressed("turn"), "Ctrl works together with %s, and nothing sticks" % pair[0])
+
+	# The same fight, once from one side and once while the view turns at random.
+	var ends := []
+	for turned in [false, true]:
+		await fresh(21, false)
+		var bot := Bot.new()
+		var chance := RandomNumberGenerator.new()
+		chance.seed = 5
+		var record := []
+		var turns := 0
+		for i in 60 * 25:
+			bot.step(world)
+			if turned and i % 40 == 0:
+				var action := "turn" if chance.randf() < 0.7 else "turn_back"
+				await process_frame
+				Input.action_press(action)
+				turns += 1
+			elif turned and i % 40 == 5:
+				Input.action_release("turn")
+				Input.action_release("turn_back")
+			await physics_frame
+			if i % 60 == 59:
+				record.append([player.position, player.hp, player.pack_total(), world.enemies.size(), world.piles.size(), world.earned])
+		ends.append(record)
+		if turned:
+			check(turns > 30, "that run really turned (%d times)" % turns)
+	var furthest := 0.0
+	var same := true
+	for i in ends[0].size():
+		furthest = maxf(furthest, ends[0][i][0].distance_to(ends[1][i][0]))
+		same = same and ends[0][i].slice(3) == ends[1][i].slice(3) and near(ends[0][i][1], ends[1][i][1], 0.01) and near(ends[0][i][2], ends[1][i][2], 0.1)
+	check(same and furthest < 1.0, "a run with 37 turns ends like the same run without (%.3f apart at most)" % furthest)
+
+
+## The view is not drawn in these checks, so it is told to look at its hidden places by hand.
+func _hidden_places() -> void:
+	for strata in Content.STRATA.size():
+		await fresh(3, true)
+		world.progress.runs = 0
+		world.progress.keys.assign(Content.STRATA.slice(0, strata).map(func(entry): return entry.boss))
+		world.progress.strata = strata
+		world.start(3)
+		player = world.player
+		var level = world.level
+		var view = world.view
+		var name: String = Content.STRATA[strata].name
+		var hollow: int = level.places.find_custom(func(place): return place.type == "hollow")
+		var nook: int = level.places.find_custom(func(place): return place.type == "nook")
+		for enemy in world.enemies:
+			enemy.recover_left = 1000.0
+			enemy.alert = false
+		var bare: Array = level.hollows.keys().filter(func(tile): return view.lids[tile][0] == null)
+		check(bare.is_empty(), "%s: from the usual side earth covers all of every hidden place (%d bare tiles)" % [name, bare.size()])
+		check(view.prints.size() > 2, "%s: footprints lead up to them" % name)
+		var wrong := []
+		for side in 8:
+			view.step = side
+			view._open_places(1.0)
+			for index in level.mouths:
+				if view.shut[index] != (1.0 if side in [7, 0, 1] else 0.0):
+					wrong.append(side)
+		check(wrong.is_empty(), "%s: closed from the three front sides, open from the other five %s" % [name, wrong])
+		view.step = 0
+		view._open_places(1.0)
+		var hiding: Array = world.enemies.filter(func(enemy): return level.hollows.get(Level.tile_of(enemy.position), -1) == hollow)
+		check(not hiding.is_empty() and view._is_covered(hiding[0].position), "%s: locals wait in there, unseen" % name)
+		hiding[0].alert = true
+		view._open_places(1.0)
+		check(view.shut[hollow] == 0.0 and not view._is_covered(hiding[0].position), "%s: vermin that is after you is never hidden" % name)
+		hiding[0].alert = false
+		view._open_places(1.0)
+		var heart := Level.tile_of(level.places[hollow].pos)
+		view.map_seen([heart] as Array[Vector2i])
+		check(view.shut[hollow] == 1.0 and view.map.get_pixelv(heart).is_equal_approx(Color("2a1f1a")), "%s: on the map it is solid ground" % name)
+		level.seen[heart.y * level.size.x + heart.x] = 1
+		player.position = Level.middle(level.mouths[hollow][0])
+		view._open_places(1.0)
+		check(view.shut[hollow] == 0.0, "%s: it opens when you walk into the wall" % name)
+
+		# Both relics are yours, and it earns seeds instead of a seal.
+		for enemy in world.enemies.duplicate():
+			world.enemies.erase(enemy)
+			enemy.queue_free()
+		world.geysers.clear()
+		world.watchers.clear()
+		world.cocoons.clear()
+		player.position = level.places[hollow].pos
+		await frames(3)
+		view._open_places(1.0)
+		check(level.places[hollow].visited and not view.map.get_pixelv(heart).is_equal_approx(Color("2a1f1a")), "%s: once visited it is on the map" % name)
+		var before := [player.relics.size(), world.earned, world.seals]
+		for thing in world.things.filter(func(thing): return thing.kind == "relic" and thing.place == hollow):
+			world.use(thing)
+		check(player.relics.size() == before[0] + 2, "%s: you keep both relics" % name)
+		check(world.earned == before[1] + world.SEEDS.hollow * (strata + 1) and world.seals == before[2], "%s: seeds once, and no seal" % name)
+		var found: int = world.secrets_found
+		player.position = level.places[nook].pos
+		await frames(3)
+		check(world.secrets_found == found + 1 and world.secrets_found <= world.secrets_total, "%s: a nook counts as a secret" % name)
+
+		# Rooms behind cracks and thorns stay solid ground from every side, until the crack or the thorns are gone.
+		player.position = level.places[0].pos
+		var seen_through := []
+		for side in 8:
+			view.step = side
+			view._open_places(1.0)
+			for i in level.vaults.size():
+				if view.shut[level.SEALED + i] != 1.0 or not level.vaults[i][1].all(func(tile): return view._is_covered(Level.middle(tile))):
+					seen_through.append([side, i])
+		check(level.vaults.size() == level.SECRETS + level.THORN_NOOKS and seen_through.is_empty(), "%s: no side shows what is behind a crack or thorns %s" % [name, seen_through])
+		view.step = 0
+		for i in level.vaults.size():
+			var door: Vector2i = level.vaults[i][0]
+			var inside: Vector2i = level.vaults[i][1][4]
+			view.map_seen([inside] as Array[Vector2i])
+			var dark: bool = view.map.get_pixelv(inside).is_equal_approx(Color("2a1f1a"))
+			level.seen[inside.y * level.size.x + inside.x] = 1
+			if level.tile_at(door) == Level.CRACKED:
+				world.break_wall(door)
+			else:
+				player.pack.bloom = 40.0
+				world.use(world.things[world.things.find_custom(func(thing): return thing.kind == "thorns" and Level.tile_of(thing.pos) == door)])
+			view._open_places(1.0)
+			var open: Array = range(level.vaults.size()).filter(func(other): return view.shut[level.SEALED + other] == 0.0)
+			check(dark and open == range(i + 1) and not view._is_covered(Level.middle(inside)) and not view.map.get_pixelv(inside).is_equal_approx(Color("2a1f1a")),
+				"%s: room %d shows on the ground and on the map once it is open, and no other does" % [name, i])
+
+	# Hidden places lie at the edge of the world: footprints lead there from where everybody walks.
+	var missing := []
+	for strata in Content.STRATA.size():
+		world.progress.keys.assign(Content.STRATA.map(func(entry): return entry.boss))
+		world.progress.strata = strata
+		for i in 4:
+			await fresh(20 + i, false)
+			var open: Dictionary = world.level._flood(Level.tile_of(player.position))
+			for index: int in world.level.mouths:
+				var mouth: Vector2i = world.level.mouths[index][0]
+				world.view.prints.clear()
+				world.view._lead_prints(mouth, open)
+				var steps: Array = world.view.prints
+				if steps.is_empty() or steps[-1][0].distance_to(Level.middle(mouth)) > 3.0 * world.TILE \
+						or not world.level.trail.keys().any(func(tile): return Level.middle(tile).distance_to(steps[0][0]) < 3.0 * world.TILE):
+					missing.append([strata + 1, 20 + i, index])
+	check(missing.is_empty(), "footprints lead from a trail to every hidden place: %s" % [missing])
+
+	# One line teaches the turn, in the first run only.
+	for runs in [0, 1]:
+		await fresh(3, true)
+		world.progress.strata = 0
+		world.progress.runs = runs
+		world.start(3)
+		var shown := []
+		for i in 60:
+			world.time = float(i)
+			world.view._open_places(1.0)
+			if world.view.hint_left > 0.0:
+				shown.append(i)
+		check(shown.size() in range(7, 10) if runs == 0 else shown.is_empty(), "the hint for turning shows %s" % ["once, for some seconds, in the first run" if runs == 0 else "never again"])
+	world.progress.keys.clear()
+	world.progress.runs = 0
+
+
+## Presses each way, and compares with what the screen shows at that moment.
+func _presses_match(when: String, ticks := 6) -> void:
+	for pair in [["up", Vector2(0, -1)], ["down", Vector2(0, 1)], ["left", Vector2(-1, 0)], ["right", Vector2(1, 0)]]:
+		Input.action_press(pair[0])
+		Input.action_press("aim_" + pair[0])
+		await physics_frame
+		var laid: Transform2D = View.laid
+		var from: Vector2 = player.position
+		await frames(ticks)
+		var moved: Vector2 = laid.basis_xform(player.position - from).normalized()
+		var aimed: Vector2 = laid.basis_xform(player.aim).normalized()
+		Input.action_release(pair[0])
+		Input.action_release("aim_" + pair[0])
+		check(moved.dot(pair[1]) > 0.99 and aimed.dot(pair[1]) > 0.99, "%s, %s walks and aims %s on the screen" % [when, pair[0], pair[0]])
+	var pointer := InputEventMouseMotion.new()
+	for spot: Vector2 in [Vector2(900, 200), Vector2(300, 550)]:
+		pointer.position = spot
+		pointer.global_position = spot
+		Input.parse_input_event(pointer)
+		Input.flush_buffered_events()
+		await process_frame
+		var here: Vector2 = root.get_canvas_transform() * View.iso(player.position)
+		var wanted := here.direction_to(root.get_mouse_position() + Vector2(0, 25))
+		var laid: Transform2D = View.laid
+		await physics_frame
+		await process_frame
+		check(laid.basis_xform(player.aim).normalized().dot(wanted) > 0.99, "%s, the pointer at %s is aimed at (%.3f)" % [when, spot, laid.basis_xform(player.aim).normalized().dot(wanted)])
+
+
+## Congo, Dec 24: the shovel swings where he faces, not where the mouse points.
+func _facing() -> void:
+	for way: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		await fresh()
+		player._mouse_aim = true  # the pointer lies wherever it lies
+		Bot.push("", way)
+		await frames(3)
+		Bot.release_all()
+		var ahead = dummy("beetle", way * 90.0)
+		var behind = dummy("beetle", -way * 60.0)
+		await hold("shovel", 0.1)
+		check(player.facing.dot(way) > 0.99 and ahead.hp < ahead.stats.hp and behind.hp == behind.stats.hp, "walk %s, stop and swing: it hits there, wherever the mouse is" % way)
+		player.pack.bloom = 50.0
+		await hold("spray", 0.1)
+		check(player.facing.is_equal_approx(player.aim), "spraying turns him to the pointer")
+	player._mouse_aim = false
+
+
+func _playing_dead() -> void:
+	await fresh()
+	var turnip = world.spawn("turnip", player.position + Vector2(300, 0))
+	await seconds(0.8)
+	check(turnip.alert, "a turnip spots a standing player")
+	Input.action_press("play_dead")
+	await seconds(0.7)
+	check(player.looks_dead() and not turnip.alert, "a turnip loses a player who plays dead")
+	var hp: float = player.hp
+	await seconds(6.0)
+	check(player.hp == hp, "a turnip never attacks the 'corpse' in 6 s")
+	turnip.position = player.position + Vector2(200, 0)
+	Input.action_release("play_dead")
+	await seconds(0.8)
+	check(turnip.alert, "a turnip spots the player again after standing up")
+
+	await fresh()
+	world.spawn("grub", player.position + Vector2(200, 0))
+	await hold("play_dead", 5.0)
+	check(player.hp < 100.0, "a blind grub still finds and hits a player lying still")
+
+	await fresh()
+	turnip = world.spawn("turnip", player.position + Vector2(380, 0))
+	Input.action_press("play_dead")
+	await seconds(2.0)
+	var fooled: bool = not turnip.alert
+	player.hurt(5.0, null)
+	await frames(26)
+	check(fooled and turnip.alert, "being hit while playing dead gives you away")
+
+
+func _enemies() -> void:
+	await fresh()
+	world.spawn("turnip", player.position + Vector2(300, 0))
+	await seconds(4.0)
+	check(player.hp < 100.0, "a turnip's lunge hits a player who just stands there")
+	await fresh()
+	world.spawn("wasp", player.position + Vector2(300, 0))
+	await seconds(4.0)
+	check(player.hp < 100.0, "a wasp stings a player who just stands there")
+	await fresh()
+	var puffer = world.spawn("puffer", player.position + Vector2(300, 0))
+	await seconds(2.6)
+	check(player.hp < 100.0 and puffer.position.distance_to(player.position) > 150.0, "a puffer hits from a distance with a spore cloud")
+	await fresh()
+	for x in range(-3, 4):
+		world.level.set_tile(Level.tile_of(player.position + Vector2(x * 48, -120)), Level.WALL)
+	var turnip = world.spawn("turnip", player.position + Vector2(0, -230))
+	await seconds(1.5)
+	check(not turnip.alert, "a turnip does not see through walls")
+	turnip.alert = true
+	turnip.last_known = player.position
+	for i in 240:
+		turnip.unseen = 0.0
+		await physics_frame
+	check(turnip.position.y > player.position.y - 110.0, "vermin walk around walls to reach you")
+
+
+func _shovel_and_compost() -> void:
+	await fresh()
+	dummy("turnip", Vector2(48, 0))
+	Bot.push("aim_", Vector2.RIGHT)
+	Input.action_press("shovel")
+	await seconds(0.3)
+	check(world.enemies.size() == 1, "one shovel hit does not kill a turnip")
+	for i in 42:  # it gets knocked away; keep it in reach
+		if not world.enemies.is_empty():
+			world.enemies[0].position = player.position + Vector2(48, 0)
+		await physics_frame
+	check(world.enemies.is_empty() and world.piles.size() == 1, "a third hit kills it and leaves mulch")
+	Bot.release_all()
+	await seconds(0.3)
+	check(player.pack_total() == 0.0, "mulch is not collected without scooping")
+	Bot.push("", Vector2.RIGHT)
+	await hold("scoop", 0.8)
+	check(near(player.pack.bloom, 15.0) and world.piles.is_empty(), "scooping fills the pack with Bloom mulch")
+	Bot.release_all()
+	player.hp = 50.0
+	await hold("play_dead", 2.0)
+	check(near(player.hp, 57.5) and player.pack_total() < 0.01, "playing dead turns 15 mulch into 7.5 health")
+	for family in Content.FAMILY_COLORS:
+		await fresh()
+		player.pack = {"rotten": 8.0, "bloom": 8.0, "burrow": 8.0}
+		player.pack[family] = 32.0
+		picks = false
+		await hold("play_dead", 3.5)
+		picks = true
+		var kinds: Array = player.choices.map(func(id): return Content.MUTATIONS[id].family)
+		check(player.mutations.is_empty() and paused and player.choices.size() == 3 and kinds.count(family) == 2, "a full root offers three growths, two of them %s, and the world waits: %s" % [family, kinds])
+		var mulch: float = player.pack_total()
+		var offered: Array = player.choices.duplicate()
+		Bot.pick(world)
+		await frames(4)
+		check(not paused and player.pack_total() <= mulch, "then it goes on")
+		check(player.mutations.size() == 1 and player.mutations[0] in offered and player.choices.is_empty(), "what you take is what you get: %s" % family)
+	await fresh()
+	player.mutations.assign(Content.MUTATIONS.keys())
+	player.pack.bloom = 100.0
+	player.composted.bloom = 130.0
+	await hold("play_dead", 3.0)
+	check(player.mutations.size() == 12, "composting goes on quietly once all 12 have sprouted")
+
+
+func _overfull() -> void:
+	await fresh()
+	player.position = Vector2(300, 460)
+	player.pack.bloom = 100.0
+	var grub = dummy("grub", Vector2(90, 0))
+	await seconds(0.5)
+	check(player.bloated and grub.hp < 130.0, "an overfull pack gases nearby enemies")
+	world.enemies.clear()
+	grub.queue_free()
+	var from: Vector2 = player.position
+	await hold("right", 1.0)
+	check(near(from.distance_to(player.position), 150.0, 8.0), "an overfull pack slows walking to 60%%")
+	await hold("play_dead", 2.6)
+	check(not player.bloated, "lying down clears it")
+	await fresh()
+	player.pack.bloom = 100.0
+	await hold("spray", 1.4)
+	check(not player.bloated, "spraying clears it")
+
+
+func _spray_and_dash() -> void:
+	await fresh()
+	player.pack.burrow = 50.0
+	var grub = dummy("grub", Vector2(150, 0))
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("spray", 0.6)
+	check(grub.hp < 108.0 and grub.slow_left > 0.0 and player.pack.burrow < 40.0, "spray hurts and slows at range and costs mulch")
+	await fresh()
+	Input.action_press("dash")
+	await frames(2)
+	player.hurt(20.0, null)
+	check(player.hp == 100.0 and player.dash_left > 0.0, "a hit during the dash does nothing")
+
+
+func _rotten() -> void:
+	await fresh()
+	player.mutations.assign(["spore_burst"])
+	var grub = dummy("grub", Vector2(200, 0))
+	world.kill(dummy("turnip", Vector2(180, 0)))
+	await seconds(1.0)
+	check(grub.hp < 115.0, "Spore Burst: a kill hurts the vermin next to it")
+	await fresh()
+	player.mutations.assign(["festering"])
+	grub = dummy("grub", Vector2(60, 0))
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	await seconds(3.2)
+	check(near(grub.hp, 80.0, 1.5), "Festering Shovel: one hit poisons for 24 more")
+	await fresh()
+	player.mutations.assign(["comfy_rot"])
+	player.pack.bloom = 100.0
+	var from: Vector2 = player.position
+	await hold("right", 0.6)
+	check(from.distance_to(player.position) > 145.0, "Comfortable Rot: full speed with an overfull pack")
+	await fresh()
+	player.mutations.assign(["mold"])
+	player.hurt(500.0, null)
+	check(player.hp == player.MOLD_HP and world.over == "", "Stubborn Mold: survives a killing blow")
+	player.grace_left = 0.0
+	player.hurt(500.0, null)
+	check(world.over == "lost", "Stubborn Mold: only once")
+
+
+func _bloom() -> void:
+	await fresh()
+	player.mutations.assign(["thorns"])
+	var grub = dummy("grub", Vector2(60, 0))
+	player.hurt(10.0, grub)
+	check(near(grub.hp, 130.0 - player.THORN_DAMAGE), "Thorns: the attacker gets hurt")
+	await fresh()
+	player.mutations.assign(["pumpkin"])
+	grub = dummy("grub", Vector2(100, 0))
+	await hold("play_dead", 0.8)
+	await frames(2)
+	check(near(grub.hp, 130.0 - player.WAKE_DAMAGE * 1.04), "Pumpkin Wake: getting up explodes")
+	await fresh()
+	player.mutations.assign(["roots"])
+	player.hp = 50.0
+	player.pack.bloom = 20.0
+	await hold("play_dead", 2.2)
+	check(near(player.hp, 65.0), "Deep Roots: composting heals half as much again")
+	await fresh()
+	player.mutations.assign(["sap"])
+	player.pack.bloom = 50.0
+	grub = dummy("grub", Vector2(270, 0))
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("spray", 0.5)
+	check(grub.hp < 105.0, "Pressurised Sap: spray reaches further and hits harder")
+
+
+func _burrow() -> void:
+	await fresh()
+	player.mutations.assign(["paws"])
+	await hold("dash", 0.03)
+	check(player.dash_cooldown < 0.5, "Mole Paws: dash comes back faster")
+	await fresh()
+	player.mutations.assign(["tunnel"])
+	var grub = dummy("grub", Vector2(70, 0))
+	Bot.push("", Vector2.RIGHT)
+	await hold("dash", 0.3)
+	check(near(grub.hp, 100.9), "Tunnel Dash: dashing through hurts once")
+	await fresh()
+	player.mutations.assign(["claw"])
+	check(player.shovel_time() < 0.31, "Second Claw: faster swings")
+
+
+func _relics() -> void:
+	await fresh()
+	for id in Content.RELICS.keys() + Content.CURSED.keys():
+		player.take_relic(id)
+	check(near(player.max_hp(), 95.0) and player.hp <= player.max_hp(), "Pickled Heart and Red Tooth change health")
+	check(near(player.shovel_damage(), 25.0 * 1.85), "Coffin Nail and Red Tooth add up")
+	check(player.pack_max() == 140.0, "Deep Pockets: the pack holds 140")
+	player.hp = 50.0
+	world.kill(dummy("turnip", Vector2(500, 0)))
+	check(near(player.hp, 52.0, 0.01), "Mourner's Locket: a kill heals 2")
+	world.piles.clear()
+	world.add_pile(player.position + Vector2(200, 0), 15.0, "bloom")
+	await hold("scoop", 0.7)
+	check(near(player.pack.bloom, 30.0), "Digger's Gloves reach further and the Glutton's Spoon doubles mulch")
+	player.pack.bloom = 10.0
+	Input.action_press("play_dead")
+	await frames(17)
+	check(player.looks_dead(), "Pallor Powder: looks dead in half the time")
+	Input.action_release("play_dead")
+	await frames(2)
+	check(player.rise_left <= 0.0 and not player.lying, "Smelling Salts: gets up at once")
+
+
+func _pots_and_jars() -> void:
+	await fresh()
+	world.plants.append({"pos": player.position + Vector2(60, 0), "family": "rotten"})
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	check(world.plants.is_empty() and world.piles.size() == 1 and world.piles[0].family == "rotten", "the shovel digs up plants for mulch")
+	await fresh()
+	world.pots.append(player.position + Vector2(60, 0))
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	check(world.pots.is_empty(), "the shovel smashes pots")
+	await fresh()
+	for i in 400:
+		world.smash_pot(player.position + Vector2(400, 0))
+	var jars: int = world.things.size()
+	check(jars > 25 and jars < 75 and world.piles.size() > 140 and world.enemies.size() > 25, "pots hold jars, mulch, wasps or nothing")
+	await fresh()
+	player.relics.assign(["button"])
+	for i in 200:
+		world.smash_pot(player.position + Vector2(400, 0))
+	check(world.enemies.is_empty() and world.things.size() + world.piles.size() == 200, "Lucky Button: pots always hold something good")
+	await fresh()
+	world.things.append({"kind": "jar", "pos": player.position})
+	await frames(3)
+	check(world.things.size() == 1, "a jar is left alone at full health")
+	player.hp = 40.0
+	await frames(3)
+	check(world.things.is_empty() and near(player.hp, 40.0 + world.JAR_HEAL), "a jar heals when you are hurt")
+
+
+func _gates_and_walls() -> void:
+	for mulch in [40.0, 0.0]:
+		await fresh()
+		var gate := Level.tile_of(player.position + Vector2(48, 0))
+		world.level.set_tile(gate, Level.THORNS)
+		world.things.append({"kind": "thorns", "pos": Level.middle(gate)})
+		player.pack.bloom = mulch
+		await hold("use", 0.05)
+		var paid: bool = near(player.pack_total(), 15.0) if mulch > 0.0 else near(player.hp, 80.0)
+		check(world.level.tile_at(gate) == Level.FLOOR and world.things.is_empty() and paid, "a thorn gate opens for %s" % ("mulch" if mulch > 0.0 else "blood"))
+	await fresh()
+	var crack := Level.tile_of(player.position + Vector2(48, 0))
+	world.level.set_tile(crack, Level.CRACKED)
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	check(world.level.tile_at(crack) == Level.FLOOR and world.secrets_found == 1, "a shovel hit opens a cracked wall")
+
+
+func _choices() -> void:
+	await fresh()
+	world.offer_relics(player.position, Content.RELICS)
+	check(world.things.size() == 2 and world.things[0].id != world.things[1].id, "two different relics are on offer")
+	var id: String = world.usable().id
+	await hold("use", 0.05)
+	check(player.relics == [id] and world.things.is_empty(), "taking one relic removes the other")
+	player.relics.assign(Content.RELICS.keys())
+	world.offer_relics(player.position, Content.RELICS)
+	await frames(2)
+	id = world.usable().id
+	await hold("use", 0.05)
+	var most := 0
+	for i in 300:
+		world.things.clear()
+		player.relics.clear()
+		world._place_secret(player.position)
+		world._place_secret(player.position + Vector2(48, 48))
+		most = maxi(most, world.things.filter(func(thing): return thing.kind == "relic").size())
+	check(most == 2, "a secret room never offers relics twice")
+	world.things.clear()
+	player.relics.assign([id])
+	check(player.relics.count(id) == 1 and world.earned == world.SEEDS.spare and world.things.is_empty(), "a relic you own already is only worth seeds")
+
+
+func _power_ups() -> void:
+	await fresh()
+	player.mutations.assign(["paws", "worm"])
+	check(near(player.shovel_damage(), 27.0) and player.max_hp() == 108.0, "every mutation adds a little damage and health")
+	await fresh()
+	player.relics.assign(["truffle"])
+	Bot.push("", Vector2.RIGHT)
+	await hold("dash", 0.4)
+	Bot.release_all()
+	check(world.truffles.size() == 1, "Truffle Shuffle: a dash plants a truffle")
+	var grub = dummy("grub", world.truffles[0].pos - player.position)
+	await frames(3)
+	check(near(grub.hp, 100.0) and grub.dazed and world.truffles.is_empty(), "and it bursts under vermin")
+	await fresh()
+	player.relics.assign(["weeds"])
+	grub = dummy("grub", Vector2(60, 0))
+	grub.slow_left = 5.0
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	check(near(grub.hp, 90.0), "Widow's Weeds: sprayed vermin are brittle")
+	await fresh()
+	player.relics.assign(["dandelion"])
+	player.hurt(500.0, null)
+	check(world.over == "" and player.seed_left > 9.0 and world.soil.distance_to(player.position) > 300.0, "Golden Dandelion: you become a seed, with soil some way off")
+	player.position = world.soil
+	await frames(2)
+	check(player.seed_left == 0.0 and near(player.hp, 25.0), "and resprout there with a quarter of your health")
+	player.grace_left = 0.0
+	player.hurt(500.0, null)
+	check(world.over == "lost", "but only once")
+	await fresh()
+	player.relics.assign(["dandelion"])
+	player.hurt(500.0, null)
+	await seconds(10.2)
+	check(world.over == "lost", "a seed that finds no soil in 10 s is lost")
+
+
+func _gourd() -> void:
+	await fresh()
+	player.relics.assign(["gourd"])
+	var grub = dummy("grub", Vector2(player.GOURD_THROW, 0))
+	world.cocoons.append({"pos": player.position + Vector2(player.GOURD_THROW, 80), "fuse": -1.0, "hatch": -1.0})
+	Bot.push("aim_", Vector2.RIGHT)
+	await frames(2)
+	await hold("throw", 0.05)
+	check(world.gourds.size() == 1 and grub.hp == 130.0, "Gourd Grenade: Q throws it")
+	await seconds(0.55)
+	check(near(grub.hp, 130.0 - world.GOURD_DAMAGE) and grub.dazed and world.cocoons[0].fuse >= 0.0, "it bursts, stuns and lights cocoons")
+	await hold("throw", 0.05)
+	check(world.gourds.is_empty(), "the next one takes a while to ripen")
+	await fresh()
+	player.mutations.assign(["roots", "tunnel"])
+	player.take_relic("gourd")
+	check("moles" in player.synergies, "Rooted Burrow and the gourd wake the Skeleton Crew")
+	grub = dummy("grub", Vector2(330, 0))
+	world.throw_gourd(player.position, player.position + Vector2(0, 200))
+	await seconds(3.0)
+	check(world.allies.size() == 2 and grub.hp < 130.0, "two bone moles fight for you")
+	await seconds(world.ALLY_TIME)
+	check(world.allies.is_empty(), "and crumble after a while")
+
+
+func _synergies() -> void:
+	await fresh()
+	player.mutations.assign(["festering", "sap"])
+	player._match_synergies()
+	player.pack.bloom = 50.0
+	var grub = dummy("grub", Vector2(150, 0))
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("spray", 0.1)
+	check(player.synergies == ["fermented"] and grub.poison_left > 2.0, "Fermented Sap: spray poisons")
+	await fresh()
+	player.mutations.assign(["roots", "tunnel"])
+	player._match_synergies()
+	Input.action_press("play_dead")
+	await seconds(0.6)
+	world.spawn("grub", player.position + Vector2(120, 0))
+	await seconds(4.0)
+	check(player.hp == 100.0, "Rooted Burrow: a blind grub cannot find you lying still")
+	await fresh()
+	player.mutations.assign(["spore_burst"])
+	player.take_relic("truffle")
+	check(player.synergies == ["splinter"], "a relic and a mutation can pair up too")
+	await fresh()
+	player.mutations.assign(["spore_burst", "pumpkin"])
+	player._match_synergies()
+	await hold("play_dead", 0.8)
+	await frames(2)
+	check(world.clouds.size() == 1, "Fungal Cap: getting up leaves a spore cloud")
+
+
+func _hazards() -> void:
+	await fresh()
+	world.geysers.append({"pos": player.position, "tile": Level.tile_of(player.position), "phase": 0.0})
+	await seconds(world.GEYSER_CYCLE - world.GEYSER_ON - 0.1)
+	check(player.hp == 100.0, "a geyser is safe until it blows")
+	await seconds(0.3)
+	check(near(player.hp, 100.0 - world.GEYSER_DAMAGE), "a geyser hurts when it blows")
+	await fresh()
+	world.add_blast(player.position, 80.0, 0.5, 20.0, "")
+	await seconds(0.4)
+	check(player.hp == 100.0, "a marked circle gives time to leave")
+	await seconds(0.2)
+	check(near(player.hp, 80.0), "and hurts if you stay")
+
+
+func _enter(type: String) -> Dictionary:
+	for run_seed in 1:
+		await fresh(run_seed, false)
+		for index in world.level.places.size():
+			if world.level.places[index].type == type:
+				for enemy in world.enemies.duplicate():
+					if enemy != world.boss and not enemy.seal:
+						world.enemies.erase(enemy)
+						enemy.queue_free()
+				player.position = world.level.places[index].pos
+				return world.level.places[index]
+	return {}
+
+
+func _vigil() -> void:
+	var room := await _enter("vigil")
+	for turn in 32:
+		player.position = room.pos + Vector2.from_angle(TAU * turn / 32.0) * 150.0
+		await frames(1)
+		if world.seen_by_eye() and not world.level.blocked(player.position, 16.0):
+			break
+	world.time = 0.0
+	player.hp = 100.0
+	Input.action_press("play_dead")
+	await seconds(world.EYE_CYCLE)
+	check(player.hp == 100.0, "the Eye ignores a corpse")
+	Input.action_release("play_dead")
+	await seconds(world.EYE_CYCLE)
+	check(near(player.hp, 100.0 - world.EYE_DAMAGE), "the Eye burns you once per look if you stand")
+	world.time = 0.0
+	player.hp = 100.0
+	world.level.set_tile(Level.tile_of(room.pos.lerp(player.position, 0.7)), Level.TREE)
+	await seconds(world.EYE_CYCLE)
+	check(player.hp == 100.0, "the Eye does not see you behind a stone")
+	world.things = world.things.filter(func(thing): return thing.pos.distance_to(room.pos) < 200.0)
+	player.position = world.things[0].pos
+	await frames(2)
+	await hold("use", 0.05)
+	check(world.seals == 1 and room.state == "done", "its relic comes with a wax seal")
+	await seconds(world.EYE_CYCLE)
+	check(player.hp == 100.0, "and then it stays shut")
+
+
+func _ambush() -> void:
+	var room := await _enter("ambush")
+	await frames(3)
+	check(room.state == "shut" and room.doors.all(func(tile): return world.level.tile_at(tile) == Level.SHUT), "the Open Grave locks its gates")
+	var waves := 0
+	while room.state == "shut" and waves < 9:
+		waves += 1
+		check(world.enemies.all(func(enemy): return not world.level.blocked(enemy.position, 20.0)), "no ambusher starts inside a wall")
+		for enemy in world.enemies.duplicate():
+			if enemy.home_place == world.here:
+				world.kill(enemy)
+		await frames(3)
+	check(waves == world.strata.waves.size() and room.state == "done", "every wave must be beaten")
+	check(room.doors.all(func(tile): return world.level.tile_at(tile) == Level.FLOOR), "then the gates open")
+	check(world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(room.pos) < 60.0).size() == 2, "and a relic choice appears %s" % [world.things.filter(func(thing): return thing.pos.distance_to(room.pos) < 300.0)])
+	check(world.seals == 1, "with a wax seal")
+
+
+func _tiers() -> void:
+	for id: String in Content.MUTATIONS:
+		check(Content.MUTATIONS[id].more.size() == player.TIERS - 1, id + " says what every tier does")
+	await fresh()
+	var said := [player.spray_reach(), player.shovel_time(), player.gas_reach(), player.max_hp(), player.power()]
+	for times in 3:
+		for id in ["sap", "claw", "comfy_rot"]:
+			player.grow(id)
+		var now := [player.spray_reach(), player.shovel_time(), player.gas_reach(), player.max_hp(), player.power()]
+		check(now[0] > said[0] and now[1] < said[1] and now[2] > said[2] and now[3] > said[3] and now[4] > said[4], "tier %d is better than the one before" % (times + 1))
+		said = now
+	check(player.mutations.size() == 3 and player.growths() == 9 and player.tier("sap") == 3 and player.tier("roots") == 0, "growing again raises the tier")
+	check(player.mutation_cost() == player.FIRST_MUTATION + player.MUTATION_STEP * player.DEAREST, "and at some point the next one costs no more than the last")
+	for i in 40:
+		player._sprout()
+		check(player.choices.size() == 3 and player.choices.all(func(id): return player.tier(id) < 3), "never anything that is grown out")
+		player.choices.clear()
+	for id: String in Content.MUTATIONS:
+		while player.tier(id) < 3:
+			player.grow(id)
+	player._sprout()
+	check(player.choices.is_empty() and player.growths() == 36, "after 36 there is nothing left to grow")
+	await fresh()
+	for times in 2:
+		player.grow("mold")
+	player.hp = 1.0
+	player.hurt(50.0, null)
+	player.grace_left = 0.0
+	player.hurt(500.0, null)
+	check(world.over == "" and player.mold_used == 2, "Stubborn Mold, tier 2: two killing blows")
+	player.grace_left = 0.0
+	player.hurt(500.0, null)
+	check(world.over == "lost", "but not three")
+
+
+func _threat() -> void:
+	await fresh()
+	var turnip = dummy("turnip", Vector2(400, 0))
+	var hp: float = turnip.hp
+	var damage: float = turnip.stats.damage
+	for id in ["roots", "sap"]:
+		for times in 3:
+			player.grow(id)
+	check(world.threat == 0 and turnip.hp == hp, "two growths at their last tier: nobody minds")
+	for times in 3:
+		player.grow("thorns")
+	check(world.threat == 1 and near(turnip.hp, hp * 1.25, 0.1) and near(turnip.stats.damage, damage * 1.12, 0.1) and turnip.stats.again, "the third: they get tougher and rush twice")
+	check(near(dummy("turnip", Vector2(-400, 0)).stats.hp, hp * 1.25, 0.1), "whoever comes later is as tough")
+	var needler = dummy("needler", Vector2(300, 100))
+	needler.last_known = player.position
+	needler._attack()
+	check(world.darts.size() == 3, "needles come in threes")
+	var grub = dummy("grub", Vector2(200, 100))
+	grub._attack()
+	check(world.blasts.size() == 1, "and the ground cracks a second time")
+	for id in ["paws", "claw", "worm"]:
+		for times in 3:
+			player.grow(id)
+	check(world.threat == 2, "six: the next step")
+	var large := 0
+	for i in 60:
+		large += 1 if dummy("grub", Vector2(300, 0)).grown > 1.0 else 0
+	check(large > 3 and large < 25, "some are overgrown: %d of 60" % large)
+	await fresh()
+	check(world.threat == 0, "a new grave is quiet again")
+
+
+func _guards() -> void:
+	world.progress.keys.assign(Content.STRATA.map(func(entry): return entry.boss))
+	for strata in Content.STRATA.size():
+		world.progress.strata = strata
+		var room := await _enter("loot")
+		var name: String = Content.STRATA[strata].name
+		check(world.level.places.filter(world.holds_seal).size() == 5, name + ": five places hold a seal")
+		check(world.enemies.filter(func(enemy): return enemy.seal).size() == 2, name + ": two mini-bosses stand about, the third is buried")
+		var guards = world.enemies.filter(func(enemy): return enemy.seal and enemy.home_place == world.level.places.find(room))
+		check(guards.size() == 1 and guards[0].asleep and guards[0].title == Content.STRATA[strata].guards.loot.name, name + ": one of them sleeps by the relics")
+		if guards.is_empty():
+			continue
+		var guard = guards[0]
+		check(not world.level.blocked(guard.position, 16.0), name + ": and not inside a wall")
+		player.position = world.level.slide(guard.position, Vector2(70, 0), 14.0)
+		await seconds(1.5)
+		check(guard.asleep and not guard.alert and world.guard() == null and player.hp == player.max_hp(), name + ": it lets you walk right past")
+		var brawler: Node2D = world.spawn("grub", guard.position + Vector2(160, 0))
+		brawler.alert = true
+		guard.hurt(10.0, Vector2.ZERO, true)
+		check(guard.asleep and guard.hp == guard.stats.hp, name + ": it sleeps through your fight with somebody else")
+		world.enemies.erase(brawler)
+		brawler.queue_free()
+		guard.hurt(10.0, Vector2.ZERO, true)
+		check(not guard.asleep and world.guard() == guard, name + ": until you hit it")
+		await seconds(1.9)
+		check(player.hp < player.max_hp(), name + ": whoever stays close gets stamped on")
+		check(guard.recover_left > 0.4, name + ": and then it needs a moment")
+		var before: int = world.enemies.size()
+		player.hp = player.max_hp()
+		guard.hurt(guard.hp - guard.stats.hp * 0.4, Vector2.ZERO, true)
+		guard.hurt(1.0, Vector2.ZERO, true)
+		check(world.enemies.size() == before + 3, name + ": at half its health it calls for help, once")
+		guard.hurt(9999.0, Vector2.ZERO, true)
+		check(world.seals == 1 and room.state == "done" and not world.holds_seal(room), name + ": its seal is yours")
+		player.position = guard.position + Vector2(300, 0)
+	world.progress.strata = 0
+	world.progress.keys.clear()
+
+
+func _beetle() -> void:
+	await fresh()
+	var beetle = dummy("beetle", Vector2(200, 0))
+	beetle.hurt(100.0, Vector2.ZERO)
+	check(near(beetle.stats.hp - beetle.hp, 30.0), "the beetle's shell turns 70% of a hit")
+	beetle.recover_left = 0.0
+	beetle.position = player.position + Vector2(300, 0)
+	player.position.x -= 200.0
+	var stunned := false
+	for i in 400:
+		if beetle.rush_left > 0.0 and beetle.position.distance_to(player.position) < 300.0:
+			player.position.y = 200.0
+		await physics_frame
+		stunned = stunned or beetle.dazed
+	check(stunned, "a beetle that charges into a wall is dazed")
+	beetle.dazed = true
+	var hp: float = beetle.hp
+	beetle.hurt(50.0, Vector2.ZERO)
+	check(near(hp - beetle.hp, 50.0), "and then takes full damage")
+	world.kill(beetle)
+	check(world.things.size() == 2, "it leaves a relic choice")
+
+
+func _duke() -> void:
+	var room := await _enter("boss")
+	player.position.y += 200.0
+	await frames(3)
+	check(not world.boss.awake and room.doors.all(func(tile): return world.level.tile_at(tile) == Level.SHUT), "the Duke's gate is shut without seals")
+	var inside: Vector2 = player.position
+	player.position = world.level.places[0].pos
+	world.seals = 3
+	await frames(2)
+	check(room.doors.all(func(tile): return world.level.tile_at(tile) == Level.FLOOR), "three seals open it")
+	player.position = inside
+	await frames(3)
+	check(room.state == "shut" and world.boss.awake, "the Duke wakes and the gates close")
+	player.hp = 100000.0
+	var seen := {}
+	for i in 900:
+		player.grace_left = 0.0
+		await physics_frame
+		seen[world.boss.mode] = true
+		seen["bombs"] = seen.has("bombs") or not world.blasts.is_empty()
+	check(seen.has("charge") and seen.bombs, "he charges and throws bombs")
+	check(player.hp < 99980.0, "he hurts someone who just stands there")
+	_mixes(world.boss)
+	world.boss.hp = world.boss.stats.hp * 0.5
+	await frames(3)
+	check(world.boss.broken and world.boss.buried, "at half health he goes underground")
+	var hp: float = world.boss.hp
+	world.boss.hurt(100.0, Vector2.ZERO)
+	check(world.boss.hp == hp, "where nothing can hurt him")
+	for i in 300:
+		await physics_frame
+		if not world.boss.buried:
+			break
+	world.boss.hurt(100.0, Vector2.ZERO)
+	check(world.boss.hp < hp, "until he comes up")
+	Input.action_press("play_dead")
+	await seconds(0.7)
+	check(not world.boss.alert, "he loses sight of a corpse too")
+	Input.action_release("play_dead")
+	await _duke_below(room)
+	world.boss.buried = false
+	world.boss.hurt(10000.0, Vector2.ZERO)
+	check(world.over == "" and world.descent > 0.0 and world.boss == null, "beating him opens the way down")
+
+
+## No boss keeps to an order, and none does the same twice in a row.
+func _mixes(boss: Node2D) -> void:
+	var done := []
+	for i in 80:
+		boss.dazed = false
+		boss.set("buried", false)
+		boss._choose()
+		done.append(boss.last_move)
+		world.blasts.clear()
+		world.wires.clear()
+		world.cocoons.clear()
+		world.piles.clear()
+	var twice := 0
+	var follows := {}  # what came after each move
+	for i in range(1, done.size()):
+		twice += int(done[i] == done[i - 1])
+		follows[done[i - 1]] = follows.get(done[i - 1], {})
+		follows[done[i - 1]][done[i]] = true
+	check(follows.size() >= 3 and follows.values().all(func(next): return next.size() >= 2), "%s: no fixed order: %s" % [boss.kind, follows])
+	check(twice == 0, "%s: never the same twice in a row" % boss.kind)
+	_alone(boss)
+	boss.set("buried", false)
+	boss.windup_left = 0.0
+	boss._switch("rest", 5.0)
+
+
+## Sends the Duke down for one burst of this kind and returns the circle he warns with.
+func _dive_as(burst: String) -> Dictionary:
+	var duke = world.boss
+	world.blasts.clear()
+	_alone(duke)
+	duke.position = world.level.places[1].pos + Vector2(0, -250)
+	duke.dazed = false
+	duke.buried = true
+	duke._hops = 0
+	duke._haste = 1.0
+	duke._dived = 0.0
+	duke._shadow = {}
+	duke.last_move = burst
+	if burst == "hush":
+		duke._hush()
+	else:
+		duke._switch("dive", duke.DIVE_TIME)
+	for i in 200:
+		await physics_frame
+		if not world.blasts.is_empty():
+			return world.blasts[0]
+	return {}
+
+
+## The ways he comes up, what gives each away, and how each is beaten.
+func _duke_below(room: Dictionary) -> void:
+	var duke = world.boss
+	duke.broken = true
+	duke.hp = duke.stats.hp * 0.4
+	player.hp = 1000000.0
+	var before := ""
+	var again := 0
+	for i in 300:
+		var burst: String = duke._pick({"cut": 1.0, "shadow": 1.0, "hush": 5.0})
+		again += int(burst == before)
+		before = burst
+	check(again == 0, "never the same burst twice in a row")
+
+	player.position = room.pos + Vector2(200, 200)
+	Input.action_press("up")
+	var circle := await _dive_as("cut")
+	check((circle.pos - player.position).dot(duke.pace.normalized()) > 50.0, "walk on, and he comes up in front of you")
+	Input.action_release("up")
+
+	player.position = room.pos
+	circle = await _dive_as("shadow")
+	Input.action_press("up")
+	await seconds(0.3)
+	check(circle.pos.distance_to(room.pos) > 30.0, "one circle follows you")
+	await seconds(duke.RISE_WARNING - duke.SHADOW_LOCK - 0.25)
+	var stopped: Vector2 = circle.pos
+	await seconds(0.15)
+	check(circle.pos == stopped and world.blasts.has(circle), "and stops before the blow, in time for a dash")
+	Input.action_release("up")
+
+	player.position = room.pos
+	duke.position = room.pos + Vector2(0, -250)
+	duke._pick({"hush": 1.0})
+	duke.last_move = "hush"
+	world.blasts.clear()
+	_alone(duke)
+	duke.buried = true
+	duke._hops = 0
+	duke._hush()
+	await frames(3)
+	check(duke.spots.size() == 3 and duke.spots.filter(func(spot): return spot.real).size() == 1 and world.blasts.is_empty(), "the soil trembles in three places, and one is his")
+	var real: Dictionary = duke.spots.filter(func(spot): return spot.real)[0]
+	for i in 100:
+		await physics_frame
+		if not world.blasts.is_empty():
+			break
+	check(world.blasts.size() == 1 and world.blasts[0].pos.distance_to(real.pos) < 6.0, "that is where he comes up")
+	check(duke.squad().size() == 2 and duke.squad().all(func(enemy): return enemy.kind == "turnip" and enemy.recover_left > 0.5), "the others were turnips, and they need a moment")
+	for i in 3:
+		duke.spots.assign([{"pos": room.pos, "real": true}, {"pos": room.pos, "real": false}, {"pos": room.pos, "real": false}])
+		duke._show_himself()
+	check(duke.squad().size() <= duke.LITTER, "he never drags up more than %d at a time: %d" % [duke.LITTER, duke.squad().size()])
+
+	player.position = room.pos
+	await _dive_as("roots")
+	while duke.buried:
+		await physics_frame
+	check(duke.dazed and duke.mode == "rest" and duke.clock > 2.0, "after the last burst he is stuck")
+	var hp: float = duke.hp
+	duke.hurt(100.0, Vector2.ZERO)
+	check(near(hp - duke.hp, 140.0), "and every blow counts for more")
+	var roots: Array = world.blasts.filter(func(blast): return blast.has("root"))
+	check(roots.size() >= 12, "roots run out from him: %d" % roots.size())
+	for far in [170.0, 240.0, 320.0]:
+		var between: Vector2 = duke.position + Vector2.from_angle(duke.position.angle_to_point(duke.last_known) + PI / duke.ROOT_LINES) * far
+		check(roots.all(func(blast): return blast.pos.distance_to(between) > blast.radius + player.RADIUS), "with room between them %d away" % far)
+
+	player.position = room.pos
+	await seconds(0.2)
+	duke._missed_at = Vector2.INF
+	Input.action_press("play_dead")
+	await seconds(0.8)
+	player.hp = 1000000.0  # composting has brought it back to normal
+	var met := []
+	for i in 2:
+		circle = await _dive_as("cut")
+		met.append(circle.pos.distance_to(player.position) < circle.radius)
+		while duke.buried:
+			await physics_frame
+	Input.action_release("play_dead")
+	player.hp = 1000000.0
+	check(met == [false, true], "a corpse he misses, but only once in the same spot: %s" % [met])
+
+	duke.hp = duke.stats.hp * 0.15
+	duke.last_move = ""
+	duke._switch("rest", 0.0)
+	var bursts: Array[float] = []
+	var gaps: Array[float] = []
+	var time := 0.0
+	for i in 60 * 40:
+		_alone(duke)
+		duke.hp = duke.stats.hp * 0.15
+		await physics_frame
+		time += 1.0 / 60.0
+		for blast in world.blasts:
+			if blast.radius == duke.RISE_REACH and not blast.has("told") and blast.left < 0.05:
+				blast.told = true
+				bursts.append(time)
+				gaps.append(blast.pos.distance_to(player.position))
+	var least := INF
+	for i in range(1, bursts.size()):
+		least = minf(least, bursts[i] - bursts[i - 1])
+	check(bursts.size() >= 12 and least > player.DASH_COOLDOWN + player.DASH_TIME, "at the end he comes quickly, but a dash is ready each time: %d bursts, %.2f s apart at least" % [bursts.size(), least])
+	check(gaps.max() < 380.0, "and never far from you: %d" % gaps.max())
+
+
+## The second world: wires, cocoons, thorns, its own vermin and the Widow.
+func _catacombs() -> void:
+	await fresh()
+	world.wires.append({"a": player.position + Vector2(60, -60), "b": player.position + Vector2(60, 60)})
+	Bot.push("", Vector2.RIGHT)
+	await seconds(0.4)
+	check(player.snared_left > 0.0 and world.wires.is_empty() and near(player.hp, 100.0 - world.WIRE_DAMAGE), "a tripwire snares and hurts once")
+	await fresh()
+	world.wires.append({"a": player.position + Vector2(60, -60), "b": player.position + Vector2(60, 60)})
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	check(world.wires.is_empty() and player.hp == 100.0, "the shovel cuts a tripwire")
+	await fresh()
+	world.wires.append({"a": player.position + Vector2(60, -60), "b": player.position + Vector2(60, 60)})
+	Bot.push("", Vector2.RIGHT)
+	await hold("dash", 0.15)
+	check(world.wires.size() == 1 and player.snared_left == 0.0, "a dash jumps a tripwire")
+
+	await fresh()
+	var grub = dummy("grub", Vector2(130, 0))
+	for x in [70.0, 160.0]:
+		world.cocoons.append({"pos": player.position + Vector2(x, 0), "fuse": -1.0, "hatch": -1.0})
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.05)
+	Bot.push("", Vector2.LEFT)
+	await seconds(0.45)
+	Bot.release_all()
+	await seconds(0.6)
+	check(world.cocoons.is_empty() and (not is_instance_valid(grub) or grub.hp <= 60.0), "a cocoon bursts, hurts vermin and lights the next")
+
+	await fresh()
+	world.shoot(player.position + Vector2(300, 0), Vector2.LEFT, 20.0, null, "")
+	await seconds(1.0)
+	check(near(player.hp, 80.0) and world.darts.is_empty(), "a thorn hurts")
+	await fresh()
+	Input.action_press("play_dead")
+	await seconds(0.2)
+	world.shoot(player.position + Vector2(300, 0), Vector2.LEFT, 20.0, null, "")
+	await seconds(1.2)
+	check(player.hp == 100.0, "thorns fly over a corpse")
+	await fresh()
+	grub = dummy("grub", Vector2(320, 0))
+	world.shoot(player.position + Vector2(250, 0), Vector2.LEFT, 20.0, null, "")
+	Bot.push("aim_", Vector2.RIGHT)
+	while world.darts[0].pos.x - player.position.x > 90.0:
+		await physics_frame
+	Input.action_press("shovel")
+	await seconds(0.7)
+	check(player.hp == 100.0 and near(grub.hp, 130.0 - 20.0 * world.BATTED), "a thorn hit with the shovel flies back harder")
+
+	await fresh()
+	var mole = world.spawn("mole", player.position + Vector2(300, 0))
+	mole.alert = true
+	mole.last_known = player.position
+	await seconds(0.3)
+	mole.hurt(50.0, Vector2.ZERO)
+	check(mole.under and mole.hp == 150.0, "a mole under the soil cannot be hurt")
+	Input.action_press("play_dead")
+	await seconds(4.0)
+	check(player.hp < 100.0, "and it finds a corpse")
+
+	await fresh()
+	var bearer = dummy("pallbearer", Vector2(60, 0))
+	bearer.guard = Vector2.LEFT
+	bearer.hurt(100.0, Vector2.ZERO)
+	check(near(bearer.hp, bearer.stats.hp - 100.0 * bearer.COFFIN), "the coffin turns a blow from the front")
+	bearer.guard = Vector2.RIGHT
+	bearer.hurt(100.0, Vector2.ZERO)
+	check(near(bearer.hp, bearer.stats.hp - 100.0 - 100.0 * bearer.COFFIN), "but not from behind")
+	bearer.guard = Vector2.LEFT
+	world._pop({"pos": bearer.position})
+	check(bearer.dazed and not bearer.shielded(player.position), "a cocoon makes it drop the coffin")
+
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 1
+	await fresh(7, false)
+	check(world.strata.boss == "duke" and world.progress.open_strata() == 1, "strata 2 stays shut without the Duke's key")
+	world.progress.keys = ["duke"] as Array[String]
+	world.progress.strata = 1
+	var room := await _enter("loom")
+	player.hp = 1000.0
+	check(world.strata.boss == "widow", "the Duke's key opens strata 2")
+	await seconds(5.0)
+	check(player.hp < 1000.0, "the Loom shoots thorns")
+	player.position = room.pos
+	await frames(2)
+	await hold("use", 0.05)
+	check(world.seals == 0, "its threads hold the relic")
+	for loom in world.looms:
+		world.darts.append({"pos": loom.pos + Vector2(60, 0), "way": Vector2.LEFT, "damage": 18.0, "left": 1.0, "owner": player})
+	await seconds(0.3)
+	check(world.looms.all(func(loom): return loom.quiet), "a stone hit by a batted thorn falls silent")
+	player.position = room.pos
+	await frames(2)
+	await hold("use", 0.05)
+	check(world.seals == 1 and room.state == "done", "then its relic comes free, with a seal")
+
+	room = await _enter("nursery")
+	await frames(3)
+	check(room.state == "awake" and world.cocoons.any(func(cocoon): return cocoon.hatch > 0.0), "the Nursery's cradles begin to rock when you come close")
+	var held: Dictionary = world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(room.pos) < 100.0)[0]
+	check(world.is_bound(held), "and hold the relic")
+	player.hp = 100000.0
+	await seconds(world.NURSERY_FIRST + 1.0)
+	var hatched: Array = world.enemies.filter(func(enemy): return enemy.kind == "briarling")
+	check(hatched.size() == 1, "one after the other they hatch")
+	world.cocoons = world.cocoons.filter(func(cocoon): return cocoon.get("place", -1) != held.place)
+	check(world.is_bound(held), "the relic waits for the hatchlings too")
+	world.kill(hatched[0])
+	check(not world.is_bound(held), "and comes free when nothing is left")
+
+	room = await _enter("boss")
+	world.seals = 3
+	await frames(3)
+	player.position = room.pos + Vector2(0, 250)
+	player.hp = 100000.0
+	await frames(3)
+	var widow = world.boss
+	check(widow.awake and room.state == "shut", "the Widow wakes")
+	var before: float = widow.hp
+	widow.hurt(100.0, Vector2.ZERO)
+	check(near(widow.hp, before - 100.0 * widow.VEIL), "her veil stops most of a blow")
+	widow.pierce()
+	before = widow.hp
+	widow.hurt(100.0, Vector2.ZERO)
+	check(near(widow.hp, before - 100.0) and widow.torn_left > 0.0, "until her own thorn tears it")
+	await seconds(14.0)
+	check(player.hp < 99990.0, "she hurts someone who just stands there")
+	Input.action_press("play_dead")
+	var wept := false
+	for i in 600:
+		wept = wept or widow.mode == "weep"
+		player.hp = 100000.0  # composting brings it back to normal
+		await physics_frame
+	check(wept, "she comes to weep over a corpse")
+	Bot.release_all()
+	_mixes(widow)
+	world.darts.clear()
+	player.position = room.pos + Vector2(0, 200)
+	widow.position = room.pos
+	widow.torn_left = 0.0
+	widow._cuts = true
+	widow._leaps = 1
+	widow._leap()
+	await seconds(widow.LEAP_TIME + 0.1)
+	check(widow.mode == "bristle" and not widow.buried and world.darts.is_empty(), "where she lands she bristles first")
+	player.position = room.pos + Vector2(0, -300)
+	await seconds(widow.BRISTLE_TIME)
+	check(world.darts.size() == 8 and widow.torn_left > 1.0, "and then thorns fly out all round, %d of them, and her veil hangs open" % world.darts.size())
+	await frames(2)
+	player.hp = 100000.0
+	widow.buried = false
+	widow.hp = widow.stats.hp * 0.5
+	await frames(3)
+	check(widow.broken and world.cocoons.any(func(cocoon): return cocoon.hatch > 0.0), "at half health her cradles start to rock")
+	await seconds(9.0)
+	check(world.enemies.any(func(enemy): return enemy.kind == "briarling"), "and hatch")
+	widow.buried = false
+	widow.torn_left = 1.0
+	widow.hurt(100000.0, Vector2.ZERO)
+	check(world.descent > 0.0 and world.progress.keys == ["duke", "widow"], "beating her gives the next key")
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+
+
+## The third world: soldiers on the drum, shells you bat back, lantern caps, two mini dungeons and the General.
+func _barracks() -> void:
+	await fresh()
+	for x in [-150, 150]:
+		var soldier = world.spawn("private", player.position + Vector2(x, x * 0.4))
+		soldier.alert = true
+		soldier.last_known = player.position
+	var together := false
+	var alone := false
+	for i in 220:
+		await physics_frame
+		var winding: int = world.enemies.filter(func(enemy): return enemy.windup_left > 0.0).size()
+		together = together or winding == 2
+		alone = alone or winding == 1
+	check(together and not alone, "privates only strike on the drum, all at once")
+
+	await fresh()
+	world.lob(player.position + Vector2(300, 0), player.position, 20.0, null, "")
+	await seconds(world.SHELL_TIME + 0.1)
+	check(near(player.hp, 80.0), "a pumpkin shell hurts where it lands")
+	await fresh()
+	var gun = dummy("mortar", Vector2(300, 0))
+	world.lob(gun.position, player.position, 20.0, gun, gun.kind)
+	Bot.push("aim_", Vector2.RIGHT)
+	await seconds(0.3)
+	await hold("shovel", 0.05)
+	check(world.blasts.size() == 1, "too early, and the shovel misses a shell")
+	await seconds(world.SHELL_TIME - 0.65)
+	await hold("shovel", 0.05)
+	check(world.blasts.is_empty() and world.gourds.size() == 1, "in its last moments the shovel meets it")
+	await seconds(0.6)
+	check(player.hp == 100.0 and near(gun.hp, gun.stats.hp - world.GOURD_DAMAGE) and gun.dazed, "and it bursts on whoever fired it")
+	await fresh()
+	gun = world.spawn("mortar", player.position + Vector2(300, 0))
+	await seconds(4.0)
+	check(player.hp < 100.0 and gun.position.distance_to(player.position) > 200.0, "a mortar shells you from afar")
+	gun.position = player.position + Vector2(100, 0)
+	gun.windup_left = 0.0
+	gun.recover_left = 0.0
+	world.blasts.clear()
+	await seconds(1.0)
+	check(world.blasts.is_empty() and gun.position.distance_to(player.position) > 130.0, "but not from close by: it backs off")
+
+	await fresh()
+	world.spawn("hog", player.position + Vector2(260, 0))
+	await hold("play_dead", 4.0)
+	check(player.hp < 100.0, "a truffle hog finds a corpse")
+
+	await fresh()
+	var sergeant = world.spawn("sergeant", player.position + Vector2(200, 0))
+	sergeant.alert = true
+	sergeant.last_known = player.position
+	await frames(3)
+	check(sergeant.squad().size() == 3, "a sergeant whistles up three men")
+	sergeant.hurt(60.0, Vector2.ZERO)
+	check(sergeant.hp == sergeant.stats.hp and sergeant.squad().any(func(man): return near(man.hp, 15.0)), "who take the blows for him")
+	for man in sergeant.squad():
+		world.kill(man)
+	sergeant.hurt(60.0, Vector2.ZERO)
+	check(near(sergeant.hp, sergeant.stats.hp - 60.0) and world.piles.all(func(pile): return pile.amount < 5.0), "alone he feels them, and his men leave little mulch")
+	player.hp = 100000.0
+	await seconds(3.0)
+	check(sergeant.squad().is_empty(), "for a while nobody comes")
+	await seconds(world.enemies[0].CALL_TIME + 2.0)
+	check(sergeant.squad().size() == 3, "then he whistles again")
+
+	await fresh()
+	world.shoot(player.position + Vector2(0, -200), Vector2.LEFT, 20.0, null, "", 2)
+	var turned := false
+	for i in 260:
+		await physics_frame
+		turned = turned or world.darts.any(func(dart): return dart.way.x > 0.9)
+	check(turned, "a spore bounces off a wall")
+
+	await fresh()
+	world.watchers.append({"pos": player.position + Vector2(200, 0), "turn": PI, "lit": 0.0, "out": 0.0})
+	Input.action_press("play_dead")
+	await seconds(2.0)
+	check(world.watchers[0].out == 0.0 and world.blasts.is_empty(), "a lantern cap passes over a corpse")
+	Input.action_release("play_dead")
+	world.watchers[0].turn = PI
+	await seconds(world.BEAM_NOTICE + 0.2)
+	check(world.watchers[0].out > 0.0 and world.blasts.size() == 3, "its light on anyone else brings three shells")
+	world.watchers[0].pos = player.position + Vector2(60, 0)
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	check(world.watchers.is_empty(), "the shovel puts it out")
+
+	await fresh()
+	var trunk := Level.tile_of(player.position + Vector2(48, 0))
+	player.position = Level.middle(trunk) + Vector2(-40, -30)
+	world.level.set_tile(trunk, Level.TREE)
+	var leaning = dummy("needler", Level.middle(trunk) + Vector2(19, -22) - player.position)
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.1)
+	check(leaning.hp < leaning.stats.hp, "vermin leaning on a trunk can be hit")
+
+	await fresh()
+	for y in range(4, 14):
+		world.level.set_tile(Vector2i(8, y), Level.WALL)
+		world.level.set_tile(Vector2i(9, y), Level.POOL)
+	var slit := false
+	for y in range(5 * 48, 13 * 48, 6):
+		slit = slit or range(8 * 48 + 20, 9 * 48 + 28, 4).any(func(x): return not world.level.blocked(Vector2(x, y), 2.0))
+	check(not slit, "there is no slit between a bank and a pond to get stuck in")
+
+	world.progress.keys = ["duke", "widow"] as Array[String]
+	world.progress.strata = 2
+	var room := await _enter("colours")
+	check(world.strata.boss == "morell" and world.progress.open_strata() == 3, "the Widow's key opens strata 3")
+	player.position = room.pos + Vector2(0, 90)
+	player.hp = 100000.0
+	await seconds(3.0)
+	var raised: float = world.flag
+	check(near(raised, 3.0 / world.FLAG_TIME, 0.03) and not world.darts.is_empty(), "your flag climbs while you stand by the pole, and the horns object")
+	Input.action_press("play_dead")
+	await seconds(1.0)
+	check(world.flag < raised, "but not for a corpse")
+	Input.action_release("play_dead")
+	var held: Dictionary = world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(room.pos) < 200.0)[0]
+	check(world.is_bound(held), "until then the relic is held")
+	world.flag = 0.99
+	player.hp = 100000.0
+	await seconds(1.2)
+	check(room.state == "up" and not world.is_bound(held), "at the top it comes free")
+	player.position = held.pos
+	await frames(2)
+	await hold("use", 0.05)
+	check(room.state == "done" and world.seals == 1, "with a seal")
+
+	room = await _enter("range")
+	player.hp = 100000.0
+	check(world.targets.size() == 4, "four iron dummies stand on the Proving Ground")
+	await seconds(4.0)
+	check(world.blasts.any(func(blast): return blast.has("from")), "its guns shell you")
+	held = world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(room.pos) < 200.0)[0]
+	check(world.is_bound(held), "the dummies hold the relic")
+	for target in world.targets.duplicate():
+		world.lob(room.pos, target + Vector2(50, 0), 1.0, null, "")
+	await seconds(world.SHELL_TIME + 0.1)
+	check(world.targets.is_empty() and not world.is_bound(held), "shells that land by them break them")
+
+	room = await _enter("boss")
+	world.seals = 3
+	await frames(3)
+	player.position = room.pos + Vector2(0, 250)
+	player.hp = 100000.0
+	await frames(3)
+	var morell = world.boss
+	check(morell.awake and room.state == "shut", "the General wakes")
+	var before: float = morell.hp
+	morell.hurt(100.0, Vector2.ZERO)
+	check(near(morell.hp, before - 100.0 * morell.CAP), "his cap stops most of a blow")
+	world._boom(morell.position, 100.0, 0.0, world.SHELL_DAZE, true)
+	before = morell.hp
+	morell.hurt(100.0, Vector2.ZERO)
+	check(near(morell.hp, before - 100.0), "until a shell knocks it off")
+	var seen := {}
+	for i in 900:
+		await physics_frame
+		seen["men"] = seen.has("men") or not morell.squad().is_empty()
+		seen["spores"] = seen.has("spores") or not world.darts.is_empty()
+		seen["shells"] = seen.has("shells") or not world.blasts.is_empty()
+	check(seen.men and seen.spores and seen.shells, "he whistles up men, blows spores and calls for shells")
+	check(player.hp < 99980.0, "he hurts someone who just stands there")
+	Input.action_press("play_dead")
+	var saluted := false
+	var buried := false
+	for i in 900:
+		player.hp = 100000.0
+		await physics_frame
+		saluted = saluted or morell.mode == "honours"
+		buried = buried or morell.order == "Bury him!"
+	check(saluted and buried, "he salutes a corpse, then has it buried")
+	Input.action_release("play_dead")
+	_mixes(morell)
+	morell.pace = Vector2(0, 250)
+	morell.last_known = room.pos + Vector2(0, -150)
+	while morell.last_move != "barrage":
+		world.blasts.clear()
+		morell._choose()
+	check(world.blasts.size() == 4 and world.blasts[0].pos == morell.last_known and world.blasts[3].pos.y > morell.last_known.y + 200.0, "someone who walks gets his shells along the way")
+	world.blasts.clear()
+	morell._switch("rest", 5.0)
+	morell.honours_wait = 0.0
+	morell.bare_left = 0.0
+	morell._switch("honours", 3.0)
+	await frames(3)
+	check(morell.bare_left > 1.0, "rise under his salute, and he is caught without his cap")
+	morell.hp = morell.stats.hp * 0.5
+	player.hp = 100000.0
+	await frames(3)
+	check(morell.broken and morell.squad().size() >= 4, "at half health he calls everyone")
+	morell.bare_left = 1.0
+	morell.hurt(100000.0, Vector2.ZERO)
+	check(world.descent > 0.0 and "morell" in world.progress.keys, "beating him gives the next key")
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+
+
+## The Heap: mulch that gets up, its vermin, its two mini dungeons, and the Count.
+func _heap() -> void:
+	world.progress.keys = ["duke", "widow", "morell"] as Array[String]
+	world.progress.strata = 3
+	await fresh()
+	check(world.strata.boss == "count" and world.heap != null and world.progress.open_strata() == 4, "the General's key opens the Heap")
+	var heap = world.heap
+	world.add_pile(player.position + Vector2(200, 0), 20.0, "bloom")
+	world.add_pile(player.position + Vector2(-200, 0), 3.0, "bloom")
+	await seconds(heap.REST - 0.5)
+	check(not heap.is_wriggling(world.piles[0]) and world.enemies.is_empty(), "for a while mulch lies still")
+	await seconds(1.0)
+	check(heap.is_wriggling(world.piles[0]) and world.enemies.is_empty(), "then it wriggles, for all to see")
+	player.position = world.piles[0].pos - Vector2(60, 0)
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("shovel", 0.05)
+	check(world.piles.size() == 2 and not heap.is_wriggling(world.piles[0]), "a blow with the shovel settles it")
+	world.piles[0].lain = heap.REST
+	await seconds(heap.WRIGGLE + 0.1)
+	check(world.piles.size() == 1 and world.enemies.size() == 1 and world.enemies[0].kind == "heapling", "otherwise it gets up as a heapling; crumbs do not")
+	world.kill(world.enemies[0])
+	check(near(world.piles[-1].amount, 20.0 * heap.LEFT) and world.piles[-1].family == "bloom", "which leaves less than it was made of, of the same family")
+	await fresh()
+	var bank: Vector2 = Level.middle(Level.tile_of(player.position))
+	while not world.level.blocked(bank, 1.0):
+		bank.x += Level.TILE
+	heap.get_up({"pos": bank, "amount": 20.0, "family": "bloom"})
+	check(world.enemies.size() == 1 and not world.level.blocked(world.enemies[0].position, 10.0), "mulch sucked into a bank gets up beside it, not inside")
+	await fresh()
+	world.add_pile(player.position + Vector2(200, 0), 20.0, "bloom")
+	world.level.set_tile(Level.tile_of(player.position + Vector2(100, 0)), Level.WALL)
+	await seconds(world.heap.REST + world.heap.WRIGGLE + 1.0)
+	check(world.enemies.is_empty() and not world.piles[0].has("lain"), "mulch you have not seen yet waits for you")
+	await fresh()
+	for i in 8:
+		world.add_pile(player.position + Vector2(220, i * 8 - 30), 20.0, "bloom")
+		world.piles[-1].lain = world.heap.REST
+	player.hp = 100000.0
+	await seconds(world.heap.WRIGGLE + 0.3)
+	check(world.enemies.size() == world.heap.CROWD, "never more than %d get up at once" % world.heap.CROWD)
+
+	await fresh()
+	var pot = world.spawn("teapot", player.position + Vector2(250, 0))
+	await seconds(2.0)
+	check(not world.blasts.is_empty() and world.blasts[0].has("tea"), "a teapot pours")
+	await seconds(1.0)
+	check(world.clouds.size() == 2 and world.clouds[0].tea and world.clouds[0].left > 2.5 and world.clouds[0].left <= world.TEA_TIME, "and the puddles stay hot")
+	check(player.hp < 100.0 and pot.hp == pot.stats.hp, "scalding whoever stands in them")
+
+	await fresh()
+	var coat = world.spawn("tailcoat", player.position + Vector2(230, 0))
+	Input.action_press("play_dead")
+	await seconds(3.0)
+	Input.action_release("play_dead")
+	check(player.hp < 100.0, "a tailcoat has no eyes: it finds a corpse")
+	await fresh()
+	coat = dummy("tailcoat", Vector2(150, 0))
+	coat.recover_left = 0.0
+	coat.alert = true
+	coat.rush_direction = Vector2(0.3, 1).normalized()
+	coat.rush_left = 0.1
+	await seconds(0.15)
+	check(coat.turned and coat.windup_left > 0.0, "a swoop that misses comes back once, with a new warning")
+	await seconds(coat.TURN_TIME + coat.stats.rush_time + 0.1)
+	check(not coat.turned and coat.recover_left > 0.0, "and only once")
+
+	await fresh()
+	var butler = world.spawn("butler", player.position + Vector2(100, 0))
+	butler.guard = Vector2.LEFT
+	butler.alert = true
+	butler.last_known = player.position
+	butler.recover_left = 1000.0
+	butler.hurt(100.0, Vector2.ZERO)
+	check(near(butler.stats.hp - butler.hp, 100.0 * butler.COFFIN), "a butler's tray turns blows from the front")
+	butler.recover_left = 0.0
+	for i in 100:
+		await physics_frame
+		if butler.dazed:
+			break
+	var before: float = butler.hp
+	butler.hurt(100.0, Vector2.ZERO)
+	check(player.hp < 100.0 and butler.dazed and near(before - butler.hp, 100.0), "when he has served he bows, and feels every blow")
+	await fresh()
+	butler = world.spawn("butler", player.position + Vector2(butler.NEAR - 10.0, 0))
+	butler.alert = true
+	butler.last_known = player.position
+	for i in 100:
+		await physics_frame
+		if butler.dazed:
+			break
+	check(butler.dazed and player.hp == 100.0, "just out of his reach he serves the air, and bows all the same")
+	await fresh()
+	butler = world.spawn("butler", player.position + Vector2(300, 0))
+	for i in 300:
+		await physics_frame
+		if not world.darts.is_empty():
+			break
+	check(world.darts.size() == 3 and world.darts[0].has("plate"), "from afar he throws plates")
+	for dart in world.darts:
+		dart.owner = player
+		dart.way = dart.pos.direction_to(butler.position)
+	await seconds(0.8)
+	check(butler.dazed, "one of them batted back makes him drop his tray")
+
+	var room := await _enter("banquet")
+	heap = world.heap
+	_alone()
+	check(heap.tables.size() == 5 and heap.host == "eats", "five plates at the Dinner Party")
+	var held: Dictionary = world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(room.pos) < 200.0)[0]
+	check(world.is_bound(held), "nobody leaves before the plates are clean")
+	player.position = room.pos + Vector2(150, 100)
+	heap._host("looks", heap.HOST_LOOK)
+	heap._caught = false
+	await frames(3)
+	check(near(player.hp, 100.0 - heap.HOST_DAMAGE) and world.enemies.size() == 1, "the host sees you upright: that hurts, and wakes a guest")
+	_alone()
+	player.hp = 100.0
+	heap._host("warn", 0.5)
+	await hold("play_dead", 0.6 + heap.HOST_LOOK)
+	check(player.hp == 100.0, "he takes no notice of a corpse")
+	heap._host("eats", 100.0)
+	for table in heap.tables:
+		player.position = table.pos + table.pos.direction_to(room.pos) * 50.0
+		await seconds(heap.EAT_TIME + 0.1)
+	check(room.state == "up" and not world.is_bound(held), "five clean plates free the relics")
+	player.position = held.pos
+	await frames(2)
+	await hold("use", 0.05)
+	check(room.state == "done" and world.seals == 1, "with a seal")
+
+	room = await _enter("pendulum")
+	heap = world.heap
+	_alone()
+	check(heap.weights.size() == 4 and heap.pendulums.filter(func(pendulum): return pendulum.place == world.level.places.find(room)).size() == 4, "four weights and four pendulums in the Grandfather Clock")
+	held = world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(room.pos) < 200.0)[0]
+	var weighed := func(count: int) -> void:
+		for i in count:
+			var weight: Dictionary = heap.weights[i]
+			player.grace_left = 10.0
+			player.position = weight.pos + weight.pos.direction_to(room.pos) * 50.0
+			player.aim = player.position.direction_to(weight.pos)
+			player.facing = player.aim
+			world.swing_at(player.aim, player.SHOVEL_REACH, player.SHOVEL_ARC)
+			await frames(1)
+	await weighed.call(2)
+	check(heap.clock_left > 0.0 and heap.weights[1].wound and world.is_bound(held), "the first weight starts the clock")
+	heap.clock_left = 0.05
+	await frames(5)
+	check(heap.weights.all(func(weight): return not weight.wound) and world.enemies.size() == 2, "when it strikes, the weights run down and company comes")
+	_alone()
+	await weighed.call(4)
+	await frames(2)
+	check(room.state == "up" and not world.is_bound(held), "all four in time, and it stops")
+	room.state = ""
+	player.grace_left = 0.0
+	player.hp = 100.0
+	player.position = heap.bob(heap.pendulums.filter(func(pendulum): return pendulum.place == world.here)[0])
+	await frames(2)
+	check(near(player.hp, 100.0 - heap.BOB_DAMAGE), "a pendulum hurts")
+
+	for family in ["rotten", "bloom", "burrow"]:
+		room = await _enter("boss")
+		world.seals = 3
+		player.mutations.clear()
+		player.used[family] = 100.0
+		player.used.rotten += 20.0
+		await frames(3)
+		player.position = room.pos + Vector2(0, 260)
+		player.hp = 100000.0
+		await frames(4)
+		var guest = world.boss
+		check(guest.awake and guest.tastes.size() == 3 and guest.tastes[0] == family, "the Count tastes what you used most: %s" % family)
+		guest.turn = 1
+		guest._switch("rest", 0.0)
+		var seen := {}
+		for i in 240:
+			await physics_frame
+			for blast in world.blasts:
+				seen["rotten" if blast.cloud else "bloom" if blast.has("root") else "burrow"] = true
+		check(seen.keys() == [family], "and serves it back: %s" % [seen.keys()])
+
+	room = await _enter("boss")
+	world.seals = 3
+	await frames(3)
+	player.position = room.pos + Vector2(0, 260)
+	player.hp = 100000.0
+	await frames(4)
+	var count = world.boss
+	count.last_known = count.position + Vector2(0, 240)
+	for far in [200.0, 260.0, 340.0]:  # the first roots leave room between them, the second lot closes it
+		for lot in 2:
+			world.blasts.clear()
+			count._rooted = {"pos": count.position, "aim": PI / 2.0}
+			count._send_roots(0.5 * lot)
+			var between: Vector2 = count.position + Vector2.from_angle(PI / 2.0 + count.ROOT_GAP / 2.0) * far
+			var free := 0
+			for step in range(-20, 21, 2):  # a stretch across the gap
+				var spot: Vector2 = between + (between - count.position).orthogonal().normalized() * step
+				free += 1 if world.blasts.all(func(blast): return blast.pos.distance_to(spot) > blast.radius + player.RADIUS * 0.5) else 0
+			check(free >= 8 if lot == 0 else free < 21, "roots %d away: lot %d leaves %d of 21 spots free" % [far, lot + 1, free])
+	world.blasts.clear()
+	count._switch("roots", 0.01)
+	await frames(6)
+	var marked: int = world.blasts.size()
+	await seconds(1.1)
+	check(marked > 20 and world.blasts.size() < 6 and count.mode == "rooted", "the second lot is not marked before the first has struck")
+	world.blasts.clear()
+	count._switch("enter", 1.0)
+	before = count.hp
+	count.hurt(500.0, Vector2.ZERO)
+	check(count.hp == before and count.mode == "enter", "the Count lifts his hat first; nobody is hurt meanwhile")
+	count._switch("breath", 0.05)
+	world.piles.clear()
+	await seconds(0.2)
+	check(count.mode == "inhale", "he breathes in")
+	await seconds(count.INHALE_TIME)
+	check(count.mode == "choke" and count.dazed and count.bulk == 0, "and chokes when there is nothing left to swallow")
+	before = count.hp
+	count.hurt(100.0, Vector2.ZERO)
+	check(near(before - count.hp, 100.0 * count.CHOKE_HARM), "which is when blows count for more")
+	world.piles.clear()
+	world.add_pile(count.position + Vector2(200, 0), 30.0, "bloom")
+	world.add_pile(count.position + Vector2(-200, 0), 20.0, "bloom")
+	count._switch("breath", 0.05)
+	count.dazed = false
+	await seconds(count.INHALE_TIME + 0.3)
+	check(world.piles.is_empty() and count.bulk == 4 and count.stats.radius > 60.0 and not count.dazed, "with mulch lying about he eats it, and grows")
+	before = count.hp
+	count.hurt(100.0, Vector2.ZERO)
+	check(near(before - count.hp, 100.0 * (1.0 - 4 * count.THICK)), "the bigger he is, the less he feels")
+	count.hurt(count.stats.hp * count.CRUMB * 1.6, Vector2.ZERO)
+	check(count.bulk == 3 and world.piles.size() == 1, "but enough blows knock a mouthful out of him")
+	count._switch("inhale", 1.0)
+	count.daze(world.SHELL_DAZE)
+	check(count.mode == "choke", "his own rubbish, batted into his open mouth, goes down the wrong way")
+	count.dazed = false
+	for lying in [false, true]:
+		count._switch("toast", 0.6)
+		player.position = count.position + Vector2(0, 300)
+		player.grace_left = 0.0
+		player.hp = 100.0
+		if lying:
+			Input.action_press("play_dead")
+		for i in 90:
+			await physics_frame
+			if count.mode == "rest":
+				break
+		Input.action_release("play_dead")
+		check((player.hp == 100.0) == lying, "his toast to the dead: %s" % ("a corpse is left alone" if lying else "whoever stands is hit"))
+	count._switch("rest", 5.0)
+	count.position = player.position + Vector2(300, 0)
+	world.blasts.clear()
+	world.piles.clear()
+	_alone(count)
+	player.hp = 100.0
+	Input.action_press("play_dead")
+	for i in 360:
+		await physics_frame
+		if player.hp < 100.0:
+			break
+	Input.action_release("play_dead")
+	check(player.hp < 100.0 and player.hp > 0.0, "a corpse is leftovers to him: he comes and helps himself")
+	check(count._sated > count.LEFTOVERS_WAIT - 4.0, "and then has had enough of cold meat for a while")
+	var stood: Vector2 = count.position
+	_mixes(count)
+	count._switch("chase", 0.05)
+	count.position = player.position + Vector2(300, 0)
+	await frames(6)
+	check(count.mode == "throw", "outrun him, and he throws something after you")
+	count._switch("rest", 5.0)
+	count.position = stood
+	world.piles.clear()
+	count.turn = 5
+	count._choose()
+	check(count.mode == "breath" and world.piles.size() == 2, "his first breath always finds mulch lying about")
+	world.piles.clear()
+	count._grow(count.BULK)
+	count._crumbs = 0.0
+	count.dazed = false
+	count.hurt(count.stats.hp * count.CRUMB * 0.7, Vector2.ZERO)
+	check(count.bulk == count.BULK - 1 and world.piles.size() == 1, "when he is full, a mouthful comes loose sooner")
+	world.piles.clear()
+	_alone(count)
+	count.hp = count.stats.hp * 0.5
+	await frames(2)
+	check(count.broken and world.enemies.size() == 4 and world.enemies[1].kind == "heapling", "at half health dinner gets up")
+	var away: Vector2 = player.position.direction_to(count.position)
+	check(world.enemies.all(func(enemy): return enemy == count or (enemy.position - count.position).dot(away) > 0.0), "on his far side, not behind your back")
+	count.dazed = false
+	count.buried = false
+	count._switch("rest", 5.0)
+	count.hurt(100000.0, Vector2.ZERO)
+	check(world.over == "won" and "count" in world.progress.keys and world.descent == 0.0, "beating the Count wins the game")
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+	world.progress.seeds = 0
+
+
+## The end of a run knows what caused it.
+
+
+## Sends away all vermin but one.
+func _alone(one = null) -> void:
+	for enemy in world.enemies.duplicate():
+		if enemy != one:
+			world.enemies.erase(enemy)
+			enemy.free()
+
+
+func _blame() -> void:
+	var ways := {
+		"grub": func(): player.hurt(500.0, dummy("grub", Vector2(300, 0)), "grub"),
+		"puffer": func(): world.add_blast(player.position, 60.0, 0.01, 500.0, "puffer", true),
+		"needler": func():
+			var needler = dummy("needler", Vector2(-120, 0))
+			world.shoot(needler.position, Vector2.RIGHT, 500.0, needler, needler.kind),
+		"mortar": func():
+			var mortar = dummy("mortar", Vector2(-300, 0))
+			world.lob(mortar.position, player.position, 500.0, mortar, mortar.kind),
+		"geyser": func(): world.geysers.append({"pos": player.position, "phase": 0.0}),
+		"wire": func(): world.wires.append({"a": player.position + Vector2(0, -40), "b": player.position + Vector2(0, 40)}),
+		"cocoon": func(): world._pop({"pos": player.position}),
+		"seed": func():
+			player.relics.append("dandelion")
+			player.hurt(500.0, null)
+			player.seed_left = 0.1,
+	}
+	for by in ways:
+		await fresh()
+		player.hp = 1.0
+		ways[by].call()
+		for i in 240:
+			if world.over != "":
+				break
+			await frames(1)
+		check(world.over == "lost" and player.killer == by, "the %s is to blame, not \"%s\"" % [by, player.killer])
+	await fresh()
+	check(player.killer == "", "a new run forgets it")
+	world.finish("lost")
+	check(player.killer == "", "and giving up is nobody's fault")
+
+
+func _only_the_shovel() -> void:
+	await fresh()
+	var target = dummy("beetle", Vector2(60, 0))
+	target.hp = 100000.0
+	player.aim = Vector2.RIGHT
+	player.facing = player.aim
+	player.mutations.append("festering")
+	await hold("shovel", 0.1)
+	await seconds(0.5)
+	check(target.hp < 100000.0 and target.only_shovel, "the shovel, and what festers in its cuts, count as the shovel")
+	target.position = player.position + Vector2(150, 0)
+	player.mutations.clear()
+	target.poison_left = 0.0
+	var hp: float = target.hp
+	world.shoot(player.position + Vector2(80, 0), Vector2.LEFT, 10.0, null, "loom")
+	world.swing_at(Vector2.RIGHT, player.SHOVEL_REACH, player.SHOVEL_ARC)
+	await seconds(0.5)
+	world._boom(target.position, 100.0, 40.0, 0.0, true)
+	await frames(5)
+	check(target.hp < hp and target.only_shovel, "and so does what it bats back")
+	var others := {
+		"spray": func():
+			player.pack.bloom = 50.0
+			await hold("spray", 0.2),
+		"gourd": func():
+			world.throw_gourd(player.position, target.position)
+			await seconds(0.7),
+		"cloud": func():
+			world.clouds.append({"pos": target.position, "radius": 60.0, "left": 0.3, "dps": 20.0, "hurts": "vermin"})
+			await seconds(0.2),
+		"truffle": func():
+			world.truffles.append({"pos": target.position, "left": 8.0})
+			await seconds(0.1),
+		"mole": func():
+			world.allies.append({"pos": target.position, "left": 1.0, "bite": 0.0})
+			await seconds(0.2),
+	}
+	for what in others:
+		target.only_shovel = true
+		player.aim = Vector2.RIGHT
+		player.facing = player.aim
+		await others[what].call()
+		check(not target.only_shovel, "the %s does not" % what)
+	for clean in [true, false]:
+		await fresh()
+		var duke = world.spawn("duke", player.position + Vector2(400, 0))
+		duke.awake = true
+		duke.hurt(10.0, Vector2.ZERO, clean)
+		duke.hurt(100000.0, Vector2.ZERO, true)
+		check(world.shovel_win == clean, "the world knows whether a boss fell to the shovel alone (%s)" % clean)
+
+
+## A beaten boss is not the end: you are pulled into the next strata.
+func _descent() -> void:
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+	world.progress.runs = 0
+	await fresh(3, false)
+	world.progress.path = save
+	var duke = world.boss
+	duke.awake = true
+	player.position = duke.position + Vector2(200, 0)
+	player.mutations.append("thorns")
+	player.relics.append_array(["gloves", "truffle"])
+	player.pack.bloom = 40.0
+	player.hp = 5.0
+	world.add_blast(player.position, 80.0, 0.3, 500.0, "duke")
+	world.clouds.append({"pos": player.position, "radius": 90.0, "left": 60.0, "dps": 50.0, "hurts": "player", "by": "puffer"})
+	dummy("grub", Vector2(30, 0))
+	duke.hp = 1.0
+	player.hurt(500.0, duke, "duke")  # his blow lands, and your thorns finish him
+	check(world.descent > 0.0 and world.over == "" and player.hp == 5.0, "beating the boss with your last breath counts")
+	check(world.enemies.is_empty() and world.boss == null and world.remains.boss == "duke", "the Duke is a heap, and the other vermin crumble")
+	var copy = world.progress.get_script().new()
+	copy.path = world.progress.path
+	copy.load_file()
+	check(copy.keys == ["duke"] and copy.seeds == world.progress.seeds and copy.seeds > 0, "key and seeds are saved at once")
+	player.hurt(500.0, null)
+	player.sicken(500.0)
+	await seconds(1.0)
+	check(player.hp >= 5.0 and world.over == "", "nothing can hurt you now")
+	var before: Vector2 = player.position
+	await hold("left", 0.5)
+	check(player.position != before and world.pulled() == 0.0, "you have a moment to yourself")
+	Input.action_press("play_dead")
+	await seconds(world.PEACE_TIME - 1.2)
+	check(world.pulled() > 0.0 and world.over == "" and not player.lying, "then a hand has you, even a dead you")
+	Input.action_release("play_dead")
+	before = player.position
+	await hold("left", 0.3)
+	check(player.position == before, "and holds you")
+	await seconds(world.GRAB_TIME)
+	check(world.over == "descended" and world.progress.runs == 0, "below, the game waits for you")
+	player.pack.burrow = 20.0
+	var mulch: float = player.pack_total()
+	world.go_down()
+	check(world.over == "" and world.strata.boss == "widow" and world.player == player and world.descended == 1, "the same undertaker lands in the next strata")
+	check("thorns" in player.mutations and "gloves" in player.relics and player.pack_total() == mulch and player.hp >= player.max_hp() * 0.5, "with everything carried, and at least half the health")
+	check(world.boss.kind == "widow" and world.level.places.size() >= 8 and world.remains.is_empty() and world.descent == 0.0, "in a whole new world")
+	check(near(world.boss.hp, Content.ENEMIES.widow.hp * world.FALL_TOUGH[1], 1.0), "where the vermin are tougher than for someone who starts there")
+	await seconds(0.5)
+	check(world.over == "" and world.here == 0 and not world.level.blocked(player.position, 10.0), "that starts like any other")
+	player.hp = 1.0
+	player.hurt(500.0, null)
+	check(world.over == "lost" and world.progress.runs == 1 and world.progress.keys == ["duke"], "dying there is one lost run, and the key stays")
+
+	world.progress.strata = 0
+	world.progress.runs = 0
+	await fresh(3, false)
+	check(world.descended == 0 and world.player.mutations.is_empty(), "the next grave starts from nothing")
+	player.relics.append("dandelion")
+	world.boss.awake = true
+	player.hurt(500.0, null)
+	check(player.seed_left > 0.0, "a drifting seed")
+	world.boss.hurt(100000.0, Vector2.ZERO)
+	check(player.seed_left == 0.0 and player.hp > 0.0, "resprouts when the boss falls")
+	await seconds(world.PEACE_TIME + 0.2)
+	await hold("dash", 0.02)
+	check(world.over == "", "the pull cannot be skipped by accident")
+	await seconds(world.GRAB_SKIP)
+	await hold("dash", 0.02)
+	check(world.over == "descended", "but it can be skipped")
+	world.go_home()
+	copy.load_file()
+	check(world.progress.runs == 1 and copy.runs == 1 and copy.open_strata() == 2, "going home ends the run and keeps the key")
+
+	await fresh(3, false)
+	world.boss.awake = true
+	world.boss.hurt(100000.0, Vector2.ZERO)
+	world.finish("lost")
+	check(world.over == "descended", "giving up after the boss does not lose the run")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(world.progress.path))
+	world.progress.path = ""
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+	world.progress.seeds = 0
+
+
+## The end of the last boss: won and saved at once, safe, to be skipped, and over with the sunrise.
+func _farewell() -> void:
+	const Won := preload("res://ui/won.gd")
+	var hud: Control = world.get_node("HudLayer/Hud")
+	var court := func() -> Node2D:
+		world.progress.keys = ["duke", "widow", "morell"] as Array[String]
+		world.progress.strata = 3
+		world.progress.runs = 0
+		world.progress.seeds = 0
+		await fresh(3, false)
+		var count = world.boss
+		count.awake = true
+		player.position = count.position + Vector2(140, 60)
+		for i in 400:
+			player.hp = 100.0
+			await physics_frame
+			if count.mode != "enter":
+				break
+		count.buried = false
+		count._switch("rest", 60.0)
+		player.grace_left = 0.0
+		return count
+	world.progress.path = save
+	var count: Node2D = await court.call()
+	player.hp = 5.0
+	player.mutations.append("thorns")
+	dummy("grub", Vector2(30, 0))
+	world.add_blast(player.position, 80.0, 0.3, 500.0, "count")
+	world.clouds.append({"pos": player.position, "radius": 90.0, "left": 60.0, "dps": 50.0, "hurts": "player", "by": "count"})
+	world.add_pile(player.position + Vector2(80, 0), 20.0, "bloom")
+	count.hp = 1.0
+	count.bulk = 0
+	player.hurt(500.0, count, "count")  # his blow lands, and your thorns finish him
+	check(world.over == "won" and player.hp == 5.0 and world.farewell == world.FAREWELL_TIME, "beating the Count with your last breath wins")
+	check(world.enemies.is_empty() and world.blasts.is_empty() and world.clouds.is_empty() and world.darts.is_empty() and world.boss == null and world.remains.boss == "count", "whatever could hurt or warn is gone at once")
+	var copy = world.progress.get_script().new()
+	copy.path = world.progress.path
+	copy.load_file()
+	check(copy.keys.has("count") and copy.seeds == world.progress.seeds and copy.seeds > 0 and copy.runs == 1, "key, seeds and the run are saved at the moment of his death")
+	var ended: float = world.time
+	player.hurt(500.0, null)
+	player.sicken(500.0)
+	world.finish("lost")
+	await seconds(4.0)
+	check(world.over == "won" and player.hp == 5.0 and world.enemies.is_empty(), "nothing hurts you, and the mulch stays where it is")
+	check(hud.screen == null and hud._shown == 0.0, "he has the picture to himself")
+	await seconds(world.FAREWELL_TIME - 4.0 + 0.1)
+	check(world.farewell == 0.0 and hud.screen is Won, "then the sun comes up")
+	check(near(world.time, ended, 0.05) and world.progress.runs == 1, "his exit costs you no time, and counts once")
+
+	count = await court.call()
+	check(world.over == "" and world.farewell == 0.0 and world.remains.is_empty() and hud.screen == null, "the next grave starts like any other")
+	player.relics.append("dandelion")
+	player.hurt(500.0, null)
+	check(player.seed_left > 0.0, "a drifting seed")
+	count.hurt(100000.0, Vector2.ZERO)
+	check(player.seed_left == 0.0 and player.hp > 0.0 and world.over == "won", "resprouts when the Count falls")
+	await seconds(0.2)
+	await hold("dash", 0.02)
+	check(world.farewell > 0.0, "his end cannot be skipped by accident")
+	await seconds(world.GRAB_SKIP)
+	await hold("restart", 0.02)
+	await frames(2)
+	check(world.farewell == 0.0 and world.over == "won" and hud.screen is Won, "but it can be skipped, and skipping does not start a new run")
+
+	count = await court.call()
+	player.relics.clear()
+	player.hp = 1.0
+	player.hurt(500.0, null)
+	check(world.over == "lost", "you die first")
+	count.hurt(100000.0, Vector2.ZERO)
+	check(world.over == "lost" and world.farewell == 0.0, "and then he does: that is lost")
+
+	count = await court.call()
+	world.progress.difficulty = "hardcore"
+	count.hurt(100000.0, Vector2.ZERO)
+	await seconds(1.0)
+	hud.close()
+	copy.load_file()
+	check(world.over == "won" and copy.keys.has("count") and copy.seeds == world.progress.seeds and copy.runs == 1, "whoever quits during his end has won, on hardcore too")
+	world.progress.difficulty = "medium"
+
+	count = await court.call()
+	count.hp = 1.0
+	player.position = count.position + Vector2(70, 0)
+	player.aim = Vector2.LEFT
+	player.facing = player.aim
+	await hold("shovel", 0.1)
+	check(world.over == "won" and world.shovel_win and world.farewell > 0.0, "a win by shovel alone is one, and ends the same way")
+	await seconds(world.FAREWELL_TIME + 0.2)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(world.progress.path))
+	world.progress.path = ""
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+	world.progress.seeds = 0
+
+
+func _gerald() -> void:
+	world.progress.gerald_due = 0
+	world.progress.runs = 0
+	var worlds := 0
+	for strata in Content.STRATA.size():
+		world.progress.keys.assign(Content.STRATA.map(func(entry): return entry.boss))
+		world.progress.strata = strata
+		for i in 12:
+			await fresh(200 + i, false)
+			var gap: float = world.gerald.pos.distance_to(player.position) / world.TILE
+			if gap > 3.0 and gap < 7.5 and not world.level.trail.has(Level.tile_of(world.gerald.pos)) and not world.level.blocked(world.gerald.pos, 16.0):
+				worlds += 1
+	check(worlds == 12 * Content.STRATA.size(), "Gerald sits near the start, beside the trail, in every world: %d" % worlds)
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+
+	await fresh(3, false)
+	var gerald = world.gerald
+	var dead_with: int = Ledger.count("gerald")
+	var seeds: int = world.progress.seeds
+	player.position = gerald.pos + Vector2(60, 0)
+	var piles: int = world.piles.size()
+	await hold("play_dead", 2.0)
+	await frames(2)
+	check(gerald.mode == "idle" and world.piles.size() == piles + 1 and world.progress.seeds == seeds + 1 and Ledger.count("gerald") == dead_with + 1, "play dead with Gerald, and he leaves a present")
+	Input.action_press("play_dead")
+	await seconds(1.0)
+	check(gerald.mode == "lie", "he always joins in")
+	Input.action_release("play_dead")
+	await seconds(1.0)
+	check(world.piles.size() == piles + 1 and world.progress.seeds == seeds + 1, "but gives once a run")
+	await fresh(3, false)
+	player.position = world.gerald.pos + Vector2(60, 0)
+	await hold("play_dead", 2.0)
+	await frames(2)
+	check(world.gerald_gave and world.progress.seeds == seeds + 1, "and digging again at once brings no second seed")
+	world.progress.runs = world.gerald.SEED_RUNS
+	await fresh(3, false)
+	player.position = world.gerald.pos + Vector2(60, 0)
+	await hold("play_dead", 2.0)
+	await frames(2)
+	check(world.progress.seeds == seeds + 2, "some runs later it does")
+
+	gerald = world.gerald
+	var hits: int = Ledger.count("gerald_hit")
+	var enemies: int = world.enemies.size()
+	piles = world.piles.size()
+	for i in 3:
+		check(gerald.mode == "idle", "he puts his hat back on")
+		world.swing_at(player.position.direction_to(gerald.pos), player.SHOVEL_REACH, player.SHOVEL_ARC)
+		world.swing_at(player.position.direction_to(gerald.pos), player.SHOVEL_REACH, player.SHOVEL_ARC)
+		await seconds(2.0)
+	check(gerald.hits == 3 and Ledger.count("gerald_hit") == hits + 3 and gerald.mode == "leave", "the third time he goes")
+	await seconds(1.0)
+	check(gerald.mode == "gone" and world.piles.size() == piles and world.enemies.size() == enemies, "unharmed, and worth nothing")
+	var before: float = gerald.pos.distance_to(world.level.places[0].pos)
+	await fresh(3, false)
+	check(world.gerald.plaster and world.gerald.pos.distance_to(world.level.places[0].pos) > before, "and next time he sits further off, with a plaster")
+	await fresh(3, false)
+	check(not world.gerald.plaster, "but he forgives")
+	world.progress.seeds = 0
+	world.progress.runs = 0
+
+
+## Everything worth a treat is counted.
+func _ledger() -> void:
+	await fresh(3, false)
+	check(Ledger.path == "", "the checks do not write in the real ledger")
+	var before := {}
+	var gained := func(id: String) -> int: return Ledger.count(id) - before.get(id, 0)
+	for id in ["slain_grub", "slain_duke", "played_dead", "lain", "fooled", "scooped", "compostings", "seeds", "seals", "secrets", "dungeons", "relics", "wins", "beat_duke", "deaths"]:
+		before[id] = Ledger.count(id)
+	for enemy in world.enemies.duplicate():
+		if enemy != world.boss:
+			world.enemies.erase(enemy)
+			enemy.queue_free()
+	world.piles.clear()
+	dummy("grub", Vector2(100, 0)).hurt(10000.0, Vector2.ZERO)
+	check(gained.call("slain_grub") == 1, "a kill")
+	world.piles.clear()
+	world.add_pile(player.position + Vector2(30, 0), 30.0, "bloom")
+	await hold("scoop", 0.4)
+	check(gained.call("scooped") == 30, "scooped mulch %d" % gained.call("scooped"))
+	var turnip = world.spawn("turnip", player.position + Vector2(200, 0))
+	turnip.alert = true
+	turnip.last_known = player.position
+	turnip.stats.start = 0.0
+	turnip.stats.speed = 0.0
+	await hold("play_dead", 2.6)
+	check(gained.call("played_dead") == 1 and gained.call("lain") in [2, 3] and gained.call("compostings") == 1, "playing dead and composting %s" % [["played_dead", "lain", "compostings"].map(gained)])
+	check(gained.call("fooled") == 1, "a turnip that fell for it")
+	await hold("play_dead", 1.0)
+	check(gained.call("played_dead") == 2 and gained.call("compostings") == 1, "an empty pack composts nothing")
+	player.take_relic("nail")
+	world.break_wall(Vector2i(2, 2))
+	check(gained.call("relics") == 1 and gained.call("secrets") == 1, "a relic and a secret")
+	for i in world.level.places.size():
+		if world.level.places[i].type == "gauntlet":
+			player.position = world.level.places[i].pos
+			world.geysers.clear()
+			await frames(3)
+			var offered = world.things.filter(func(thing): return thing.kind == "relic" and thing.place == i)
+			world.use(offered[0])
+	check(gained.call("dungeons") == 1 and gained.call("seals") == 1, "a mini dungeon and its seal")
+	world.boss.awake = true
+	world.boss.hurt(100000.0, Vector2.ZERO)
+	check(gained.call("slain_duke") == 1 and gained.call("seeds") == world.earned and world.earned > 12, "the boss, and all seeds found")
+	check(gained.call("wins") == 1 and gained.call("beat_duke") == 1 and world.over == "" and gained.call("deaths") == 0, "the win is written down while he still falls")
+	world.progress.keys = [] as Array[String]
+	world.progress.seeds = 0
+
+
+func _difficulty() -> void:
+	check(world.progress.difficulty == "medium" and ["hp", "damage", "seeds"].all(func(what): return world.progress.factor(what) == 1.0), "medium changes nothing")
+	for id in Ledger.DIFFICULTIES:
+		var share: Dictionary = Ledger.DIFFICULTIES[id]
+		world.progress.choose(id)
+		await fresh()
+		var hp: float = player.hp
+		player.hurt(20.0, null)
+		player.sicken(10.0)
+		check(near(hp - player.hp, 30.0 * share.damage, 0.01), "%s: blows and clouds" % id)
+		check(near(dummy("grub", Vector2(300, 0)).hp, Content.ENEMIES.grub.hp * share.hp, 0.01), "%s: health of vermin" % id)
+		world.earned = 0
+		world.earn_seeds("boss")
+		check(world.earned == roundi(world.SEEDS.boss * share.seeds), "%s: seeds" % id)
+		var seeds: int = world.progress.seeds
+		world.finish("lost")
+		check(world.progress.seeds == (0 if id == "hardcore" else seeds), "%s: what a death leaves" % id)
+	world.progress.choose("medium")
+	world.progress.seeds = 0
+
+
+## Someone who owns every relic can still clear the places that pay with one.
+func _spares() -> void:
+	await fresh(3, false)
+	player.relics.assign(Content.RELICS.keys() + Content.CURSED.keys())
+	for i in world.level.places.size():
+		var place: Dictionary = world.level.places[i]
+		if place.type in ["vigil", "gauntlet"]:
+			player.position = place.pos + Vector2(0, 80)
+			world.geysers.clear()
+			await frames(3)
+			world.offer_relics(place.pos, Content.RELICS)
+			var offered = world.things.filter(func(thing): return thing.kind == "relic" and thing.place == i)
+			var seals: int = world.seals
+			var seeds: int = world.earned
+			world.use(offered[-1])
+			check(world.seals == seals + 1 and world.earned > seeds and player.relics.size() == 18, "%s pays its seal to someone who owns everything" % place.name)
+
+
+func _endings() -> void:
+	await fresh(3, false)
+	player.hurt(500.0, null)
+	check(world.over == "lost" and player.hp == 0.0, "running out of health loses")
+	await seconds(0.7)
+	Input.action_press("restart")
+	await frames(2)
+	Input.action_release("restart")
+	check(world.over == "" and world.player.hp == 100.0 and world.level.places.size() >= 8 and world.player.mutations.is_empty(), "restart gives a new world")
+
+
+func _tap(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = true
+	Input.parse_input_event(event)
+	await frames(3)
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	await frames(3)
+
+
+## What the potting bench says all your levels add up to.
+func screen_total(progress: RefCounted, id: String) -> float:
+	return preload("res://ui/bench.gd").total(id, progress.level(id)).to_float()
+
+
+func _bench() -> void:
+	await fresh()
+	var progress = world.progress
+	progress.seeds = 27
+	progress.bought = {}
+	progress.keys.clear()
+	player.hurt(500.0, null)
+	await seconds(1.3)
+	await _tap(KEY_F)  # from the obituary to the bench
+	await _tap(KEY_F)
+	check(progress.level("coat") == 1 and progress.seeds == 18, "seeds buy an upgrade on the bench")
+	await _tap(KEY_F)
+	check(progress.level("coat") == 2 and progress.seeds == 0, "the next level costs more")
+	await _tap(KEY_F)
+	check(progress.level("coat") == 2, "and you cannot buy what you cannot afford")
+	var screen = world.get_node("HudLayer/Hud").screen
+	await _tap(KEY_D)
+	check(screen.picked.id == "blade", "the keys choose")
+	await _tap(KEY_R)
+	check(world.player.max_hp() == 110.0 and world.player.hp == 110.0 and progress.seeds == 0, "upgrades and seeds carry over to the next run %s" % [[world.over, world.player.max_hp(), world.player.hp, progress.seeds]])
+	for id in progress.UPGRADES:
+		progress.bought[id] = progress.UPGRADES[id].levels
+		check(progress.price(id) == 0, "%s stops at its last level" % id)
+	await fresh()
+	check(player.max_hp() == 139.0 and player.pack_max() == 140.0 and near(player.shovel_damage(), 33.75), "full upgrades add up")
+	check(screen_total(progress, "coat") == player.max_hp() - 100.0 and screen_total(progress, "satchel") == player.pack_max() - 100.0 and near(25.0 * (1.0 + screen_total(progress, "blade") / 100.0), player.shovel_damage()), "and the bench says the same")
+	await fresh(3, false)
+	check(world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(world.player.position) < 200.0).size() == 2, "the Keepsake Box offers relics at the start")
+	world.kill(world.boss)
+	check(progress.keys == ["duke"] and world.earned == world.SEEDS.boss, "beating the Duke gives his key and seeds")
+	progress.path = save
+	progress.save_file()
+	var copy = progress.get_script().new()
+	copy.path = progress.path
+	copy.load_file()
+	check(copy.seeds == progress.seeds and copy.keys == ["duke"] and copy.level("coat") == 5, "progress is saved and read back")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(progress.path))
+	progress.path = ""
+	progress.bought = {}  # or every later group plays with 139 health
+	progress.keys.clear()
+	progress.seeds = 0
+	progress.runs = 0

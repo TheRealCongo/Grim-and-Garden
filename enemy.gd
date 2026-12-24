@@ -1,0 +1,343 @@
+extends Node2D
+## Every vermin but the bosses. Sighted ones lose you when you look dead; blind ones smell you through anything.
+
+const Content := preload("res://content.gd")
+const Ledger := preload("res://ledger.gd")
+const Sound := preload("res://sound.gd")
+
+const LOCK_TIME := 0.18  # a rush stops tracking you this long before it starts
+const NOTICE_TIME := 0.35
+const FORGET_TIME := 3.0  # keeps looking this long after losing sight of you
+const SEARCH_TIME := 2.0
+const RECOVER_TIME := 0.7
+const DAZE_TIME := 2.2  # after charging into a wall
+const IDLE_SPEED := 0.45
+const SPRAY_SLOW := 0.5
+const HARDER := {"hp": 0.25, "damage": 0.12}  # for every step of the world's threat
+const OVERGROWN := 0.2  # share of them, from the second step on
+const SHELL := 0.3  # damage a beetle takes unless dazed
+const COFFIN := 0.12  # damage a pallbearer takes from the front
+const COFFIN_TURN := 1.1  # how fast it turns its coffin towards you, radians per second
+const MORTAR_NEAR := 150.0  # closer than this a mortar cannot aim, and backs off
+const CALL_TIME := 7.0  # a sergeant left alone needs this long to whistle up new men
+const CROWD := 200.0  # further apart than this, no two can touch
+const SLEEP_DISTANCE := 1100.0
+const ACT_TIME := 0.4
+const TURN_TIME := 0.42  # an empty coat that missed you turns round this fast
+
+var world: Node2D
+var kind := ""
+var stats := {}
+var hp := 0.0
+var home := Vector2.ZERO
+var home_place := -1
+var alert := false
+var last_known := Vector2.ZERO
+var unseen := 0.0
+var notice_left := NOTICE_TIME
+var search_left := 0.0
+var windup_left := 0.0
+var rush_left := 0.0
+var rush_direction := Vector2.RIGHT
+var recover_left := 0.0
+var dazed := false
+var under := false  # a mole on its way through the soil
+var guard := Vector2.RIGHT  # where a pallbearer points its coffin
+var leader: Node2D = null  # who whistled this one up
+var worth := 1.0  # share of its mulch it leaves
+var title := ""  # a mini-boss has a name
+var seal := false  # and carries a wax seal
+var grown := 1.0  # drawn this much larger
+var turned := false  # on its second swoop
+var call_left := 0.0
+var slow_left := 0.0
+var poison_left := 0.0
+var poison := 8.0  # per second
+var hard := 0  # how many steps harder it is than its kind
+var flash_left := 0.0
+var only_shovel := true  # nothing but the shovel, and what it bats back, has hurt it
+var act := "attack"  # the move to show while act_left runs
+var act_left := 0.0
+var target := Vector2.ZERO
+var push := Vector2.ZERO
+var _next := Vector2.ZERO
+var _think_left := 0.0
+var _stroll_left := 0.0
+
+
+func setup(new_kind: String, new_world: Node2D) -> void:
+	kind = new_kind
+	world = new_world
+	stats = Content.ENEMIES[kind].duplicate()
+	stats.hp *= world.toughness() * world.progress.factor("hp")
+	stats.damage *= world.toughness()
+	hp = stats.hp
+
+
+## The world's threat has risen, and this one with it. Bosses and mini-bosses only get tougher.
+func harden(to: int) -> void:
+	if to <= hard or (stats.sense >= 2000.0 and hp < stats.hp):  # not in the middle of a boss fight
+		return
+	for what: String in HARDER:
+		stats[what] *= (1.0 + HARDER[what] * to) / (1.0 + HARDER[what] * hard)
+	hp *= (1.0 + HARDER.hp * to) / (1.0 + HARDER.hp * hard)
+	hard = to
+	if stats.sense >= 2000.0 or title != "" or kind == world.strata.elite:
+		return
+	if stats.attack == "lunge":
+		stats.again = true
+	if hard >= 2 and grown == 1.0 and world.rng.randf() < OVERGROWN:
+		grown = 1.35
+		stats.merge({"radius": stats.radius * 1.25, "hp": stats.hp * 2.0, "mulch": stats.mulch * 2.5, "steady": stats.steady * 0.3}, true)
+		hp *= 2.0
+
+
+## What a kind has learned besides, once the world has become a threat: slams crack the ground a second time, needles fan out, clouds, shells and
+## tea come once more where you are heading.
+func _learned() -> void:
+	match stats.attack:
+		"slam":
+			world.add_blast(position, stats.reach * 1.5, 0.6, stats.damage * 0.7, kind)
+		"spit", "mortar", "tea":
+			world.add_blast(world.level.slide(last_known, position.direction_to(last_known).orthogonal() * (90.0 if world.rng.randf() < 0.5 else -90.0), 8.0), 62.0, 1.15, stats.damage * 0.7, kind)
+		"needle":
+			for side: float in [-0.25, 0.25]:
+				world.shoot(position, rush_direction.rotated(side), stats.damage * 0.7, self, kind)
+
+
+func _physics_process(delta: float) -> void:
+	if world.over != "" or not _tick(delta):
+		return
+	under = stats.has("burrows") and alert and windup_left <= 0.0 and recover_left <= 0.0
+	if kind == "pallbearer" and not dazed and alert and windup_left <= 0.0 and recover_left <= 0.0:  # it stands still while it swings: go round it
+		guard = guard.rotated(clampf(guard.angle_to(position.direction_to(last_known)), -COFFIN_TURN * delta, COFFIN_TURN * delta))
+	if kind == "sergeant" and squad().is_empty():
+		call_left -= delta
+	if recover_left > 0.0:
+		recover_left -= delta
+		if recover_left <= 0.0:
+			dazed = false
+		return
+	if call_left <= 0.0 and kind == "sergeant" and alert and windup_left <= 0.0 and squad().is_empty():
+		_call_squad()
+		return
+	if rush_left > 0.0:
+		_rush(delta)
+		return
+	if windup_left > 0.0:
+		windup_left -= delta
+		if windup_left > LOCK_TIME:
+			rush_direction = position.direction_to(last_known)
+		if windup_left <= 0.0:
+			_attack()
+		return
+	_look(delta)
+	if alert:
+		target = last_known
+		var gap := position.distance_to(target)
+		if stats.attack == "mortar" and gap < MORTAR_NEAR:
+			target = position - position.direction_to(last_known) * 160.0
+		elif gap <= stats.reach or (gap <= stats.start and (world.level.in_sight(position, target) if stats.attack in ["spit", "needle", "tea"] else true if stats.attack == "mortar" else world.level.clear_line(position, target, _girth() * 0.8))):
+			if stats.has("beat") and fmod(world.time, stats.beat) > 0.08:  # soldiers hold their rank until the drum, then all go at once
+				_move(_spread() * delta)
+				return
+			windup_left = stats.windup
+			return
+	elif search_left > 0.0:
+		search_left -= delta
+	elif position.distance_to(target) < 14.0 or _stroll_left <= 0.0:
+		_stroll_left = 5.0
+		target = home + Vector2(world.rng.randf_range(-130, 130), world.rng.randf_range(-130, 130))
+		if world.level.blocked(target, 24.0):
+			target = home
+	_stroll_left -= delta
+	_walk(target, stats.speed * (1.0 if alert else IDLE_SPEED), delta)
+
+
+## Timers, knockback and poison. False while asleep or dead.
+func _tick(delta: float) -> bool:
+	if not alert and position.distance_squared_to(world.player.position) > SLEEP_DISTANCE * SLEEP_DISTANCE:
+		return false
+	flash_left = maxf(flash_left - delta, 0.0)
+	slow_left = maxf(slow_left - delta, 0.0)
+	act_left = maxf(act_left - delta, 0.0)
+	push = push.move_toward(Vector2.ZERO, 1400.0 * delta)
+	if push != Vector2.ZERO:
+		_move(push * delta)
+	if poison_left > 0.0:
+		poison_left -= delta
+		hurt(poison * delta, Vector2.ZERO, true)  # it came in with the shovel, or with a spray that was counted itself
+	return hp > 0.0
+
+
+func daze(time: float) -> void:
+	dazed = true
+	under = false
+	windup_left = 0.0
+	rush_left = 0.0
+	recover_left = maxf(recover_left, time)
+
+
+func hurt(amount: float, knock: Vector2, shovel := false) -> void:
+	if hp <= 0.0 or under:
+		return
+	if kind == "sergeant" and not dazed and not squad().is_empty():  # his men take the blows for him
+		squad()[0].hurt(amount, knock, shovel)
+		return
+	only_shovel = only_shovel and (shovel or amount == 0.0)  # the puff of a burst is a cloud that does nothing
+	hp -= amount * (SHELL if kind == "beetle" and not dazed else COFFIN if shielded(world.player.position) else 1.0)
+	flash_left = 0.1
+	Sound.hit(self, shovel)
+	if knock != Vector2.ZERO:
+		push = knock * stats.steady
+		if not alert and not world.player.looks_dead():
+			alert = true
+			last_known = world.player.position
+	if hp <= 0.0:
+		world.kill(self)
+
+
+## The men a sergeant or the General has whistled up.
+func squad() -> Array:
+	return world.enemies.filter(func(enemy): return enemy.leader == self)
+
+
+func _call_squad() -> void:
+	call_left = CALL_TIME
+	act = "whistle"
+	act_left = ACT_TIME
+	recover_left = RECOVER_TIME
+	fall_in(3, position, 95.0)
+
+
+## Soldiers whistled up leave little mulch.
+func fall_in(count: int, around: Vector2, gap: float) -> void:
+	var turn: float = world.rng.randf() * TAU
+	for i in count:
+		var soldier: Node2D = world.spawn("private", world.level.slide(around, Vector2.from_angle(turn + TAU * i / count) * gap, 20.0))
+		soldier.leader = self
+		soldier.worth = 0.3
+		soldier.home_place = home_place
+		soldier.alert = true
+		soldier.last_known = last_known
+
+
+## Does the coffin stand between a pallbearer and this point?
+func shielded(from: Vector2) -> bool:
+	return kind == "pallbearer" and not dazed and guard.dot(position.direction_to(from)) > 0.1
+
+
+func _senses() -> bool:
+	var player: Node2D = world.player
+	if player.seed_left > 0.0 or (player.looks_dead() and "rooted" in player.synergies):
+		return false
+	if position.distance_to(player.position) > stats.sense * (1.5 if alert else 1.0):
+		return false
+	return not stats.sighted or (not player.looks_dead() and world.level.in_sight(position, player.position))
+
+
+func _look(delta: float) -> void:
+	if _senses():
+		last_known = world.player.position
+		unseen = 0.0
+		if not alert:
+			notice_left -= delta
+			alert = notice_left <= 0.0
+		return
+	notice_left = NOTICE_TIME
+	if alert:
+		unseen += delta
+		if unseen > FORGET_TIME or (stats.sighted and world.player.looks_dead()):
+			if world.player.looks_dead():
+				Ledger.add("fooled")
+			alert = false
+			unseen = 0.0
+			search_left = SEARCH_TIME
+			target = last_known
+
+
+func _attack() -> void:
+	if hard > 0 and title == "":
+		_learned()
+	if stats.attack in ["slam", "spit", "needle", "mortar", "tea"]:
+		act_left = ACT_TIME
+	match stats.attack:
+		"slam":
+			_strike()
+			recover_left = RECOVER_TIME * (2.0 if kind in ["pallbearer", "sergeant"] else 1.0)  # a coffin or a halberd is heavy to lift again
+		"spit":
+			world.add_blast(last_known, stats.reach, 0.75, stats.damage, kind, true)
+			recover_left = RECOVER_TIME * 1.6
+		"tea":  # where you stand, and on along the same line: step aside, not back
+			for i in 2:
+				world.add_blast(world.level.slide(last_known, position.direction_to(last_known) * 100.0 * i, 8.0), stats.reach, 0.75 + 0.2 * i, stats.damage, kind, true)
+				world.blasts[-1].tea = true
+			recover_left = RECOVER_TIME * 1.8
+		"needle":
+			world.shoot(position, rush_direction, stats.damage, self, kind)
+			recover_left = RECOVER_TIME * 1.5
+		"mortar":
+			world.lob(position, last_known, stats.damage, self, kind)
+			recover_left = RECOVER_TIME * 2.0
+		_:
+			rush_left = stats.rush_time
+
+
+func _rush(delta: float) -> void:
+	rush_left -= delta
+	var hit_wall: bool = world.level.blocked(position + rush_direction * stats.rush * delta, _girth())
+	_move(rush_direction * stats.rush * delta)
+	var hit := _strike()
+	if hit or rush_left <= 0.0 or hit_wall:
+		rush_left = 0.0
+		recover_left = RECOVER_TIME
+		if hit_wall and stats.attack == "charge":
+			Sound.play("charge_crash", position)
+			dazed = true
+			recover_left = DAZE_TIME
+			world.shake = 10.0
+		turned = stats.has("again") and not turned and not hit
+		if turned:
+			recover_left = 0.0
+			windup_left = TURN_TIME
+			last_known = world.player.position if _senses() else last_known
+
+
+## Hits the player if close enough. Returns whether it connected.
+func _strike() -> bool:
+	if position.distance_to(world.player.position) > stats.reach + world.player.RADIUS:
+		return false
+	world.player.hurt(stats.damage, self, kind)
+	return true
+
+
+func _walk(to: Vector2, speed: float, delta: float) -> void:
+	_think_left -= delta
+	if _think_left <= 0.0 or position.distance_to(_next) < 12.0:
+		_think_left = 0.25
+		_next = world.level.next_step(position, to, _girth())
+	speed *= SPRAY_SLOW if slow_left > 0.0 else 1.0
+	speed *= 0.75 if "hourglass" in world.player.relics else 1.0
+	var step := position.move_toward(_next, speed * delta) - position
+	if kind == "wasp":
+		step += step.orthogonal() * sin(world.time * 6.0 + home.x) * 0.9
+	_move(step + _spread() * delta)
+
+
+func _spread() -> Vector2:
+	var away := Vector2.ZERO
+	var here := position
+	for other: Node2D in world.enemies:
+		var gap := other.position.distance_squared_to(here)
+		if gap < CROWD * CROWD and other != self and gap < pow(stats.radius + other.stats.radius, 2.0):
+			away += other.position.direction_to(position) * 90.0
+	return away
+
+
+## Body size against walls: small enough to fit through one-tile gaps.
+func _girth() -> float:
+	return minf(stats.radius, 22.0)
+
+
+func _move(step: Vector2) -> void:
+	position = world.level.slide(position, step, _girth())

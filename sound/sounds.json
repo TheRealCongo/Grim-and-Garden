@@ -1,0 +1,4512 @@
+{
+	"shovel_swing": {
+		"group": "player",
+		"takes": [
+			"shovel_swing_1.wav",
+			"shovel_swing_2.ogg",
+			"shovel_swing_3.ogg",
+			"shovel_swing_4.ogg"
+		],
+		"volume_db": -5,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.86,
+		"when": "every swing of the shovel"
+	},
+	"shovel_hit_turnip": {
+		"group": "player",
+		"takes": [
+			"shovel_hit_turnip_1.wav",
+			"shovel_hit_turnip_2.ogg",
+			"shovel_hit_turnip_3.ogg",
+			"shovel_hit_turnip_4.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "the shovel hits any soft vermin"
+	},
+	"hurt": {
+		"group": "player",
+		"takes": [
+			"hurt_1.wav",
+			"hurt_2.ogg",
+			"hurt_3.ogg",
+			"hurt_4.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "player.hurt() takes health"
+	},
+	"scoop_mulch": {
+		"group": "player",
+		"takes": [
+			"scoop_mulch_1.wav"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "a pile of mulch reaches you"
+	},
+	"spray": {
+		"group": "player",
+		"takes": [
+			"spray_1.wav"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.76,
+		"when": "spraying starts; repeat every 0.45 s while the button is held"
+	},
+	"play_dead": {
+		"group": "player",
+		"takes": [
+			"play_dead_1.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.59,
+		"when": "you lie down"
+	},
+	"composting": {
+		"group": "player",
+		"takes": [
+			"composting_1.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.68,
+		"when": "mulch turns into health while you look dead; repeat while it lasts"
+	},
+	"wax_seal": {
+		"group": "player",
+		"takes": [
+			"wax_seal_1.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "earn_seal()"
+	},
+	"gourd_burst": {
+		"group": "player",
+		"takes": [
+			"gourd_burst_1.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.51,
+		"when": "a gourd lands: _boom() from throw_gourd"
+	},
+	"menu_confirm": {
+		"group": "player",
+		"takes": [
+			"menu_confirm_1.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.4,
+		"when": "a plank or book entry is chosen"
+	},
+	"shovel_stone": {
+		"group": "player",
+		"takes": [
+			"shovel_stone_1.ogg",
+			"shovel_stone_2.ogg"
+		],
+		"volume_db": 2.9,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.73,
+		"when": "the swing meets a rock, a tombstone or a wall"
+	},
+	"shovel_wood": {
+		"group": "player",
+		"takes": [
+			"shovel_wood_1.ogg",
+			"shovel_wood_2.ogg"
+		],
+		"volume_db": -0.7,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "the swing meets a root, a coffin, a crate or a fence of planks"
+	},
+	"shovel_earth": {
+		"group": "player",
+		"takes": [
+			"shovel_earth_1.ogg",
+			"shovel_earth_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.82,
+		"when": "the swing meets an earth bank, or digs up a plant"
+	},
+	"shovel_iron": {
+		"group": "player",
+		"takes": [
+			"shovel_iron_1.ogg",
+			"shovel_iron_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.76,
+		"when": "the swing meets iron: a gate, a fence, an iron dummy"
+	},
+	"step_earth": {
+		"group": "player",
+		"takes": [
+			"step_earth_1.wav",
+			"step_earth_2.wav",
+			"step_earth_3.ogg",
+			"step_earth_4.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "a footstep on leaves, soil and trails (litter, garden, roots, trench, parade), about every 0.33 s of walking"
+	},
+	"step_mud": {
+		"group": "player",
+		"takes": [
+			"step_mud_1.ogg",
+			"step_mud_2.ogg",
+			"step_mud_3.ogg",
+			"step_mud_4.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "a footstep on ponds and wet ground (any pond tile, fungal, grave), about every 0.33 s of walking"
+	},
+	"step_stone": {
+		"group": "player",
+		"takes": [
+			"step_stone_1.wav",
+			"step_stone_2.wav",
+			"step_stone_3.wav",
+			"step_stone_4.wav"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "a footstep on stone and bone (bones, crypt, powder), about every 0.33 s of walking"
+	},
+	"step_planks": {
+		"group": "player",
+		"takes": [
+			"step_planks_1.ogg",
+			"step_planks_2.wav",
+			"step_planks_3.ogg",
+			"step_planks_4.wav"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.62,
+		"when": "a footstep on wooden boards (bunks, start shafts), about every 0.33 s of walking"
+	},
+	"step_tile": {
+		"group": "player",
+		"takes": [
+			"step_tile_1.wav",
+			"step_tile_2.wav",
+			"step_tile_3.wav",
+			"step_tile_4.wav"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.59,
+		"when": "a footstep on glazed tile (ward, the Widow's chapel), about every 0.33 s of walking"
+	},
+	"dash": {
+		"group": "player",
+		"takes": [
+			"dash_1.ogg",
+			"dash_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "the dash starts (0.18 s)"
+	},
+	"get_up": {
+		"group": "player",
+		"takes": [
+			"get_up_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.97,
+		"when": "you let go of Play Dead and rise (0.35 s)"
+	},
+	"satchel_full": {
+		"group": "player",
+		"takes": [
+			"satchel_full_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.24,
+		"when": "the pack becomes overfull (bloated turns true)"
+	},
+	"spray_empty": {
+		"group": "player",
+		"takes": [
+			"spray_empty_1.ogg"
+		],
+		"volume_db": 0.9,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.94,
+		"when": "the spray button is pressed with an empty pack"
+	},
+	"gourd_throw": {
+		"group": "player",
+		"takes": [
+			"gourd_throw_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "throw_gourd(): the gourd leaves your hand (it flies 0.5 s)"
+	},
+	"death": {
+		"group": "player",
+		"takes": [
+			"death_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.8,
+		"when": "world.finish('lost'): the undertaker is buried for good"
+	},
+	"turnip_notice": {
+		"group": "vermin",
+		"takes": [
+			"turnip_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"turnip_windup": {
+		"group": "vermin",
+		"takes": [
+			"turnip_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "windup_left starts: the player's warning, 0.5 s long",
+		"move_seconds": 0.5,
+		"warning": true
+	},
+	"turnip_attack": {
+		"group": "vermin",
+		"takes": [
+			"turnip_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.82,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"turnip_hurt": {
+		"group": "vermin",
+		"takes": [
+			"turnip_hurt_1.ogg",
+			"turnip_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.76,
+		"when": "it loses health and lives"
+	},
+	"turnip_die": {
+		"group": "vermin",
+		"takes": [
+			"turnip_die_1.ogg",
+			"turnip_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "world.kill()"
+	},
+	"grub_notice": {
+		"group": "vermin",
+		"takes": [
+			"grub_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"grub_windup": {
+		"group": "vermin",
+		"takes": [
+			"grub_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "windup_left starts: the player's warning, 0.6 s long",
+		"move_seconds": 0.6,
+		"warning": true
+	},
+	"grub_attack": {
+		"group": "vermin",
+		"takes": [
+			"grub_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.77,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"grub_hurt": {
+		"group": "vermin",
+		"takes": [
+			"grub_hurt_1.ogg",
+			"grub_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.79,
+		"when": "it loses health and lives"
+	},
+	"grub_die": {
+		"group": "vermin",
+		"takes": [
+			"grub_die_1.ogg",
+			"grub_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.54,
+		"when": "world.kill()"
+	},
+	"puffer_notice": {
+		"group": "vermin",
+		"takes": [
+			"puffer_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.82,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"puffer_windup": {
+		"group": "vermin",
+		"takes": [
+			"puffer_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "windup_left starts: the player's warning, 0.7 s long",
+		"move_seconds": 0.7,
+		"warning": true
+	},
+	"puffer_attack": {
+		"group": "vermin",
+		"takes": [
+			"puffer_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.78,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"puffer_hurt": {
+		"group": "vermin",
+		"takes": [
+			"puffer_hurt_1.ogg",
+			"puffer_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.84,
+		"when": "it loses health and lives"
+	},
+	"puffer_die": {
+		"group": "vermin",
+		"takes": [
+			"puffer_die_1.ogg",
+			"puffer_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.33,
+		"when": "world.kill()"
+	},
+	"wasp_notice": {
+		"group": "vermin",
+		"takes": [
+			"wasp_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.85,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"wasp_windup": {
+		"group": "vermin",
+		"takes": [
+			"wasp_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.65,
+		"when": "windup_left starts: the player's warning, 0.35 s long",
+		"move_seconds": 0.35,
+		"warning": true
+	},
+	"wasp_attack": {
+		"group": "vermin",
+		"takes": [
+			"wasp_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"wasp_hurt": {
+		"group": "vermin",
+		"takes": [
+			"wasp_hurt_1.ogg",
+			"wasp_hurt_2.ogg"
+		],
+		"volume_db": -0.6,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.77,
+		"when": "it loses health and lives"
+	},
+	"wasp_die": {
+		"group": "vermin",
+		"takes": [
+			"wasp_die_1.ogg",
+			"wasp_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.25,
+		"when": "world.kill()"
+	},
+	"beetle_notice": {
+		"group": "vermin",
+		"takes": [
+			"beetle_notice_1.ogg"
+		],
+		"volume_db": -6,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.94,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"beetle_windup": {
+		"group": "vermin",
+		"takes": [
+			"beetle_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "windup_left starts: the player's warning, 0.8 s long",
+		"move_seconds": 0.8,
+		"warning": true
+	},
+	"beetle_attack": {
+		"group": "vermin",
+		"takes": [
+			"beetle_attack_1.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.68,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"beetle_hurt": {
+		"group": "vermin",
+		"takes": [
+			"beetle_hurt_1.ogg",
+			"beetle_hurt_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.76,
+		"when": "it loses health and lives"
+	},
+	"beetle_die": {
+		"group": "vermin",
+		"takes": [
+			"beetle_die_1.ogg",
+			"beetle_die_2.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "world.kill()"
+	},
+	"briarling_notice": {
+		"group": "vermin",
+		"takes": [
+			"briarling_notice_1.ogg"
+		],
+		"volume_db": -0.9,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.79,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"briarling_windup": {
+		"group": "vermin",
+		"takes": [
+			"briarling_windup_1.ogg"
+		],
+		"volume_db": 3.1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "windup_left starts: the player's warning, 0.4 s long",
+		"move_seconds": 0.4,
+		"warning": true
+	},
+	"briarling_attack": {
+		"group": "vermin",
+		"takes": [
+			"briarling_attack_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.82,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"briarling_hurt": {
+		"group": "vermin",
+		"takes": [
+			"briarling_hurt_1.ogg",
+			"briarling_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.73,
+		"when": "it loses health and lives"
+	},
+	"briarling_die": {
+		"group": "vermin",
+		"takes": [
+			"briarling_die_1.ogg",
+			"briarling_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "world.kill()"
+	},
+	"needler_notice": {
+		"group": "vermin",
+		"takes": [
+			"needler_notice_1.ogg"
+		],
+		"volume_db": -2.9,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.85,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"needler_windup": {
+		"group": "vermin",
+		"takes": [
+			"needler_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "windup_left starts: the player's warning, 0.75 s long",
+		"move_seconds": 0.75,
+		"warning": true
+	},
+	"needler_attack": {
+		"group": "vermin",
+		"takes": [
+			"needler_attack_1.ogg"
+		],
+		"volume_db": 0.6,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.72,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"needler_hurt": {
+		"group": "vermin",
+		"takes": [
+			"needler_hurt_1.ogg",
+			"needler_hurt_2.ogg"
+		],
+		"volume_db": -2.4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.78,
+		"when": "it loses health and lives"
+	},
+	"needler_die": {
+		"group": "vermin",
+		"takes": [
+			"needler_die_1.ogg",
+			"needler_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.49,
+		"when": "world.kill()"
+	},
+	"mole_notice": {
+		"group": "vermin",
+		"takes": [
+			"mole_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"mole_windup": {
+		"group": "vermin",
+		"takes": [
+			"mole_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "windup_left starts: the player's warning, 0.65 s long",
+		"move_seconds": 0.65,
+		"warning": true
+	},
+	"mole_attack": {
+		"group": "vermin",
+		"takes": [
+			"mole_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.83,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"mole_hurt": {
+		"group": "vermin",
+		"takes": [
+			"mole_hurt_1.ogg",
+			"mole_hurt_2.ogg"
+		],
+		"volume_db": -1.7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.74,
+		"when": "it loses health and lives"
+	},
+	"mole_die": {
+		"group": "vermin",
+		"takes": [
+			"mole_die_1.ogg",
+			"mole_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.33,
+		"when": "world.kill()"
+	},
+	"pallbearer_notice": {
+		"group": "vermin",
+		"takes": [
+			"pallbearer_notice_1.ogg"
+		],
+		"volume_db": -6,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.06,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"pallbearer_windup": {
+		"group": "vermin",
+		"takes": [
+			"pallbearer_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.15,
+		"when": "windup_left starts: the player's warning, 0.85 s long",
+		"move_seconds": 0.85,
+		"warning": true
+	},
+	"pallbearer_attack": {
+		"group": "vermin",
+		"takes": [
+			"pallbearer_attack_1.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.66,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"pallbearer_hurt": {
+		"group": "vermin",
+		"takes": [
+			"pallbearer_hurt_1.ogg",
+			"pallbearer_hurt_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "it loses health and lives"
+	},
+	"pallbearer_die": {
+		"group": "vermin",
+		"takes": [
+			"pallbearer_die_1.ogg",
+			"pallbearer_die_2.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.66,
+		"when": "world.kill()"
+	},
+	"private_notice": {
+		"group": "vermin",
+		"takes": [
+			"private_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"private_windup": {
+		"group": "vermin",
+		"takes": [
+			"private_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "windup_left starts: the player's warning, 0.45 s long",
+		"move_seconds": 0.45,
+		"warning": true
+	},
+	"private_attack": {
+		"group": "vermin",
+		"takes": [
+			"private_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.87,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"private_hurt": {
+		"group": "vermin",
+		"takes": [
+			"private_hurt_1.ogg",
+			"private_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.78,
+		"when": "it loses health and lives"
+	},
+	"private_die": {
+		"group": "vermin",
+		"takes": [
+			"private_die_1.ogg",
+			"private_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.35,
+		"when": "world.kill()"
+	},
+	"mortar_notice": {
+		"group": "vermin",
+		"takes": [
+			"mortar_notice_1.ogg"
+		],
+		"volume_db": -4.2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"mortar_windup": {
+		"group": "vermin",
+		"takes": [
+			"mortar_windup_1.ogg"
+		],
+		"volume_db": 1.7,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "windup_left starts: the player's warning, 0.6 s long",
+		"move_seconds": 0.6,
+		"warning": true
+	},
+	"mortar_attack": {
+		"group": "vermin",
+		"takes": [
+			"mortar_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.73,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"mortar_hurt": {
+		"group": "vermin",
+		"takes": [
+			"mortar_hurt_1.ogg",
+			"mortar_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.74,
+		"when": "it loses health and lives"
+	},
+	"mortar_die": {
+		"group": "vermin",
+		"takes": [
+			"mortar_die_1.ogg",
+			"mortar_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.69,
+		"when": "world.kill()"
+	},
+	"hog_notice": {
+		"group": "vermin",
+		"takes": [
+			"hog_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.87,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"hog_windup": {
+		"group": "vermin",
+		"takes": [
+			"hog_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "windup_left starts: the player's warning, 0.65 s long",
+		"move_seconds": 0.65,
+		"warning": true
+	},
+	"hog_attack": {
+		"group": "vermin",
+		"takes": [
+			"hog_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.45,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"hog_hurt": {
+		"group": "vermin",
+		"takes": [
+			"hog_hurt_1.ogg",
+			"hog_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.83,
+		"when": "it loses health and lives"
+	},
+	"hog_die": {
+		"group": "vermin",
+		"takes": [
+			"hog_die_1.ogg",
+			"hog_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.48,
+		"when": "world.kill()"
+	},
+	"sergeant_notice": {
+		"group": "vermin",
+		"takes": [
+			"sergeant_notice_1.ogg"
+		],
+		"volume_db": -6,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "it has noticed you (alert turns true)"
+	},
+	"sergeant_windup": {
+		"group": "vermin",
+		"takes": [
+			"sergeant_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "windup_left starts: the player's warning, 0.8 s long",
+		"move_seconds": 0.8,
+		"warning": true
+	},
+	"sergeant_attack": {
+		"group": "vermin",
+		"takes": [
+			"sergeant_attack_1.ogg"
+		],
+		"volume_db": 0.1,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "_attack(): the blow, rush or shot itself"
+	},
+	"sergeant_hurt": {
+		"group": "vermin",
+		"takes": [
+			"sergeant_hurt_1.ogg",
+			"sergeant_hurt_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.87,
+		"when": "it loses health and lives"
+	},
+	"sergeant_die": {
+		"group": "vermin",
+		"takes": [
+			"sergeant_die_1.ogg",
+			"sergeant_die_2.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "world.kill()"
+	},
+	"beetle_shell": {
+		"group": "vermin",
+		"takes": [
+			"beetle_shell_1.ogg",
+			"beetle_shell_2.ogg"
+		],
+		"volume_db": 3.5,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "the shovel hits a beetle that is not dazed: its shell takes it"
+	},
+	"coffin_block": {
+		"group": "vermin",
+		"takes": [
+			"coffin_block_1.ogg",
+			"coffin_block_2.ogg"
+		],
+		"volume_db": -1.2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.67,
+		"when": "the shovel hits the pallbearer's coffin (shielded)"
+	},
+	"charge_crash": {
+		"group": "vermin",
+		"takes": [
+			"charge_crash_1.ogg",
+			"charge_crash_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.11,
+		"when": "a beetle, a hog or the Duke charges into a wall and is dazed"
+	},
+	"sergeant_whistle": {
+		"group": "vermin",
+		"takes": [
+			"sergeant_whistle_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.24,
+		"when": "_call_squad(): he whistles up three privates"
+	},
+	"mole_dig": {
+		"group": "vermin",
+		"takes": [
+			"mole_dig_1.ogg",
+			"mole_dig_2.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.09,
+		"when": "a bone mole goes under and tunnels; repeat every 0.6 s while under"
+	},
+	"seal_stone": {
+		"group": "world",
+		"takes": [
+			"seal_stone_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "a wax seal is set into the boss gate, or the third seal opens it (with gate_open)"
+	},
+	"gate_open": {
+		"group": "world",
+		"takes": [
+			"gate_open_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.82,
+		"when": "_shut(index, false): iron gates and gates of the court swing open"
+	},
+	"gate_shut": {
+		"group": "world",
+		"takes": [
+			"gate_shut_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.11,
+		"when": "_shut(index, true): the iron gates slam behind you"
+	},
+	"pot_break": {
+		"group": "world",
+		"takes": [
+			"pot_break_1.ogg",
+			"pot_break_2.ogg",
+			"pot_break_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.93,
+			1.07
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.97,
+		"when": "smash_pot()"
+	},
+	"chest_open": {
+		"group": "world",
+		"takes": [
+			"chest_open_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.29,
+		"when": "a chest is opened"
+	},
+	"relic_taken": {
+		"group": "world",
+		"takes": [
+			"relic_taken_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.23,
+		"when": "take_relic(): a relic is yours"
+	},
+	"relic_cursed": {
+		"group": "world",
+		"takes": [
+			"relic_cursed_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.55,
+		"when": "take_relic() of one of the CURSED"
+	},
+	"relic_bound": {
+		"group": "world",
+		"takes": [
+			"relic_bound_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.99,
+		"when": "use() on a relic that is still held (is_bound)"
+	},
+	"secret_found": {
+		"group": "world",
+		"takes": [
+			"secret_found_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.84,
+		"when": "break_wall(): a cracked wall gives way"
+	},
+	"coffin_open": {
+		"group": "world",
+		"takes": [
+			"coffin_open_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.52,
+		"when": "a coffin opens, or the dead rise in the ambush places"
+	},
+	"dungeon_start": {
+		"group": "world",
+		"takes": [
+			"dungeon_start_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.63,
+		"when": "a mini dungeon begins: the grave shuts, the cradles rock, the guns wake"
+	},
+	"dungeon_clear": {
+		"group": "world",
+		"takes": [
+			"dungeon_clear_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.61,
+		"when": "a mini dungeon is finished (place.state becomes done or up)"
+	},
+	"geyser_hiss": {
+		"group": "world",
+		"takes": [
+			"geyser_hiss_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.83,
+		"when": "geyser_state() becomes warn, 0.5 s before it bursts",
+		"move_seconds": 0.5,
+		"warning": true
+	},
+	"geyser_burst": {
+		"group": "world",
+		"takes": [
+			"geyser_burst_1.ogg",
+			"geyser_burst_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "geyser_state() becomes on, for 0.7 s",
+		"move_seconds": 0.7
+	},
+	"tripwire_bells": {
+		"group": "world",
+		"takes": [
+			"tripwire_bells_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.27,
+		"when": "_run_wires(): you walk into a wire; its bells call vermin"
+	},
+	"wire_cut": {
+		"group": "world",
+		"takes": [
+			"wire_cut_1.ogg"
+		],
+		"volume_db": -2.4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "swing_at(): the shovel snaps a wire"
+	},
+	"cocoon_fuse": {
+		"group": "world",
+		"takes": [
+			"cocoon_fuse_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.85,
+		"when": "a cocoon is hit and will burst in 0.55 s",
+		"move_seconds": 0.55,
+		"warning": true
+	},
+	"cocoon_burst": {
+		"group": "world",
+		"takes": [
+			"cocoon_burst_1.ogg",
+			"cocoon_burst_2.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "_pop(): a cocoon bursts"
+	},
+	"cocoon_hatch": {
+		"group": "world",
+		"takes": [
+			"cocoon_hatch_1.ogg",
+			"cocoon_hatch_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.2,
+		"when": "a cradle hatches"
+	},
+	"cradles_rock": {
+		"group": "world",
+		"takes": [
+			"cradles_rock_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.33,
+		"when": "_rock_cradles(), and the Widow's cradles: they begin to rock"
+	},
+	"eye_warn": {
+		"group": "world",
+		"takes": [
+			"eye_warn_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.3,
+		"when": "eye_state() becomes warn: the lids open for a second",
+		"move_seconds": 1.0,
+		"warning": true
+	},
+	"eye_open": {
+		"group": "world",
+		"takes": [
+			"eye_open_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.5,
+		"when": "eye_state() becomes open: it looks for 1.2 s",
+		"move_seconds": 1.2
+	},
+	"lantern_notice": {
+		"group": "world",
+		"takes": [
+			"lantern_notice_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "you stand in a lantern cap's light (lit counts up for 0.5 s)",
+		"move_seconds": 0.5,
+		"warning": true
+	},
+	"lantern_alarm": {
+		"group": "world",
+		"takes": [
+			"lantern_alarm_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.45,
+		"when": "a lantern cap raises the alarm: 'Alarm! Move!'"
+	},
+	"lantern_burst": {
+		"group": "world",
+		"takes": [
+			"lantern_burst_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.83,
+		"when": "the shovel bursts a lantern cap"
+	},
+	"shell_whistle": {
+		"group": "world",
+		"takes": [
+			"shell_whistle_1.ogg",
+			"shell_whistle_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 4,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "lob(): a pumpkin shell is in the air, 1.3 s until it lands",
+		"move_seconds": 1.3,
+		"warning": true
+	},
+	"shell_land": {
+		"group": "world",
+		"takes": [
+			"shell_land_1.ogg",
+			"shell_land_2.ogg",
+			"shell_land_3.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 4,
+		"loop": false,
+		"seconds": 0.99,
+		"when": "_land_shell() and other blasts: a pumpkin shell or a turnip bomb bursts on the ground"
+	},
+	"shell_batted": {
+		"group": "world",
+		"takes": [
+			"shell_batted_1.ogg",
+			"shell_batted_2.ogg"
+		],
+		"volume_db": 1,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.74,
+		"when": "_bat_shell(): the shovel sends a shell back. Should feel great"
+	},
+	"thorn_shot": {
+		"group": "world",
+		"takes": [
+			"thorn_shot_1.ogg",
+			"thorn_shot_2.ogg"
+		],
+		"volume_db": -3.7,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.65,
+		"when": "a loom stone shoots a thorn (shoot() without an owner)"
+	},
+	"thorn_batted": {
+		"group": "world",
+		"takes": [
+			"thorn_batted_1.ogg",
+			"thorn_batted_2.ogg"
+		],
+		"volume_db": 6.2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.71,
+		"when": "swing_at(): a thorn or spore flies back"
+	},
+	"spore_bounce": {
+		"group": "world",
+		"takes": [
+			"spore_bounce_1.ogg",
+			"spore_bounce_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.71,
+		"when": "_bounce(): a trumpet spore bounces off a wall"
+	},
+	"drum_beat": {
+		"group": "world",
+		"takes": [
+			"drum_beat_1.ogg",
+			"drum_beat_2.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "the drill drum, every 1.7 s in the third world (fmod(time, 1.7) wraps round): the soldiers' beat"
+	},
+	"flag_raised": {
+		"group": "world",
+		"takes": [
+			"flag_raised_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.94,
+		"when": "_raise_flag(): your colours are up"
+	},
+	"key_taken": {
+		"group": "world",
+		"takes": [
+			"key_taken_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.89,
+		"when": "the boss's key is yours and the next strata opens"
+	},
+	"jar_drunk": {
+		"group": "world",
+		"takes": [
+			"jar_drunk_1.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.14,
+		"when": "you pick up a jar and heal"
+	},
+	"sprout": {
+		"group": "world",
+		"takes": [
+			"sprout_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.7,
+		"when": "_sprout(): a new growth"
+	},
+	"synergy": {
+		"group": "world",
+		"takes": [
+			"synergy_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.2,
+		"when": "_match_synergies(): two things grow together"
+	},
+	"thorns_cleared": {
+		"group": "world",
+		"takes": [
+			"thorns_cleared_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.45,
+		"when": "use() on a thorn hedge: it withers and opens"
+	},
+	"seed_drift": {
+		"group": "world",
+		"takes": [
+			"seed_drift_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.92,
+		"when": "the Golden Dandelion: you drift off as a seed"
+	},
+	"resprout": {
+		"group": "world",
+		"takes": [
+			"resprout_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.36,
+		"when": "you reach the soil and resprout"
+	},
+	"truffle_burst": {
+		"group": "world",
+		"takes": [
+			"truffle_burst_1.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.74,
+		"when": "_burst(): a planted truffle goes off"
+	},
+	"stone_silenced": {
+		"group": "world",
+		"takes": [
+			"stone_silenced_1.ogg"
+		],
+		"volume_db": 2.7,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.12,
+		"when": "a loom stone or a horn is stopped, or an iron dummy falls"
+	},
+	"place_found": {
+		"group": "world",
+		"takes": [
+			"place_found_1.ogg"
+		],
+		"volume_db": -5,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.37,
+		"when": "_announce(): a landmark or region is entered for the first time"
+	},
+	"duke_entrance": {
+		"group": "boss",
+		"takes": [
+			"duke_entrance_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.03,
+		"when": "boss.awake becomes true in the Duke's Garden"
+	},
+	"duke_charge_windup": {
+		"group": "boss",
+		"takes": [
+			"duke_charge_windup_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "mode becomes wind: he aims his wheelbarrow for 0.8 s",
+		"move_seconds": 0.8,
+		"warning": true
+	},
+	"duke_charge": {
+		"group": "boss",
+		"takes": [
+			"duke_charge_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.4,
+		"when": "mode becomes charge (1.1 s)",
+		"move_seconds": 1.1
+	},
+	"duke_throw": {
+		"group": "boss",
+		"takes": [
+			"duke_throw_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.45,
+		"when": "_act('throw'): five turnip bombs are in the air"
+	},
+	"duke_dive": {
+		"group": "boss",
+		"takes": [
+			"duke_dive_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.83,
+		"when": "mode becomes dive: he goes underground"
+	},
+	"duke_rise_warning": {
+		"group": "boss",
+		"takes": [
+			"duke_rise_warning_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.97,
+		"when": "add_blast() under you: he comes up in 0.65 s",
+		"move_seconds": 0.65,
+		"warning": true
+	},
+	"duke_rise": {
+		"group": "boss",
+		"takes": [
+			"duke_rise_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.55,
+		"when": "mode rise ends: he bursts out of the ground"
+	},
+	"duke_hurt": {
+		"group": "boss",
+		"takes": [
+			"duke_hurt_1.ogg",
+			"duke_hurt_2.ogg",
+			"duke_hurt_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.97,
+		"when": "he loses health"
+	},
+	"duke_half": {
+		"group": "boss",
+		"takes": [
+			"duke_half_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.36,
+		"when": "_break_chariot(): the wheelbarrow breaks at half health"
+	},
+	"duke_defeat": {
+		"group": "boss",
+		"takes": [
+			"duke_defeat_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.55,
+		"when": "world.kill(boss) in the first world"
+	},
+	"widow_entrance": {
+		"group": "boss",
+		"takes": [
+			"widow_entrance_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.52,
+		"when": "boss.awake in the Widow's Chapel: the weeping stops, she turns round"
+	},
+	"widow_aim": {
+		"group": "boss",
+		"takes": [
+			"widow_aim_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "mode becomes aim: she takes aim for 0.6 s (0.5 s before the second volley)",
+		"move_seconds": 0.6,
+		"warning": true
+	},
+	"widow_volley": {
+		"group": "boss",
+		"takes": [
+			"widow_volley_1.ogg",
+			"widow_volley_2.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "_volley(): a fan of thorns flies"
+	},
+	"widow_leap": {
+		"group": "boss",
+		"takes": [
+			"widow_leap_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "_leap(): she is in the air for 0.8 s and will land on the marked spot",
+		"move_seconds": 0.8
+	},
+	"widow_land": {
+		"group": "boss",
+		"takes": [
+			"widow_land_1.ogg",
+			"widow_land_2.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.97,
+		"when": "the leap ends: she slams down"
+	},
+	"widow_wires": {
+		"group": "boss",
+		"takes": [
+			"widow_wires_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.37,
+		"when": "_string_wires(): she strings three wires"
+	},
+	"widow_cradles": {
+		"group": "boss",
+		"takes": [
+			"widow_cradles_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.43,
+		"when": "_lay_cradles(): she lays cradles that will hatch"
+	},
+	"widow_wrap_windup": {
+		"group": "boss",
+		"takes": [
+			"widow_wrap_windup_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.92,
+		"when": "weeping over you as you play dead: 0.6 s before she wraps you",
+		"move_seconds": 0.6,
+		"warning": true
+	},
+	"widow_veil": {
+		"group": "boss",
+		"takes": [
+			"widow_veil_1.ogg",
+			"widow_veil_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.86,
+		"when": "the shovel meets the closed veil and does little"
+	},
+	"widow_veil_torn": {
+		"group": "boss",
+		"takes": [
+			"widow_veil_torn_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.94,
+		"when": "pierce(): her own thorn tears the veil open"
+	},
+	"widow_hurt": {
+		"group": "boss",
+		"takes": [
+			"widow_hurt_1.ogg",
+			"widow_hurt_2.ogg",
+			"widow_hurt_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.98,
+		"when": "she loses health"
+	},
+	"widow_half": {
+		"group": "boss",
+		"takes": [
+			"widow_half_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.61,
+		"when": "at half health she tears off her ring; the cradles rock"
+	},
+	"widow_defeat": {
+		"group": "boss",
+		"takes": [
+			"widow_defeat_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 4.36,
+		"when": "world.kill(boss) in the second world: she weeps no more"
+	},
+	"morell_entrance": {
+		"group": "boss",
+		"takes": [
+			"morell_entrance_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.57,
+		"when": "boss.awake in the General's Redoubt"
+	},
+	"morell_whistle_windup": {
+		"group": "boss",
+		"takes": [
+			"morell_whistle_windup_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "mode becomes whistle: he draws breath for 0.7 s, then orders his men",
+		"move_seconds": 0.7,
+		"warning": true
+	},
+	"morell_fall_in": {
+		"group": "boss",
+		"takes": [
+			"morell_fall_in_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.57,
+		"when": "_command() with few men: 'Fall in!', he whistles up more"
+	},
+	"morell_charge_order": {
+		"group": "boss",
+		"takes": [
+			"morell_charge_order_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.46,
+		"when": "_command() with men on the field: 'Charge!', all of them attack"
+	},
+	"morell_horn_breath": {
+		"group": "boss",
+		"takes": [
+			"morell_horn_breath_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "mode becomes horn: 0.45 s of breath before the first note",
+		"move_seconds": 0.45,
+		"warning": true
+	},
+	"morell_horn": {
+		"group": "boss",
+		"takes": [
+			"morell_horn_1.ogg",
+			"morell_horn_2.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.17,
+		"when": "_blow(), first half: one fan of spores, every 0.7 s"
+	},
+	"morell_horn_spiral": {
+		"group": "boss",
+		"takes": [
+			"morell_horn_spiral_1.ogg",
+			"morell_horn_spiral_2.ogg",
+			"morell_horn_spiral_3.ogg",
+			"morell_horn_spiral_4.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 4,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "_blow(), second half: one spore of the spiral, every 0.09 s"
+	},
+	"morell_mortars": {
+		"group": "boss",
+		"takes": [
+			"morell_mortars_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.61,
+		"when": "_shout('Mortars!'): shells are called down"
+	},
+	"morell_stamp_windup": {
+		"group": "boss",
+		"takes": [
+			"morell_stamp_windup_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "_march() when you crowd him: he lifts his boot, 0.7 s until the stamp",
+		"move_seconds": 0.7,
+		"warning": true
+	},
+	"morell_stamp": {
+		"group": "boss",
+		"takes": [
+			"morell_stamp_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.04,
+		"when": "the stamp lands"
+	},
+	"morell_last_post": {
+		"group": "boss",
+		"takes": [
+			"morell_last_post_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 4.65,
+		"when": "mode becomes honours: he bares his head and plays for the fallen (3.6 s). Stay down too long and he buries you",
+		"move_seconds": 3.6
+	},
+	"morell_bury": {
+		"group": "boss",
+		"takes": [
+			"morell_bury_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.46,
+		"when": "'Bury him!': the salute ends while you lie still, three shells follow"
+	},
+	"morell_cap": {
+		"group": "boss",
+		"takes": [
+			"morell_cap_1.ogg",
+			"morell_cap_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.86,
+		"when": "the shovel meets his iron cap and does little"
+	},
+	"morell_cap_off": {
+		"group": "boss",
+		"takes": [
+			"morell_cap_off_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.11,
+		"when": "daze(): the cap is knocked off, he is open for 3.2 s"
+	},
+	"morell_hurt": {
+		"group": "boss",
+		"takes": [
+			"morell_hurt_1.ogg",
+			"morell_hurt_2.ogg",
+			"morell_hurt_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.96,
+		"when": "he loses health"
+	},
+	"morell_half": {
+		"group": "boss",
+		"takes": [
+			"morell_half_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.57,
+		"when": "at half health he tears off his medals: 'All of you! Now!'"
+	},
+	"morell_defeat": {
+		"group": "boss",
+		"takes": [
+			"morell_defeat_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 4.23,
+		"when": "world.kill(boss) in the third world: he is discharged"
+	},
+	"heapling_notice": {
+		"group": "heap",
+		"takes": [
+			"heapling_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.77,
+		"when": "it has noticed you"
+	},
+	"heapling_windup": {
+		"group": "heap",
+		"takes": [
+			"heapling_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "the warning; made for 0.4 s, tell me the real length",
+		"move_seconds": 0.4,
+		"warning": true
+	},
+	"heapling_attack": {
+		"group": "heap",
+		"takes": [
+			"heapling_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "the blow, spit or swoop itself"
+	},
+	"heapling_hurt": {
+		"group": "heap",
+		"takes": [
+			"heapling_hurt_1.ogg",
+			"heapling_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.76,
+		"when": "it loses health and lives"
+	},
+	"heapling_die": {
+		"group": "heap",
+		"takes": [
+			"heapling_die_1.ogg",
+			"heapling_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "world.kill()"
+	},
+	"teapot_notice": {
+		"group": "heap",
+		"takes": [
+			"teapot_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.97,
+		"when": "it has noticed you"
+	},
+	"teapot_windup": {
+		"group": "heap",
+		"takes": [
+			"teapot_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "the warning; made for 0.75 s, tell me the real length",
+		"move_seconds": 0.75,
+		"warning": true
+	},
+	"teapot_attack": {
+		"group": "heap",
+		"takes": [
+			"teapot_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.89,
+		"when": "the blow, spit or swoop itself"
+	},
+	"teapot_hurt": {
+		"group": "heap",
+		"takes": [
+			"teapot_hurt_1.ogg",
+			"teapot_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.74,
+		"when": "it loses health and lives"
+	},
+	"teapot_die": {
+		"group": "heap",
+		"takes": [
+			"teapot_die_1.ogg",
+			"teapot_die_2.ogg"
+		],
+		"volume_db": -0.4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.19,
+		"when": "world.kill()"
+	},
+	"tailcoat_notice": {
+		"group": "heap",
+		"takes": [
+			"tailcoat_notice_1.ogg"
+		],
+		"volume_db": -7,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "it has noticed you"
+	},
+	"tailcoat_windup": {
+		"group": "heap",
+		"takes": [
+			"tailcoat_windup_1.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "the warning; made for 0.5 s, tell me the real length",
+		"move_seconds": 0.5,
+		"warning": true
+	},
+	"tailcoat_attack": {
+		"group": "heap",
+		"takes": [
+			"tailcoat_attack_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.94,
+		"when": "the blow, spit or swoop itself"
+	},
+	"tailcoat_hurt": {
+		"group": "heap",
+		"takes": [
+			"tailcoat_hurt_1.ogg",
+			"tailcoat_hurt_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.74,
+		"when": "it loses health and lives"
+	},
+	"tailcoat_die": {
+		"group": "heap",
+		"takes": [
+			"tailcoat_die_1.ogg",
+			"tailcoat_die_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.55,
+		"when": "world.kill()"
+	},
+	"butler_notice": {
+		"group": "heap",
+		"takes": [
+			"butler_notice_1.ogg"
+		],
+		"volume_db": -6,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.06,
+		"when": "it has noticed you"
+	},
+	"butler_windup": {
+		"group": "heap",
+		"takes": [
+			"butler_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.15,
+		"when": "the warning; made for 0.85 s, tell me the real length",
+		"move_seconds": 0.85,
+		"warning": true
+	},
+	"butler_attack": {
+		"group": "heap",
+		"takes": [
+			"butler_attack_1.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "the blow, spit or swoop itself"
+	},
+	"butler_hurt": {
+		"group": "heap",
+		"takes": [
+			"butler_hurt_1.ogg",
+			"butler_hurt_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.81,
+		"when": "it loses health and lives"
+	},
+	"butler_die": {
+		"group": "heap",
+		"takes": [
+			"butler_die_1.ogg",
+			"butler_die_2.ogg"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 2.13,
+		"when": "world.kill()"
+	},
+	"heapling_rise": {
+		"group": "heap",
+		"takes": [
+			"heapling_rise_1.ogg",
+			"heapling_rise_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.11,
+		"when": "a mulch pile has lain too long and gets up as a heapling"
+	},
+	"tray_block": {
+		"group": "heap",
+		"takes": [
+			"tray_block_1.ogg",
+			"tray_block_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.98,
+		"when": "the shovel hits the butler's silver tray"
+	},
+	"tea_puddle": {
+		"group": "heap",
+		"takes": [
+			"tea_puddle_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.16,
+		"when": "a tea puddle lands and steams; repeat every 0.9 s while it lasts"
+	},
+	"step_cutlery": {
+		"group": "heap",
+		"takes": [
+			"step_cutlery_1.ogg",
+			"step_cutlery_2.ogg",
+			"step_cutlery_3.ogg",
+			"step_cutlery_4.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.68,
+		"when": "a footstep on cutlery or clock parts (cutlery, clocks)"
+	},
+	"host_looks_up": {
+		"group": "heap",
+		"takes": [
+			"host_looks_up_1.ogg"
+		],
+		"volume_db": 1.8,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.3,
+		"when": "the Dinner Party: the host begins to look up, lie still (made for 1 s)",
+		"move_seconds": 1.0,
+		"warning": true
+	},
+	"host_looks_away": {
+		"group": "heap",
+		"takes": [
+			"host_looks_away_1.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.23,
+		"when": "the host goes back to dinner"
+	},
+	"host_catches": {
+		"group": "heap",
+		"takes": [
+			"host_catches_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.13,
+		"when": "the host sees you move: 'You are not on the list'"
+	},
+	"pendulum_swing": {
+		"group": "heap",
+		"takes": [
+			"pendulum_swing_1.ogg",
+			"pendulum_swing_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.38,
+		"when": "the Grandfather Clock: a pendulum sweeps past (0.9 s, loudest in the middle)"
+	},
+	"clock_tick": {
+		"group": "heap",
+		"takes": [
+			"clock_tick_1.ogg",
+			"clock_tick_2.ogg"
+		],
+		"volume_db": 1.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.63,
+		"when": "the Clockwork Midden and the Grandfather Clock: take 1 is tick, take 2 is tock",
+		"order": "alternate"
+	},
+	"clock_strike": {
+		"group": "heap",
+		"takes": [
+			"clock_strike_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.31,
+		"when": "the Grandfather Clock is beaten, or its time runs out"
+	},
+	"count_entrance": {
+		"group": "heap",
+		"takes": [
+			"count_entrance_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.77,
+		"when": "the Count rises out of the Heap and lifts his hat"
+	},
+	"count_inhale": {
+		"group": "heap",
+		"takes": [
+			"count_inhale_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.99,
+		"when": "he sucks in the mulch left lying about; repeat every 1.2 s while he does",
+		"warning": true
+	},
+	"count_grow": {
+		"group": "heap",
+		"takes": [
+			"count_grow_1.ogg",
+			"count_grow_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.27,
+		"when": "he has swallowed a pile and grows"
+	},
+	"count_windup": {
+		"group": "heap",
+		"takes": [
+			"count_windup_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "he aims a blow; made for 0.8 s",
+		"move_seconds": 0.8,
+		"warning": true
+	},
+	"count_slam": {
+		"group": "heap",
+		"takes": [
+			"count_slam_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.19,
+		"when": "the blow lands"
+	},
+	"count_spores": {
+		"group": "heap",
+		"takes": [
+			"count_spores_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.35,
+		"when": "his rotten attack: a cloud of spores"
+	},
+	"count_roots": {
+		"group": "heap",
+		"takes": [
+			"count_roots_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "his bloom attack: roots and thorns come up"
+	},
+	"count_dive": {
+		"group": "heap",
+		"takes": [
+			"count_dive_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.59,
+		"when": "his burrow attack: he sinks into the Heap"
+	},
+	"count_rise_warning": {
+		"group": "heap",
+		"takes": [
+			"count_rise_warning_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "he is about to come up beneath you; made for 0.65 s",
+		"move_seconds": 0.65,
+		"warning": true
+	},
+	"count_rise": {
+		"group": "heap",
+		"takes": [
+			"count_rise_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.38,
+		"when": "he bursts out"
+	},
+	"count_hurt": {
+		"group": "heap",
+		"takes": [
+			"count_hurt_1.ogg",
+			"count_hurt_2.ogg",
+			"count_hurt_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.97,
+		"when": "he loses health"
+	},
+	"count_half": {
+		"group": "heap",
+		"takes": [
+			"count_half_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.49,
+		"when": "at half health"
+	},
+	"count_defeat": {
+		"group": "heap",
+		"takes": [
+			"count_defeat_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.75,
+		"when": "world.kill(boss) in the fourth world: the last blow, he clutches his hat (over within 1.5 s)"
+	},
+	"count_sinks": {
+		"group": "heap",
+		"takes": [
+			"count_sinks_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.2,
+		"when": "1.5 s after that: he sinks into his own heap in three jerks, at 0, 0.4 and 0.8 s, the third is the big one"
+	},
+	"count_hat_pops": {
+		"group": "heap",
+		"takes": [
+			"count_hat_pops_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.99,
+		"when": "2.45 s: his hat pops up out of the heap and turns over once"
+	},
+	"count_hat_lands": {
+		"group": "heap",
+		"takes": [
+			"count_hat_lands_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "3.1 s: the hat lands on top, and a teaspoon falls over"
+	},
+	"warm_light": {
+		"group": "heap",
+		"takes": [
+			"warm_light_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.63,
+		"when": "3.75 s: a beam of daylight falls on the undertaker; the music begins under it"
+	},
+	"count_choke": {
+		"group": "heap",
+		"takes": [
+			"count_choke_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.04,
+		"when": "mode becomes choke: nothing left to swallow, he is open for 3.2 s"
+	},
+	"count_crumb": {
+		"group": "heap",
+		"takes": [
+			"count_crumb_1.ogg",
+			"count_crumb_2.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.07,
+		"when": "_crumble(): a mouthful falls off him"
+	},
+	"plate_cleared": {
+		"group": "heap",
+		"takes": [
+			"plate_cleared_1.ogg",
+			"plate_cleared_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.13,
+		"when": "the Dinner Party: a plate is clean"
+	},
+	"weight_wound": {
+		"group": "heap",
+		"takes": [
+			"weight_wound_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.58,
+		"when": "the Grandfather Clock: the shovel winds a weight"
+	},
+	"pile_wriggles": {
+		"group": "heap",
+		"takes": [
+			"pile_wriggles_1.ogg",
+			"pile_wriggles_2.ogg",
+			"pile_wriggles_3.ogg"
+		],
+		"volume_db": -6,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.16,
+		"when": "mulch that has lain too long stirs before it gets up; repeat every 0.9 s"
+	},
+	"butler_plates": {
+		"group": "heap",
+		"takes": [
+			"butler_plates_1.ogg",
+			"butler_plates_2.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.92,
+		"when": "the butler serves three plates from afar"
+	},
+	"count_toast": {
+		"group": "heap",
+		"takes": [
+			"count_toast_1.ogg"
+		],
+		"volume_db": 2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.0,
+		"when": "mode becomes toast: he taps his glass and raises it, 'To the dear departed!'. Lie down within 1.7 s",
+		"move_seconds": 1.7,
+		"warning": true
+	},
+	"count_knives": {
+		"group": "heap",
+		"takes": [
+			"count_knives_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.53,
+		"when": "mode becomes knives: a ring of cutlery flies out at chest height"
+	},
+	"floor_crack": {
+		"group": "descent",
+		"takes": [
+			"floor_crack_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.39,
+		"when": "the arena floor cracks open after the boss is composted (about 2 s)"
+	},
+	"grab_widow": {
+		"group": "descent",
+		"takes": [
+			"grab_widow_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.27,
+		"when": "after the Duke: the Widow's long thorny arm takes you"
+	},
+	"grab_morell": {
+		"group": "descent",
+		"takes": [
+			"grab_morell_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.37,
+		"when": "after the Widow: a row of gloved mushroom hands, heaving in step to a whistle"
+	},
+	"grab_count": {
+		"group": "descent",
+		"takes": [
+			"grab_count_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.17,
+		"when": "after Morell: the Count's hand of wet refuse in an evening glove; he coughs politely first"
+	},
+	"yanked": {
+		"group": "descent",
+		"takes": [
+			"yanked_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.11,
+		"when": "the undertaker as he is pulled under: annoyed, not afraid"
+	},
+	"hat_drops_in": {
+		"group": "descent",
+		"takes": [
+			"hat_drops_in_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.06,
+		"when": "the hat, alone on the edge"
+	},
+	"hat_taken": {
+		"group": "descent",
+		"takes": [
+			"hat_taken_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.84,
+		"when": "the hand comes back for the hat and is gone with it (0.2 s)"
+	},
+	"long_fall": {
+		"group": "descent",
+		"takes": [
+			"long_fall_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 3.55,
+		"when": "falling between two worlds (2.6 s)"
+	},
+	"landing": {
+		"group": "descent",
+		"takes": [
+			"landing_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.34,
+		"when": "you land in the next world"
+	},
+	"gerald_sip": {
+		"group": "gerald",
+		"takes": [
+			"gerald_sip_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.05,
+		"when": "Gerald: a long, unhurried sip of tea (1.5 s, then a small breath out)"
+	},
+	"gerald_saucer": {
+		"group": "gerald",
+		"takes": [
+			"gerald_saucer_1.ogg"
+		],
+		"volume_db": 1.4,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.64,
+		"when": "Gerald: the cup is set down on its saucer, exactly in the middle"
+	},
+	"gerald_hat_pops_off": {
+		"group": "gerald",
+		"takes": [
+			"gerald_hat_pops_off_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.76,
+		"when": "Gerald: his hat pops off"
+	},
+	"gerald_hm": {
+		"group": "gerald",
+		"takes": [
+			"gerald_hm_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.94,
+		"when": "Gerald: one deeply disappointed 'hm'"
+	},
+	"menu_move": {
+		"group": "menu",
+		"takes": [
+			"menu_move_1.wav",
+			"menu_move_2.wav"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.54,
+		"when": "another plank, ware or answer gets the focus"
+	},
+	"menu_back": {
+		"group": "menu",
+		"takes": [
+			"menu_back_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.71,
+		"when": "back or Escape: a page or screen closes"
+	},
+	"menu_refused": {
+		"group": "menu",
+		"takes": [
+			"menu_refused_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "a plank shudders: too few seeds, or not yours yet"
+	},
+	"menu_buy": {
+		"group": "menu",
+		"takes": [
+			"menu_buy_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.27,
+		"when": "bench.buy(): an upgrade is bought and planted"
+	},
+	"page_turn": {
+		"group": "menu",
+		"takes": [
+			"page_turn_1.ogg",
+			"page_turn_2.ogg",
+			"page_turn_3.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "book.turn_to(), and every page of the book"
+	},
+	"menu_pause": {
+		"group": "menu",
+		"takes": [
+			"menu_pause_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "the game is paused; play it at 1.15 speed when it goes on"
+	},
+	"seed_count": {
+		"group": "menu",
+		"takes": [
+			"seed_count_1.wav",
+			"seed_count_2.wav",
+			"seed_count_3.wav",
+			"seed_count_4.wav"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 4,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "seeds are counted one by one; use the takes in order, they climb",
+		"order": "climb"
+	},
+	"ambience_grotto": {
+		"group": "loops",
+		"takes": [
+			"ambience_grotto.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": true,
+		"seconds": 36.0,
+		"when": "all the time in The Loam Grotto"
+	},
+	"ambience_catacombs": {
+		"group": "loops",
+		"takes": [
+			"ambience_catacombs.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": true,
+		"seconds": 38.0,
+		"when": "all the time in The Bramble Catacombs"
+	},
+	"ambience_barracks": {
+		"group": "loops",
+		"takes": [
+			"ambience_barracks.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": true,
+		"seconds": 34.0,
+		"when": "all the time in The Spore Barracks (under the drill drum)"
+	},
+	"ambience_heap": {
+		"group": "loops",
+		"takes": [
+			"ambience_heap.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": true,
+		"seconds": 36.0,
+		"when": "all the time in The Heap"
+	},
+	"between_worlds": {
+		"group": "loops",
+		"takes": [
+			"between_worlds.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": true,
+		"seconds": 30.0,
+		"when": "the in-between screen: hanging in the dark, held by the next boss's hand"
+	},
+	"widow_weeping": {
+		"group": "loops",
+		"takes": [
+			"widow_weeping.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": true,
+		"seconds": 12.0,
+		"when": "mode weep, and faintly while you are near the closed chapel"
+	},
+	"prowl_earth": {
+		"group": "vermin",
+		"takes": [
+			"step_earth_1.wav",
+			"step_earth_2.wav",
+			"step_earth_3.ogg",
+			"step_earth_4.ogg"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 6,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "vermin walking near you while you play dead, on the same ground as step_earth"
+	},
+	"prowl_mud": {
+		"group": "vermin",
+		"takes": [
+			"step_mud_1.ogg",
+			"step_mud_2.ogg",
+			"step_mud_3.ogg",
+			"step_mud_4.ogg"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 6,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "vermin walking near you while you play dead, on the same ground as step_mud"
+	},
+	"prowl_stone": {
+		"group": "vermin",
+		"takes": [
+			"step_stone_1.wav",
+			"step_stone_2.wav",
+			"step_stone_3.wav",
+			"step_stone_4.wav"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 6,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "vermin walking near you while you play dead, on the same ground as step_stone"
+	},
+	"prowl_planks": {
+		"group": "vermin",
+		"takes": [
+			"step_planks_1.ogg",
+			"step_planks_2.wav",
+			"step_planks_3.ogg",
+			"step_planks_4.wav"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 6,
+		"loop": false,
+		"seconds": 0.62,
+		"when": "vermin walking near you while you play dead, on the same ground as step_planks"
+	},
+	"prowl_tile": {
+		"group": "vermin",
+		"takes": [
+			"step_tile_1.wav",
+			"step_tile_2.wav",
+			"step_tile_3.wav",
+			"step_tile_4.wav"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 6,
+		"loop": false,
+		"seconds": 0.59,
+		"when": "vermin walking near you while you play dead, on the same ground as step_tile"
+	},
+	"prowl_cutlery": {
+		"group": "vermin",
+		"takes": [
+			"step_cutlery_1.ogg",
+			"step_cutlery_2.ogg",
+			"step_cutlery_3.ogg",
+			"step_cutlery_4.ogg"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 6,
+		"loop": false,
+		"seconds": 0.68,
+		"when": "vermin walking near you while you play dead, on the same ground as step_cutlery"
+	},
+	"music_title": {
+		"group": "music",
+		"takes": [
+			"music_title.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the title screen, the bench and the settings"
+	},
+	"music_world_1": {
+		"group": "music",
+		"takes": [
+			"music_b2_room.ogg",
+			"music_b2_band.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "The Loam Grotto",
+		"layers": [
+			0,
+			0
+		],
+		"lying": [
+			0,
+			-80
+		]
+	},
+	"music_world_2": {
+		"group": "music",
+		"takes": [
+			"music_world_2_room.ogg",
+			"music_world_2_band.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "The Bramble Catacombs",
+		"layers": [
+			0,
+			0
+		],
+		"lying": [
+			0,
+			-80
+		]
+	},
+	"music_world_3": {
+		"group": "music",
+		"takes": [
+			"music_world_3_room.ogg",
+			"music_world_3_band.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "The Spore Barracks",
+		"layers": [
+			0,
+			0
+		],
+		"lying": [
+			0,
+			-80
+		]
+	},
+	"music_world_4": {
+		"group": "music",
+		"takes": [
+			"music_world_4_room.ogg",
+			"music_world_4_band.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "The Heap",
+		"layers": [
+			0,
+			0
+		],
+		"lying": [
+			0,
+			-80
+		]
+	},
+	"music_victory": {
+		"group": "music",
+		"takes": [
+			"music_victory.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": false,
+		"when": "the golden victory scene; it stops on the chord that the credits begin after"
+	},
+	"music_credits": {
+		"group": "music",
+		"takes": [
+			"music_credits.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": false,
+		"when": "the credits; the band falls over when the last line comes to rest"
+	},
+	"music_encore": {
+		"group": "music",
+		"takes": [
+			"music_encore.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": false,
+		"when": "after the credits, for whoever did not hurry them: one more bar, badly; two beats of silence first"
+	},
+	"music_death": {
+		"group": "music",
+		"takes": [
+			"music_death_1.ogg",
+			"music_death_2.ogg",
+			"music_death_3.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": false,
+		"when": "the obituary: one of three"
+	},
+	"music_between": {
+		"group": "music",
+		"takes": [
+			"music_between.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the in-between screen, over the ambience of the same name"
+	},
+	"music_boss_duke": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "Duke Rutabaga",
+		"layers": [
+			-4.0,
+			-9.0,
+			-4.0,
+			-80,
+			-80,
+			-80,
+			-80
+		],
+		"speed": 0.95
+	},
+	"music_boss_duke_half": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "Duke Rutabaga, from half health on",
+		"layers": [
+			-4.1,
+			-6.1,
+			-4.1,
+			-80,
+			-80,
+			-80,
+			-5.1
+		],
+		"speed": 0.995
+	},
+	"music_boss_widow": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the Widow",
+		"layers": [
+			-6.1,
+			-8.1,
+			-80,
+			-3.1,
+			-80,
+			-80,
+			-80
+		],
+		"speed": 1.0
+	},
+	"music_boss_widow_half": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the Widow, from half health on",
+		"layers": [
+			-6.4,
+			-5.4,
+			-80,
+			-3.4,
+			-80,
+			-80,
+			-4.4
+		],
+		"speed": 1.045
+	},
+	"music_boss_morell": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "General Morell",
+		"layers": [
+			-4.5,
+			-12.5,
+			-80,
+			-80,
+			-3.5,
+			-80,
+			-80
+		],
+		"speed": 1.02
+	},
+	"music_boss_morell_half": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "General Morell, from half health on",
+		"layers": [
+			-4.5,
+			-8.5,
+			-80,
+			-80,
+			-3.5,
+			-80,
+			-4.5
+		],
+		"speed": 1.065
+	},
+	"music_boss_count": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "Count Compost",
+		"layers": [
+			-6.3,
+			-10.3,
+			-80,
+			-80,
+			-80,
+			-3.3,
+			-80
+		],
+		"speed": 0.92
+	},
+	"music_boss_count_half": {
+		"group": "music",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg",
+			"music_boss_widow.ogg",
+			"music_boss_morell.ogg",
+			"music_boss_count.ogg",
+			"music_boss_panic.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "Count Compost, from half health on",
+		"layers": [
+			-6.4,
+			-7.4,
+			-80,
+			-80,
+			-80,
+			-3.4,
+			-4.4
+		],
+		"speed": 0.965
+	}
+}
