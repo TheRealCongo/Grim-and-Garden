@@ -12,7 +12,7 @@ const Letters := preload("res://ui/letters.gd")
 const Settings := preload("res://ui/settings.gd")
 const Ledger := preload("res://ledger.gd")
 
-const ADDRESS := ""  # of the relay, such as "https://...workers.dev". Empty: releases show no button at all
+const ADDRESS := "https://grim-and-garden-post.anvilco.workers.dev"  # of the relay. Empty: releases show no button at all
 const FOLDER := "user://reports"  # where the developers' version puts them while there is no address
 
 const LONGEST := 1000  # letters; the relay takes no more either

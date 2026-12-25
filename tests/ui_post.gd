@@ -77,6 +77,7 @@ func answer(form: Control, longest := 20.0) -> void:
 
 func _form() -> void:
 	Report.dev = false
+	check(Report.ADDRESS.begins_with("https://") and Report.is_open(), "a release knows where to send it")
 	Report.address = ""
 	var title := fresh_title()
 	await wait(0.2)
