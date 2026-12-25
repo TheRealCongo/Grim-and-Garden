@@ -21,9 +21,9 @@ const GERALD_STEP := 26.0  # pixels to one drawing of his walk
 const GROUPS := [
 	["Direction", [
 		["Creative Director", "Congo", "\"Legally not a robo-slaver\"", "congo"],
-		["Lead Developer", "Claude Von Dirt", "\"Called it 'spot on'. It was not.\"", "dirt"]]],
+		["Lead Developer, Worlds One & Two", "Claude Von Dirt", "\"Called it 'spot on'. It was not.\"", "dirt"]]],
 	["Code & Dev", [
-		["Gameplay Monkey", "Bananas Foster-Graves", "\"Died for this game. Repeatedly.\"", "monkey"],
+		["Gameplay & World Three", "Bananas Foster-Graves", "\"Died for this game. Repeatedly.\"", "monkey"],
 		["World Four", "Phil Graves", "\"Built the bottom. Nobody's been.\"", "phil"],
 		["Camera", "Dizzy Spinwell", "\"Turned left, mostly\"", "dizzy"],
 		["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"]]],

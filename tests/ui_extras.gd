@@ -1779,8 +1779,8 @@ func _credits() -> void:
 		var wide: float = 640.0 if line.x == 640.0 else Credits.COLUMN
 		var name_size := Ink.fitting(line.person[1], wide, 38, Ink.tall)
 		var word_size := Ink.fitting(line.person[2], wide, 21)
-		check(name_size >= 30 and word_size >= 19, "%s fits into the column in one line" % line.person[1])
-		var half := maxf(Ink.width(line.person[1], name_size, Ink.tall), Ink.width(line.person[2], word_size)) / 2.0
+		check(name_size >= 30 and word_size >= 19 and Ink.width(line.person[0], 21) <= wide, "%s fits into the column in one line" % line.person[1])
+		var half := maxf(Ink.width(line.person[1], name_size, Ink.tall), maxf(Ink.width(line.person[2], word_size), Ink.width(line.person[0], 21))) / 2.0
 		var words := Rect2(line.x - half, line.y - 20.0, half * 2.0, 100.0)
 		check(words.position.x >= 244.0 and words.end.x <= 1036.0, "and stays clear of the walls")
 		check(written.all(func(other): return not words.intersects(other)), "and of the others")
