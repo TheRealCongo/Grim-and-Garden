@@ -146,6 +146,21 @@ func layers() -> Array:
 	return Sound._hub.decks.filter(func(deck): return deck.kind == "music")[-1].layers
 
 
+## A cut is heard once. What festers in it afterwards is not another blow with the shovel, sixty times a second.
+func festers(world: Node2D) -> void:
+	var foe: Node2D = world.spawn("turnip", world.player.position + Vector2(100, 0))
+	foe.alert = true
+	foe.poison_left = 3.0
+	var hp: float = foe.hp
+	Sound._wanted.clear()
+	for i in 60:
+		foe._tick(1.0 / 60.0)
+	check(foe.hp < hp and Sound._wanted.is_empty(), "poison eats at it in silence, got %d sounds in a second" % Sound._wanted.size())
+	Sound._wanted.clear()
+	world.enemies.erase(foe)
+	foe.free()
+
+
 ## Plays dead in a world with vermin walking past, during a boss fight, and just for a moment.
 func plays_dead(world: Node2D, number: int) -> void:
 	var here := "playing dead in world %d: " % number
@@ -648,6 +663,7 @@ func _run() -> void:
 		Sound.follow(world)
 		check(Sound._tracks.music.ends_with("_half"), "and of the second half")
 		await plays_dead(world, strata + 1)
+		festers(world)
 		worlds_checked += 1
 	check(worlds_checked == 4, "all four worlds were run")
 	world.boss = null

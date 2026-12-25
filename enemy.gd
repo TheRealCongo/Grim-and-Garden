@@ -56,6 +56,7 @@ var poison_left := 0.0
 var poison := 8.0  # per second
 var hard := 0  # how many steps harder it is than its kind
 var flash_left := 0.0
+var seeping := false  # what hurts it now is no blow but something in the wound: no flash and no sound
 var only_shovel := true  # nothing but the shovel, and what it bats back, has hurt it
 var act := "attack"  # the move to show while act_left runs
 var act_left := 0.0
@@ -169,7 +170,9 @@ func _tick(delta: float) -> bool:
 		_move(push * delta)
 	if poison_left > 0.0:
 		poison_left -= delta
+		seeping = true
 		hurt(poison * delta, Vector2.ZERO, true)  # it came in with the shovel, or with a spray that was counted itself
+		seeping = false
 	return hp > 0.0
 
 
@@ -198,12 +201,16 @@ func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 	if hp <= 0.0 or under:
 		return
 	if kind == "sergeant" and not dazed and not squad().is_empty():  # his men take the blows for him
-		squad()[0].hurt(amount, knock, shovel)
+		var man: Node2D = squad()[0]
+		man.seeping = seeping
+		man.hurt(amount, knock, shovel)
+		man.seeping = false
 		return
 	only_shovel = only_shovel and (shovel or amount == 0.0)  # the puff of a burst is a cloud that does nothing
 	hp -= amount * (SHELL if kind == "beetle" and not dazed else COFFIN if shielded(world.player.position) else 1.0)
-	flash_left = 0.1
-	Sound.hit(self, shovel)
+	if not seeping:
+		flash_left = 0.1
+		Sound.hit(self, shovel)
 	if knock != Vector2.ZERO:
 		push = knock * stats.steady
 		if not alert and not world.player.looks_dead():
