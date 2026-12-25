@@ -1761,25 +1761,35 @@ func _credits() -> void:
 	credits.leave.connect(func(): left[0] += 1)
 	var whole: float = credits.lasts()
 	check(whole >= 60.0 and whole <= 75.0, "the credits take 60 to 75 seconds (%.1f)" % whole)
-	var beside: Array = credits.lines.filter(func(line): return line.has("person") and line.person[3] not in ["", "gerald"])
-	check(range(1, beside.size()).all(func(i): return beside[i].side == 1 - beside[i - 1].side), "the pictures stand left and right in turn")
-	check(beside.filter(func(line): return line.person[3] == "terrys")[0].side == 1, "and Big Terry hangs in from the right")
+	var people: Array = credits.lines.filter(func(line): return line.has("person"))
+	check(people.size() == 27 and Credits.GROUPS.all(func(group): return not group[1].is_empty()), "27 names in %d groups, none of them empty" % Credits.GROUPS.size())
+	var beside: Array = people.filter(func(line): return line.person[3] not in ["", "gerald"])
+	check(beside.filter(func(line): return line.person[3] == "terrys")[0].side == 1, "Big Terry hangs in from the right")
 	var reach := func(line: Dictionary) -> Rect2:
-		var size: Vector2 = Ink.picture("x_gag_" + line.person[3]).get_size() / 2.0 * Credits.shrunk(line.person[3]) + Vector2(52, 36)
-		var middle := Vector2(1280.0 - size.x / 2.0 + 26.0, line.y + 90.0) if line.person[3] == "terrys" else Vector2(158 if line.side == 0 else 1118, line.y + 40.0)
+		var size: Vector2 = Ink.picture("x_gag_" + line.person[3]).get_size() / 2.0 * Credits.shrunk(line.person[3]) + Vector2(32, 26)
+		var middle := Vector2(104 if line.side == 0 else 1176, line.y + 34.0)
+		if line.person[3] == "terrys":
+			middle.x = 1280.0 - size.x / 2.0 + 16.0
 		return Rect2(middle - size / 2.0, size)
 	for i in beside.size():
 		var hole: Rect2 = reach.call(beside[i])
 		check(beside.slice(i + 1).all(func(other): return not hole.intersects(reach.call(other))), "%s touches nobody else" % beside[i].person[1])
+	var written := []
+	for line: Dictionary in people:
+		var wide: float = 640.0 if line.x == 640.0 else Credits.COLUMN
+		var name_size := Ink.fitting(line.person[1], wide, 38, Ink.tall)
+		var word_size := Ink.fitting(line.person[2], wide, 21)
+		check(name_size >= 30 and word_size >= 19, "%s fits into the column in one line" % line.person[1])
+		var half := maxf(Ink.width(line.person[1], name_size, Ink.tall), Ink.width(line.person[2], word_size)) / 2.0
+		var words := Rect2(line.x - half, line.y - 20.0, half * 2.0, 100.0)
+		check(words.position.x >= 244.0 and words.end.x <= 1036.0, "and stays clear of the walls")
+		check(written.all(func(other): return not words.intersects(other)), "and of the others")
+		written.append(words)
 	for line: Dictionary in credits.lines:
-		if line.has("person"):
-			var large: bool = line.person[0] != ""
-			var name_size := Ink.fitting(line.person[1], 500, 46, Ink.tall) if large else 30
-			var word_size := Ink.fitting(line.person[2], 510, 23 if large else 21)
-			check(maxf(Ink.width(line.person[1], name_size, Ink.tall), Ink.width(line.person[2], word_size)) <= 512.0 and word_size >= 17, "%s fits between the pictures" % line.person[1])
-			var half := maxf(Ink.width(line.person[1], name_size, Ink.tall), Ink.width(line.person[2], word_size)) / 2.0
-			var words := Rect2(640.0 - half, line.y - 20.0, half * 2.0, 112.0 if large else 68.0)
-			check(beside.all(func(other): return not words.intersects(reach.call(other))), "and touches none")
+		if line.has("head"):
+			var head := Rect2(640.0 - Ink.width(line.head, 60, Ink.tall) / 2.0, line.y - 16.0, Ink.width(line.head, 60, Ink.tall), 62.0)
+			check(head.size.x < 560.0 and written.all(func(other): return not head.intersects(other)), "%s stands alone" % line.head)
+	check(people[-1].person[3] == "gerald" and people[-1].y + 90.0 < credits.tunnel - 236.0, "Gerald walks below his name, not over it")
 	var steps := range(0, 680).map(func(i): return credits.down((i + 1) * 0.1) - credits.down(i * 0.1))
 	check(steps.min() >= 0.0 and steps.max() <= 9.0, "the roll never jumps (at most %.0f pixels a second)" % (steps.max() * 10.0))
 	check(is_equal_approx(credits.down(Credits.REST), credits.bottom - 350.0) and credits.down(Credits.REST - 0.1) < credits.bottom - 350.0, "the last line stands when the band falls over")

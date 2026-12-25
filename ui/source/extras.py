@@ -320,12 +320,13 @@ def grave_hardcore():
 def edge(y, side, k):
     """The wall of the shaft; comes out the same 720 lower."""
     a = y / 720 * math.tau
-    return (352 + 13 * math.sin(a * 2 + k) + 8 * math.sin(a * 5 + k * 2) + 4 * math.sin(a * 11 + k)) if side < 0 else (928 - 14 * math.sin(a * 3 + k) - 7 * math.sin(a * 4 + k * 3) - 4 * math.sin(a * 9))
+    return (218 + 13 * math.sin(a * 2 + k) + 8 * math.sin(a * 5 + k * 2) + 4 * math.sin(a * 11 + k)) if side < 0 else (1062 - 14 * math.sin(a * 3 + k) - 7 * math.sin(a * 4 + k * 3) - 4 * math.sin(a * 9))
 
 
 @picture
 def credits_soil():
-    """A piece of shaft, 1280 x 720, that goes on below itself. Pale, so that the game can tint it for every strata."""
+    """A piece of shaft, 1280 x 720, that goes on below itself. Pale, so that the game can tint it for every strata.
+    The picture in the game has rough earth over this drawing: do not write it again without that."""
     p = Page(1280, 720, "8f7c80", 331)
     for x, y, a, g in ((-40, 60, 12, 15), (60, 230, -9, 17), (-60, 410, 14, 15), (40, 540, -12, 17), (930, 60, -12, 15), (860, 250, 9, 17), (960, 390, -14, 15), (900, 540, 11, 17)):
         zone = curve([(x, y), (x + 200, y - 26), (x + 440, y + 16), (x + 420, y + 110), (x + 160, y + 140), (x - 30, y + 80)], True)
@@ -351,10 +352,11 @@ def credits_soil():
 
 @picture
 def credits_top():
-    """The surface, 1280 x 720; the soil begins at 560 and the hole is right in the middle."""
+    """The surface, 1280 x 720; the soil begins at 560 and the hole is right in the middle.
+    The picture in the game has stains and rough earth over this drawing: do not write it again without them."""
     p = Page(1280, 720, "8f7c80", 332)
     r = p.rng
-    sky = curve([(-20, 560), (200, 546), (352, 556)]) + curve([(928, 552), (1100, 544), (1300, 560)]) + [(1300, -20), (-20, -20)]
+    sky = curve([(-20, 560), (100, 546), (218, 556)]) + curve([(1062, 552), (1180, 544), (1300, 560)]) + [(1300, -20), (-20, -20)]
     p.fill(sky, OCHRE)
     with p.inside(sky):
         p.fill(rag(p, curve([(-20, -20), (240, 130), (520, 90), (800, 170), (1060, 120), (1300, 200)]) + [(1300, -20)], 4), "b98a7a")
@@ -370,19 +372,19 @@ def credits_top():
             p.pen(curve(pts), 2.4, again=2)
         tower(p, 1086, 470)
     tree(p, 118, 556, 112, -84, 24)
-    for x, y, s, t, k, c in ((214, 552, 34, -7, 0, TEAL), (1000, 552, 32, 9, 1, PLUM), (1206, 552, 42, -5, 2, TEAL)):
+    for x, y, s, t, k, c in ((186, 552, 28, -7, 0, TEAL), (1128, 552, 30, 9, 1, PLUM), (1222, 552, 42, -5, 2, TEAL)):
         grave(p, x, y, s, t, k, c)
-    p.fill(curve([(326, 552), (640, 546), (954, 550)]) + [(940, 740), (346, 740)], "201722")
+    p.fill(curve([(192, 552), (640, 546), (1088, 550)]) + [(1074, 740), (212, 740)], "201722")
     left = [(edge(y, -1, 1) - max(0, 604 - y) * 0.4, y) for y in range(556, 740, 6)]
     right = [(edge(y, 1, 1) + max(0, 604 - y) * 0.4, y) for y in range(556, 740, 6)]
-    ground = [curve([(-20, 560), (200, 546), (left[0][0], 556)]) + left + [(-20, 740)], curve([(right[0][0], 552), (1100, 544), (1300, 560)]) + [(1300, 740)] + right[::-1]]
+    ground = [curve([(-20, 560), (100, 546), (left[0][0], 556)]) + left + [(-20, 740)], curve([(right[0][0], 552), (1190, 544), (1300, 560)]) + [(1300, 740)] + right[::-1]]
     for g in ground:
         p.fill(g, "8f7c80")
         with p.inside(g):
             p.hatch(g, 12, 9, 1.2, "5f4f5a", keep=0.4, bend=5)
     for line in (left, right):
         p.pen(line, 4.4, taper=(0, 0), shake=0)
-    for line in (curve([(-20, 560), (200, 546), (left[0][0], 556)]), curve([(right[0][0], 552), (1100, 544), (1300, 560)])):
+    for line in (curve([(-20, 560), (100, 546), (left[0][0], 556)]), curve([(right[0][0], 552), (1190, 544), (1300, 560)])):
         p.pen(line, 5, again=3)
         for i in range(70):
             x, y = line[r.randrange(1, len(line) - 1)]

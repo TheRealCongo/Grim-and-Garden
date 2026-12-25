@@ -16,36 +16,48 @@ const FAST := 1500.0  # and later
 const ENCORE := 11.3  # seconds of music_encore, for whoever never hurried them
 const GERALD_STEP := 26.0  # pixels to one drawing of his walk
 
-## The people, from the top down: what they did, their name, the last word, and what lies in the earth beside them.
-const PEOPLE := [
-	["Creative Director", "Congo", "\"Legally not a robo-slaver\"", "congo"],
-	["", "Danny Donuts", "Brought the donuts one time", "danny"],
-	["Lead Developer", "Claude Von Dirt", "\"Called it 'spot on'. It was not.\"", "dirt"],
-	["", "Big Terry", "Held the ladder", "terrys"],
-	["", "Small Terry", "Was the ladder", ""],
-	["Idea Guy", "Noah Details", "\"I just do the ideas.\"", "noah"],
-	["Gameplay Monkey", "Bananas Foster-Graves", "\"Died for this game. Repeatedly.\"", "monkey"],
-	["World Four", "Phil Graves", "\"Built the bottom. Nobody's been.\"", "phil"],
-	["", "Doug Graves", "Stunt digging", "doug"],
-	["Lollipop Forestry", "Lolly Gagger", "\"Planted three trees. Licked two.\"", "lolly"],
-	["Artist", "Inky McSmudge", "\"Shrank one (1) nose\"", "inky"],
-	["Art Research", "Artie Choke", "\"Wrote the big report. It's holding a door open.\"", "artie"],
-	["", "Barry D. Alive", "Safety officer (former)", "barry"],
-	["Funeral Portraits", "Drew Coffin", "\"He never sits still. Until he does.\"", "drew"],
-	["Animation", "Anna Mation", "\"Ten drawings for one swing. You blinked.\"", "anna"],
-	["UX Specialist", "Buttons Buttonsworth", "\"Drew it again. And again.\"", "buttons"],
-	["Menus and Paperwork", "Paige Turner", "\"Made the credits. Forgot to get in them.\"", "paige"],
-	["", "Grandma Mildred", "Thinks this is a gardening game", "mildred"],
-	["Outside Consultant", "Bill Abel-Hours", "\"The answer is on page two of the invoice.\"", "bill"],
-	["Marketing, the Loud Half", "Mark Etting", "\"Can reach thousands. Has reached four.\"", "mark"],
-	["Marketing, the Fine Print", "Percy Centage", "\"Takes thirty. Calls it a small cut.\"", "percy"],
-	["", "Carol from Accounting", "Still wants the receipt for the shovel", "carol"],
-	["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"],
-	["Camera", "Dizzy Spinwell", "\"Turned left, mostly\"", "dizzy"],
-	["Play Testers", "SaintVandal", "Loves the player (singular) input from the dev team", "vandal"],
-	["", "Gerald the Turnip", "Appears as himself", "gerald"],
-	["", "Kevin", "Kevin", "kevin"],
+## The people, group by group and two to a row; whoever is left over stands in the middle. What they did, their name, the last
+## word, and what lies in the wall beside them.
+const GROUPS := [
+	["Direction", [
+		["Creative Director", "Congo", "\"Legally not a robo-slaver\"", "congo"],
+		["Lead Developer", "Claude Von Dirt", "\"Called it 'spot on'. It was not.\"", "dirt"]]],
+	["Code & Dev", [
+		["Gameplay Monkey", "Bananas Foster-Graves", "\"Died for this game. Repeatedly.\"", "monkey"],
+		["World Four", "Phil Graves", "\"Built the bottom. Nobody's been.\"", "phil"],
+		["Camera", "Dizzy Spinwell", "\"Turned left, mostly\"", "dizzy"],
+		["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"]]],
+	["Art & Design", [
+		["Artist", "Inky McSmudge", "\"Shrank one (1) nose\"", "inky"],
+		["Funeral Portraits", "Drew Coffin", "\"He never sits still. Until he does.\"", "drew"],
+		["Animation", "Anna Mation", "\"Ten drawings for one swing. You blinked.\"", "anna"],
+		["UX Specialist", "Buttons Buttonsworth", "\"Drew it again. And again.\"", "buttons"],
+		["Menus and Paperwork", "Paige Turner", "\"Made the credits. Forgot to get in them.\"", "paige"],
+		["Lollipop Forestry", "Lolly Gagger", "\"Planted three trees. Licked two.\"", "lolly"],
+		["Art Research", "Artie Choke", "\"Wrote the big report. It's holding a door open.\"", "artie"]]],
+	["Ideas & Advice", [
+		["Idea Guy", "Noah Details", "\"I just do the ideas.\"", "noah"],
+		["Outside Consultant", "Bill Abel-Hours", "\"The answer is on page two of the invoice.\"", "bill"]]],
+	["Marketing", [
+		["The Loud Half", "Mark Etting", "\"Can reach thousands. Has reached four.\"", "mark"],
+		["The Fine Print", "Percy Centage", "\"Takes thirty. Calls it a small cut.\"", "percy"]]],
+	["Play Testers", [
+		["", "SaintVandal", "Loves the player (singular) input from the dev team", "vandal"]]],
+	["Nobody Hired Them", [
+		["", "Danny Donuts", "Brought the donuts one time", "danny"],
+		["", "Barry D. Alive", "Safety officer (former)", "barry"],
+		["", "Grandma Mildred", "Thinks this is a gardening game", "mildred"],
+		["", "Carol from Accounting", "Still wants the receipt for the shovel", "carol"],
+		["", "Big Terry", "Held the ladder", ""],
+		["", "Small Terry", "Was the ladder", "terrys"],
+		["", "Doug Graves", "Stunt digging", "doug"],
+		["", "Kevin", "Kevin", "kevin"],
+		["", "Gerald the Turnip", "Appears as himself", "gerald"]]],
 ]
+const ROW := 178.0  # from one pair to the next
+const HEAD := 114.0  # what a heading takes
+const ASIDE := 202.0  # how far the two columns stand from the middle
+const COLUMN := 372.0  # and how wide they are
 const LAST := ["Donut Consultant: also Danny", "Nose Consultant: also Congo", "No worms were harmed. Several were promoted.", "Thank you for playing. Please return the shovel."]
 const EARTH := [Color("c9a08e"), Color("b490b4"), Color("a3ab84"), Color("cfae7c")]  # the four worlds, from the top down
 
@@ -70,21 +82,27 @@ var tunnel := 0.0  # the floor Gerald walks on
 
 func _init() -> void:
 	var y := 800.0
-	var side := 0
-	for person: Array in PEOPLE:
-		var large: bool = person[0] != ""
-		lines.append({"y": y, "person": person, "side": side})
-		if person[3] not in ["", "gerald"]:
-			side = 1 - side
-		y += 155.0 if large else 112.0  # with more people closer together, or it rolls too fast to read
-		if person[3] == "gerald":
-			tunnel = y + 190.0
-			y += 330.0
+	for group: Array in GROUPS:
+		lines.append({"y": y, "head": group[0]})
+		y += HEAD
+		var people: Array = group[1]
+		for i in range(0, people.size(), 2):
+			var pair := people.slice(i, i + 2)
+			var high: bool = pair.any(func(person): return person[3] == "terrys")  # he needs room for his ladder
+			y += 40.0 if high else 0.0
+			for side in pair.size():
+				lines.append({"y": y, "person": pair[side], "side": side, "x": 640.0 if pair.size() == 1 else 640.0 + ASIDE * (side * 2 - 1)})
+			if pair[0][3] == "gerald":
+				tunnel = y + 340.0
+				y += 454.0
+			else:
+				y += ROW + (40.0 if high else 0.0)
+		y += 26.0
 	y += 150.0
 	for text: String in LAST:
 		lines.append({"y": y, "text": text})
 		bottom = y
-		y += 230.0
+		y += 267.0
 
 
 func _ready() -> void:
@@ -236,7 +254,9 @@ func _draw() -> void:
 	for line in lines:
 		var y: float = line.y - way
 		if y > -420.0 and y < 960.0:
-			if line.has("text"):
+			if line.has("head"):
+				_draw_head(line.head, y)
+			elif line.has("text"):
 				var last: bool = line.y == bottom
 				Ink.write_column(self, line.text.replace(". ", ".\n"), Vector2(640, y), 500, 34 if last else 25, Ink.OCHRE if last else Ink.BONE, Ink.tall if last else Ink.plain)
 			else:
@@ -252,23 +272,33 @@ func _earth(deep: float) -> Color:
 	return last.lerp(EARTH[mini(int(here), EARTH.size() - 1)], fmod(here, 1.0))
 
 
+func _draw_head(text: String, y: float) -> void:
+	var half := Ink.width(text, 60, Ink.tall) / 2.0
+	Ink.write_middle(self, text, Vector2(640, y + 34), 60, Ink.OCHRE, Ink.tall)
+	for side: float in [-1.0, 1.0]:  # a scratch to either side
+		var from := 640.0 + side * (half + 26.0)
+		draw_polyline(PackedVector2Array([Vector2(from, y + 15), Vector2(from + side * 44.0, y + 12), Vector2(from + side * 96.0, y + 16)]), Color(Ink.OCHRE, 0.55), 3.0, true)
+
+
 func _draw_person(line: Dictionary, y: float) -> void:
 	var person: Array = line.person
+	var alone: bool = line.x == 640.0
+	var wide := 640.0 if alone else COLUMN
 	if person[0] != "":
-		Ink.write_middle(self, person[0], Vector2(640, y), 22, Ink.OCHRE)
-		Ink.write_middle(self, person[1], Vector2(640, y + 48), Ink.fitting(person[1], 500, 46, Ink.tall), Ink.BONE, Ink.tall)
-		Ink.write_middle(self, person[2], Vector2(640, y + 84), Ink.fitting(person[2], 510, 23), Ink.PALE)
+		Ink.write_middle(self, person[0], Vector2(line.x, y), 21, Ink.PALE)
 	else:
-		Ink.write_middle(self, person[1], Vector2(640, y + 10), 30, Ink.BONE, Ink.tall)
-		Ink.write_middle(self, person[2], Vector2(640, y + 40), Ink.fitting(person[2], 510, 21), Ink.PALE)
+		y -= 14.0
+	Ink.write_middle(self, person[1], Vector2(line.x, y + 40), Ink.fitting(person[1], wide, 38, Ink.tall), Ink.BONE, Ink.tall)
+	Ink.write_middle(self, person[2], Vector2(line.x, y + 70), Ink.fitting(person[2], wide, 21), Ink.PALE)
 	if person[3] in ["", "gerald"]:
 		return
 	var small := shrunk(person[3])
 	var size := Ink.picture("x_gag_" + person[3]).get_size() / 2.0 * small
-	var middle := Vector2(158 if line.side == 0 else 1118, y + 40)
+	y = line.y - way
+	var middle := Vector2(104 if line.side == 0 else 1176, y + 34)
 	if person[3] == "terrys":  # he does not fit into the picture
-		middle = Vector2(1280 - size.x / 2.0, y + 90)
-	_hollow(middle, size / 2.0 + Vector2(26, 18), line.y)
+		middle.x = 1280 - size.x / 2.0
+	_hollow(middle, size / 2.0 + Vector2(16, 13), line.y)
 	var at := middle - size / 2.0
 	var lean := 0.0
 	match person[3]:
@@ -285,10 +315,10 @@ func _draw_person(line: Dictionary, y: float) -> void:
 		draw_circle(at + Vector2(118.0, 24.0 + 101.0 * pow(fmod(time, 5.0), 2.0)) * small, (1.0 + fmod(time, 5.0) * 1.4) * small, Color("8b8480"), true, -1.0, true)
 
 
-## The tallest pictures are drawn smaller, or they touch the next one on their side. Big Terry has a place of his own.
+## Small enough for the wall. Big Terry has more room than the others.
 static func shrunk(who: String) -> float:
-	var high := Ink.picture("x_gag_" + who).get_size().y / 2.0
-	return 222.0 / high if high > 222.0 and who != "terrys" else 1.0
+	var size := Ink.picture("x_gag_" + who).get_size() / 2.0
+	return 240.0 / size.y if who == "terrys" else minf(158.0 / size.x, 138.0 / size.y)
 
 
 ## A hole in the earth with something in it.
@@ -343,7 +373,7 @@ func _draw_tunnel() -> void:
 func _draw_kept_shovel() -> void:
 	var y := bottom - way
 	if y < 1000.0:
-		Ink.draw(self, "x_gag_hooks", Vector2(964, y - 150), 0.95)
+		Ink.draw(self, "x_gag_hooks", Vector2(1100, y - 150), 0.95)
 
 
 func _draw_ways() -> void:
