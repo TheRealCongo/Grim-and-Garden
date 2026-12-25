@@ -32,6 +32,7 @@ const PEOPLE := [
 	["Art Research", "Artie Choke", "\"Wrote the big report. It's holding a door open.\"", "artie"],
 	["", "Barry D. Alive", "Safety officer (former)", "barry"],
 	["Funeral Portraits", "Drew Coffin", "\"He never sits still. Until he does.\"", "drew"],
+	["Animation", "Anna Mation", "\"Twelve drawings for one swing. You blinked.\"", "anna"],
 	["UX Specialist", "Buttons Buttonsworth", "\"Drew it again. And again.\"", "buttons"],
 	["Menus and Paperwork", "Paige Turner", "\"Made the credits. Forgot to get in them.\"", "paige"],
 	["", "Grandma Mildred", "Thinks this is a gardening game", "mildred"],
@@ -41,6 +42,7 @@ const PEOPLE := [
 	["", "Carol from Accounting", "Still wants the receipt for the shovel", "carol"],
 	["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"],
 	["Camera", "Dizzy Spinwell", "\"Turned left, mostly\"", "dizzy"],
+	["Play Testers", "SaintVandal", "Loves the player (singular) input from the dev team", "vandal"],
 	["", "Gerald the Turnip", "Appears as himself", "gerald"],
 	["", "Kevin", "Kevin", "kevin"],
 ]
@@ -74,7 +76,7 @@ func _init() -> void:
 		lines.append({"y": y, "person": person, "side": side})
 		if person[3] not in ["", "gerald"]:
 			side = 1 - side
-		y += 168.0 if large else 120.0  # with more people closer together, or it rolls too fast to read
+		y += 155.0 if large else 112.0  # with more people closer together, or it rolls too fast to read
 		if person[3] == "gerald":
 			tunnel = y + 190.0
 			y += 330.0
@@ -286,7 +288,7 @@ func _draw_person(line: Dictionary, y: float) -> void:
 ## The tallest pictures are drawn smaller, or they touch the next one on their side. Big Terry has a place of his own.
 static func shrunk(who: String) -> float:
 	var high := Ink.picture("x_gag_" + who).get_size().y / 2.0
-	return 228.0 / high if high > 240.0 and who != "terrys" else 1.0
+	return 222.0 / high if high > 222.0 and who != "terrys" else 1.0
 
 
 ## A hole in the earth with something in it.

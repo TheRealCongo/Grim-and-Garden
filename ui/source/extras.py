@@ -1209,6 +1209,79 @@ def percy(s):
         dot(s, *at([(x, -0.2)])[0], 1.4, INK)
 
 
+@gag(268, 190)
+def anna(s):
+    """One swing in three drawings, hung up to dry. The turnip had it coming."""
+    stained(s)
+    s.line([(4, 26), (64, 36), (128, 39), (192, 36), (264, 22)], *[3.4] * 5)
+    s.line([(4, 26), (64, 36), (128, 39), (192, 36), (264, 22)], *[1.5] * 5, ink="a5908f")
+    for i, (x, y, lean, turn, dx, dy) in enumerate(((46, 38, 4, 150, -8, -6), (128, 42, -2, 72, -10, 4), (210, 38, -5, 12, -13, 10))):
+        at = place(x, y, 1, lean)
+        page = flat(s, at([(-36, -4), (36, -5), (37, 116), (0, 118), (-37, 115)]), "e8dab4", "ab967e", 8, 2.4)
+        # what is about to happen to him, and what has
+        flatter = (1.0, 1.0, 0.52)[i]
+        root = lambda q: at([(14 + u * (1.0 if i < 2 else 1.35), 101 - v * flatter) for u, v in q])
+        soft(s, [root([(0, 26), (-7, 31), (-6, 38), (0, 42)]), root([(0, 42), (7, 37), (6, 31), (0, 26)])], "93a263", "51643f", 3, 1.8, clip=page)
+        body = soft(s, [root([(0, 27), (-13, 25), (-16, 12), (-6, 2), (0, 0)]), root([(0, 0), (7, 2), (16, 12), (13, 25), (0, 27)])], "a0527f", "643456", 5, 2.2, clip=page)
+        if i < 2:
+            for u in (-6, 4):
+                s.line(root([(u, 17), (u, 13)]), 3, 3, clip=body)
+        else:
+            for u in (-7, 5):
+                s.line(root([(u - 3, 20), (u + 3, 10)]), 1.6, 1.6, clip=body)
+                s.line(root([(u + 3, 20), (u - 3, 10)]), 1.6, 1.6, clip=body)
+        # the shovel: from over the shoulder to flat down
+        q = place(*at([((-14, -18, -26)[i], (62, 58, 72)[i])])[0], 1, lean - (18, -52, -86)[i])
+        s.line(q([(0, 26), (0, -12)]), 5.6, 5.6)
+        s.line(q([(0, 26), (0, -12)]), 2.6, 2.6, ink=dull("a5764c"))
+        s.line(q([(-7, 27), (7, 27)]), 4.4, 4.4)
+        soft(s, [q([(-9, -10), (9, -10)]), q([(9, -10), (10, -22), (0, -35)]), q([(0, -35), (-10, -22), (-9, -10)])], "b9bcc2", "6f7280", 3, 2.0)
+        if i:
+            for k in (0, 1):
+                s.line(at([(-22 + k * 9 + i * 4, 16 + k * 3), (-4 + k * 6 + i * 4, 19 + k * 5), (8 + k * 4 + i * 5, 31 + k * 6)]), 0.6, 2.0, 0.6, ink="8a7262", clip=page)
+        # the peg
+        flat(s, at([(-4.6, -16), (4.6, -16), (3.8, 10), (-3.8, 10)]), "a5764c", "6b4636", 2, 2.0)
+        s.line(at([(0, -14), (0, -2)]), 1.2, 1.2)
+
+
+@gag(230, 250)
+def vandal(s):
+    """The suggestion box. A saint above, somebody with a brush in front, and all the post there is."""
+    stained(s)
+    s.lay(s.mask(spline(oval(116, 230, 100, 9)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    # the halo
+    ring = [(112 + math.cos(a / 28 * math.tau) * 48, 26 + math.sin(a / 28 * math.tau) * 11) for a in range(32)]
+    s.line(ring, *[11.0] * 32)
+    s.line(ring, *[6.4] * 32, ink=BRASS)
+    s.line(ring[15:22], *[0.8, 1.6, 2.2, 2.4, 2.2, 1.6, 0.8], ink="f6e3a4")
+    # the box: lid, front, side
+    flat(s, [(32, 114), (56, 92), (204, 90), (188, 112)], "a5764c", "6b4636", 5, 2.6)
+    flat(s, [(70, 105), (80, 99), (160, 98), (153, 104)], "2c212e", "211927", 2, 1.8)
+    at = place(114, 104, 1, -9)
+    half = s.mask([(60, 40), (170, 40), (170, 101), (60, 103)])
+    m = flat(s, at([(-32, 8), (-34, -46), (30, -48), (33, 8)]), "e8dab4", "ab967e", 6, 2.4, clip=half)
+    for i, w in enumerate((44, 50, 36)):
+        s.line(at([(-24, -34 + i * 10), (-24 + w / 2, -35.4 + i * 10), (-24 + w, -34 + i * 10)]), 1.2, 1.7, 1.0, clip=m)
+    s.line([(70, 105), (112, 104.6), (153, 104)], 2.4, 2.4, 2.4)
+    flat(s, [(188, 112), (204, 90), (202, 204), (186, 226)], "7d5640", "4a3430", 6, 2.6)
+    front = flat(s, [(32, 114), (188, 112), (186, 226), (36, 224)], "9a6b42", "5c3b2a", 10, 2.8)
+    for y in (150, 188):
+        s.line([(33, y), (110, y + 2), (188, y - 1)], 1.0, 1.9, 1.0, clip=front)
+    for x, y in ((42, 124), (178, 122), (176, 216), (45, 215)):
+        dot(s, x, y, 2.8, INK)
+    # what somebody painted on it
+    red = "b4473c"
+    crown = [(76, 162), (80, 134), (94, 152), (111, 130), (126, 152), (143, 133), (146, 161)]
+    s.line(crown, *[7.0] * 7, ink=red, clip=front)
+    s.line([(74, 168), (110, 171), (149, 167)], 7, 7.6, 6.4, ink=red, clip=front)
+    s.line([(88, 184), (90, 194)], 7, 7, ink=red, clip=front)
+    s.line([(133, 183), (134, 193)], 7, 7, ink=red, clip=front)
+    s.line([(82, 203), (98, 214), (122, 214), (143, 200)], 4, 7.4, 7.4, 4, ink=red, clip=front)
+    for x, y, long in ((92, 170, 13), (141, 168, 20), (112, 214, 9)):  # it runs
+        s.line([(x, y), (x + 0.6, y + long)], 3.4, 2.6, ink=red, clip=front)
+        dot(s, x + 0.6, y + long, 2.4, red)
+
+
 @gag(300, 300)
 def hooks(s):
     """Two hooks, and the outline of what is missing."""

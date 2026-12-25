@@ -1808,7 +1808,7 @@ func _credits() -> void:
 	credits = await show_alone(Credits.new())
 	credits.leave.connect(func(): left[0] += 1)
 	check(Sound._tracks.music == "music_credits", "they have their music")
-	for who: String in ["phil", "artie", "paige", "noah", "lolly", "drew", "bill", "mark"]:
+	for who: String in ["phil", "artie", "paige", "noah", "lolly", "drew", "bill", "mark", "anna", "vandal"]:
 		var line: Dictionary = credits.lines.filter(func(one): return one.has("person") and one.person[3] == who)[0]
 		credits.clock = credits.when(line.y - 300.0)
 		await wait(0.1)
