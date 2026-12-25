@@ -397,6 +397,7 @@ func _news() -> void:
 	check(focus() == paper.buttons.back, "keys lead to the newer one")
 	await key(KEY_ENTER)
 	check(paper.open == paper.issues.size() - 2, "and turn to it")
+	await _changes(paper)
 	await key(KEY_ESCAPE)
 	await wait(0.05)
 	check(focus() == title.planks.dig, "Escape folds it up")
@@ -427,6 +428,45 @@ func _news() -> void:
 	await wait(0.1)
 	Ledger.open("")
 	DirAccess.remove_absolute(BOOKS)
+
+
+## The back of the paper: what changed, in plain words.
+func _changes(paper: Control) -> void:
+	paper.open = 0
+	paper.leaf(0)
+	await click(middle(paper.buttons.turn))
+	await wait(0.1)
+	check(paper.turned and paper.sheet == 0 and focus() == paper.buttons.turn, "What really changed turns it over, at the newest")
+	check(paper.buttons.turn.label == "Front page", "and says how to get back")
+	var printed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(News.FILE))
+	for issue: Dictionary in printed.issues:
+		check(printed.changes.any(func(entry): return entry.version == issue.version and not entry.has("waiting")), issue.version + " has its list")
+	var waiting: Array = printed.changes.filter(func(entry): return entry.has("waiting"))
+	check(waiting.size() <= 1 and (waiting.is_empty() or printed.changes[0] == waiting[0]), "at most one is still being made, and lies on top")
+	while not paper.buttons.back.disabled:
+		await click(middle(paper.buttons.back))
+	var shown := []
+	for i in paper.sheets.size():
+		check(paper.sheet == i, "page %d of the list is open" % i)
+		await wait(0.1)
+		await picture("p_news_list_%d" % i)
+		for column: Array in paper.sheets[i].columns:
+			for line: Dictionary in column:
+				check(line.has("title") or line.end <= News.BOTTOM, "it ends on its page: " + str(line.get("text")))
+				if line.has("text"):
+					shown.append(line.text)
+			check(column.is_empty() or column[-1].has("text"), "no heading stands alone at the bottom")
+		if i + 1 < paper.sheets.size():
+			await click(middle(paper.buttons.on))
+	var written := []
+	for entry: Dictionary in printed.changes:
+		for section: Dictionary in entry.sections:
+			written.append_array(section.lines)
+	check(shown == written, "every line of the list is printed, once and in order (%d of %d)" % [shown.size(), written.size()])
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	check(focus() == paper.buttons.turn, "the pad finds the way back")
+	await pad(JOY_BUTTON_A)
+	check(not paper.turned and paper.issues[paper.open].version == paper.sheets[-1].version, "and it opens the front page of the same version")
 
 
 ## How it looks. That it works can only be seen with exported games, and was.

@@ -135,5 +135,133 @@
 				}
 			]
 		}
+	],
+	"changes": [
+		{
+			"version": "Next update",
+			"waiting": true,
+			"sections": [
+				{
+					"title": "New",
+					"lines": [
+						"Shovel swings are drawn in ink and throw up soil. Hits show a star and flying bits.",
+						"The spray is thick and gloopy, in the colors of the mulch in your jar.",
+						"Vermin fall over and burst into mulch. Before, they changed into it at once.",
+						"This list, for every version."
+					]
+				},
+				{
+					"title": "Relics",
+					"lines": [
+						"Spat Boots: you run half as fast again for 1.5 seconds after a dash. Was: 12% faster walking.",
+						"Deep Pockets: the 40 extra never make you overfull, and heal you at once when you play dead.",
+						"Mourner's Locket: kills within 3 seconds of each other heal 2 more each time, up to 10. Was: 2 each.",
+						"Pallor Powder: the first blow on your corpse no longer gives you away.",
+						"Smelling Salts: you can also dash straight out of playing dead.",
+						"Lucky Button: pots also burst and hurt the vermin beside them.",
+						"Widow's Weeds: vermin turn brittle after half a second of spray. Was: at once.",
+						"The Empty Hourglass: slows all that vermin and bosses do, not only their walk. You also swing a tenth slower.",
+						"The Black Candle: spray sets vermin on fire, and one more beside them. Was: 50% more spray damage.",
+						"The Trimmed Wick with the Black Candle: the Candle wins, you see less.",
+						"Gourd Grenade: its card now says that it knocks the General's cap off. It always did."
+					]
+				},
+				{
+					"title": "Mutations",
+					"lines": [
+						"Comfortable Rot: the gas starts at 100 mulch, however much your jar holds.",
+						"Thorns: also hurt whoever touches your corpse.",
+						"Worm Sense: cracked walls show on the map from tier 1, mulch and moles from tier 2. At tier 3 worms bring you mulch while you play dead. It no longer doubles seeds from secrets.",
+						"Fermented Sap: the spray now poisons as strongly as your Festering Shovel.",
+						"Tunnel Dash: dashing through the same enemy again within 0.6 seconds hurts it less.",
+						"Pumpkin Wake: weaker if you get up again within 0.85 seconds."
+					]
+				},
+				{
+					"title": "Potting Bench",
+					"lines": [
+						"Fewer levels that each do more. A full shelf costs what it did before. Seeds you paid beyond the new prices come back.",
+						"Thicker Coat: 3 levels, +15, +27, +39 health. Was: 5 levels, up to +39.",
+						"Whetted Shovel: 3 levels, +15%, +25%, +35% damage. Was: 5 levels, up to +35%.",
+						"Compost Gut: 3 levels, up to 60% more healing. Was: 5 levels, up to 50%.",
+						"Bigger Satchel: 2 levels, 20 more mulch each. With both you start with a quarter of a jar. Was: 4 levels of 10.",
+						"Practised Corpse: composting goes 25% faster a level. Was: you looked dead 12% sooner.",
+						"Resoled Boots: 2 levels, 6% faster walking each. Gas and scooping slow you half as much, then you step over tripwires. Was: 4 levels of 3%.",
+						"Daily Grave: you are lent +15 health and +15% shovel damage. Was: +10 and +10%."
+					]
+				},
+				{
+					"title": "Fixed",
+					"lines": [
+						"Poisoned vermin flashed and made hit sounds without a break.",
+						"Long notes about relics covered the list on the left.",
+						"A damaged save file is now set aside. Before, the next save wrote over it."
+					]
+				}
+			]
+		},
+		{
+			"version": "BETA 1.1",
+			"sections": [
+				{
+					"title": "New",
+					"lines": [
+						"The Bramble Widow is completely redrawn, in every move.",
+						"Gerald walks into the last fight and brings something for the Count.",
+						"Daily Grave: one grave a day, the same for everybody, one try.",
+						"Four hidden pictures, one in each world. Each gives you an outfit.",
+						"Bosses remember that they have buried you, and have spoken last words.",
+						"The Greenhouse holds the Potting Bench, the Wardrobe, the Ledger and a gramophone. Each boss you beat leaves a record.",
+						"You can name your undertaker.",
+						"This newspaper.",
+						"The Ledger shows your past graves as layers of earth.",
+						"Twelve hidden pages show how the game was made.",
+						"The band thins out when your health is low.",
+						"When you die, he is buried in what he wears.",
+						"A hidden room in the first world looks as the game did on its first evening.",
+						"The game can tell you about a new version and install it, if you say yes."
+					]
+				},
+				{
+					"title": "Changed",
+					"lines": [
+						"The shovel swings at the mouse. The old way is in the settings.",
+						"Mulch that does not fit in the jar stays on the ground.",
+						"Light: it is now how far you see. The Trimmed Wick shows you more of the land, the Black Candle less.",
+						"Left Alt turns the view the other way. Was: C.",
+						"You can scroll the credits by hand.",
+						"The title screen is tidier.",
+						"Game size: 1.1 GB when installed. Was: 1.9 GB."
+					]
+				},
+				{
+					"title": "Fixed",
+					"lines": [
+						"Clicking out of the game could freeze it.",
+						"The first world stuttered when many geysers were about to go off.",
+						"With Fermented Sap, spraying cut the shovel's poison short.",
+						"The Trimmed Wick and the Black Candle did nothing you could notice."
+					]
+				}
+			]
+		},
+		{
+			"version": "BETA 1.0",
+			"sections": [
+				{
+					"title": "The first version",
+					"lines": [
+						"Four worlds, dug differently every time, each with a boss: the Duke, the Widow, the General and the Count.",
+						"Shovel, sprayer and dash. Play dead to hide, and to turn mulch into health and mutations.",
+						"12 mutations with three tiers each, 18 relics, and combinations between them.",
+						"The Potting Bench, where seeds buy upgrades that stay.",
+						"The Wardrobe, with 22 hats, coats and shovels to earn.",
+						"Easy, Medium, Hard, and Hardcore, where nothing stays.",
+						"The Ledger, which counts what you did.",
+						"Keyboard, mouse and controller, with keys you can change, and graphics settings for weaker PCs."
+					]
+				}
+			]
+		}
 	]
 }
