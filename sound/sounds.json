@@ -7,6 +7,12 @@
 			"shovel_swing_3.ogg",
 			"shovel_swing_4.ogg"
 		],
+		"from": [
+			0.045,
+			0.06,
+			0.055,
+			0.05
+		],
 		"volume_db": -5,
 		"pitch": [
 			0.96,

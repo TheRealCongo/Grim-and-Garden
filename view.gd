@@ -6,6 +6,7 @@ const Content := preload("res://content.gd")
 const Level := preload("res://level.gd")
 const Player := preload("res://player.gd")
 const Ink := preload("res://ui/ink.gd")
+const Effects := preload("res://fx.gd")
 
 const TILE := Level.TILE
 ## Flat ground to screen, at the usual angle: +x runs down-right, +y down-left, and everything is half as high as it is
@@ -24,7 +25,6 @@ const PAINT_WHITE := 902
 const FOOT := 15.0  # how far the shadow at the foot of a bank reaches
 
 const SHOVEL_SWING := 0.3
-const BLUR := Color(1.0, 0.88, 0.55, 0.45)
 
 # The way down, in seconds. The same times stand as numbers in world.gd (_run_descent) and sound.gd (_way_down).
 const STAGGER := 0.5  # the ground shakes, and he is thrown aside
@@ -127,6 +127,8 @@ static var _kept_for := ""  # the boss of the strata it is for, and what he wear
 static var _missing := []  # what it has not begun with
 var page_dead := 0.0
 var _aside := 0.0  # how far the camera has gone over to an interruption
+var effects: Effects
+var stretch := Vector2.ONE  # how the next body gives under a blow
 var draw_time := 0.0  # milliseconds the last frame took to draw
 
 const Outfit := preload("res://ui/outfit.gd")
@@ -309,6 +311,7 @@ static func fetch(strata: Dictionary, more: Array = []) -> bool:
 
 func _ready() -> void:
 	art = _all_art().duplicate()
+	effects = Effects.new(self)
 	for id in art.props:
 		textures[id] = load("res://art/" + art.props[id].file)
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -442,6 +445,7 @@ func _sheet(id: String) -> Array:
 
 ## A new grotto: forget the old lights and movement.
 func reset() -> void:
+	effects.clear()
 	_load_strata()
 	motion.clear()
 	_stage = Vector2.INF
@@ -1578,6 +1582,7 @@ func _physics_process(delta: float) -> void:
 	for thing: Dictionary in world.piles + world.allies:
 		thing.was = thing.get("now", thing.pos)
 		thing.now = thing.pos
+	effects.follow(delta)
 
 
 ## How long ago the last step of the rules would have to be for things to be where they are shown, in seconds.
@@ -1720,6 +1725,7 @@ func _draw() -> void:
 	if world.held() and world.rescue.stage in ["burn", "after"]:
 		standing.append([_depth(world.boss.position) + 400.0, _draw_burn, world.rescue])
 	standing.append([_depth(_shown(world.player)), _draw_player, world.player])
+	effects.gather(standing)
 	_part_strips(standing)
 	var next := 0  # what never moves is in order already: it goes in between
 	for item: Array in _in_order(standing):
@@ -2016,11 +2022,7 @@ func _draw_ground_marks() -> void:
 		draw_circle(_shown(player), 17.0, Color(0, 0, 0, 0.32))
 	if player.bloated and not player.lying and world.pulled() == 0.0:
 		draw_circle(_shown(player), player.gas_reach(), Color(0.6, 0.8, 0.2, 0.2))
-	if player.spraying:
-		_draw_cone(player.aim, player.spray_reach(), player.SPRAY_ARC, Color(0.6, 0.9, 0.45, 0.25))
-	var swing: float = player.shovel_time() - player.shovel_cooldown
-	if player.shovel_cooldown > 0.0 and swing < 0.16:
-		_draw_cone(player.facing, player.SHOVEL_REACH, player.SHOVEL_ARC, BLUR)
+	effects.draw_ground()
 	if player.scooping:
 		draw_arc(_shown(player), player.scoop_reach(), 0, TAU, 48, Color(0.95, 0.88, 0.6, 0.4), 2.5)
 	for truffle in world.truffles:
@@ -2139,14 +2141,6 @@ func _draw_warning(enemy: Node2D, filled: float) -> void:
 			draw_line(_shown(enemy), _shown(enemy) + path * filled, Color(DANGER, 0.4), enemy.stats.reach * 1.6)
 
 
-func _draw_cone(way: Vector2, reach: float, arc: float, color: Color) -> void:
-	var player = world.player
-	var points := PackedVector2Array([_shown(player)])
-	for i in 13:
-		points.append(_shown(player) + way.rotated(lerpf(-arc / 2.0, arc / 2.0, i / 12.0)) * reach)
-	draw_colored_polygon(points, color)
-
-
 func _draw_pile(pile: Dictionary) -> void:
 	var size := clampf(0.55 + pile.amount * 0.018, 0.6, 1.5) * minf(0.5 + pile.amount / 16.0, 1.0)
 	if world.level.evening.has_point(Level.tile_of(_dug_at(pile))):
@@ -2158,7 +2152,7 @@ func _draw_pile(pile: Dictionary) -> void:
 	if world.heap != null and world.heap.is_wriggling(pile):
 		_draw_wriggle(pile, size)
 		return
-	_draw_prop("mulch_" + pile.family, _dug_at(pile), Color.WHITE, size)
+	_draw_prop("mulch_" + pile.family, _dug_at(pile), Color.WHITE, size * effects.grown(pile))
 
 
 func _draw_pot(at: Vector2) -> void:
@@ -2679,8 +2673,6 @@ func _draw_above() -> void:
 	if world.here >= 0 and world.level.places[world.here].type == "vigil" and world.eye_state() == "open" and world.seen_by_eye():
 		var eye: Vector2 = iso(world.level.places[world.here].pos) + Vector2(0, -30)
 		draw_line(eye, iso(_shown(world.player)) + Vector2(0, -30), Color(0.95, 0.2, 0.2, 0.4), 4.0)
-	if world.player.spraying:
-		_draw_droplets()
 	for enemy: Node2D in _in_view:
 		if enemy == world.boss or enemy.title != "":  # that health is on the display
 			continue
@@ -2718,15 +2710,6 @@ func _draw_words(words: String, at: Vector2) -> void:
 	spot.y = clampf(spot.y, 180.0 + 52.0 * under_map + 35.0 * under_jar, room.y - 190.0)
 	front.draw_string_outline(Ink.plain, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, 10, Color(0, 0, 0, 0.85))
 	front.draw_string(Ink.plain, spot, words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color("ffe08a"))
-
-
-func _draw_droplets() -> void:
-	var player = world.player
-	for i in 26:
-		var along := randf()
-		var at: Vector2 = _shown(player) + player.aim.rotated(randf_range(-0.5, 0.5) * player.SPRAY_ARC) * (24.0 + along * (player.spray_reach() - 24.0))
-		_disc(iso(at) + Vector2(0, lerpf(-34.0, -8.0, along)), randf_range(2.0, 5.0), Color(randf_range(0.5, 0.75), 0.85, 0.35, 0.8))
-	_lay_discs()
 
 
 # ---------------------------------------------------------------- characters
@@ -3099,7 +3082,7 @@ func _draw_player(player: Node2D) -> void:
 		var at: Vector2 = world.boss.position if world.rescue.stage == "burn" else world.rescue.pos
 		_draw_undertaker(_shown(player), {"facing": rad_to_deg((at - _shown(player)).angle()), "walked": 0.0, "moving": false}, "idle", fmod(world.rescue.age / 1.2, 1.0), Color.WHITE, -_start_up())
 		return
-	var swing: float = player.shovel_time() - player.shovel_cooldown
+	var blade: float = effects.blade(player)
 	var pose := "idle"
 	var progress := -1.0  # 0..1 for one-off moves, -1 for loops
 	if player.lying:
@@ -3110,9 +3093,9 @@ func _draw_player(player: Node2D) -> void:
 		progress = player.rise_left / player.RISE_TIME
 	elif player.dash_left > 0.0:
 		pose = "dash"
-	elif player.shovel_cooldown > 0.0 and swing < SHOVEL_SWING:
+	elif blade >= 0.0:
 		pose = "shovel"
-		progress = swing / SHOVEL_SWING
+		progress = blade
 	elif player.grace_left > player.HIT_GRACE - 0.2:
 		pose = "hurt"
 	elif player.spraying:
@@ -3377,7 +3360,7 @@ func _draw_enemy(enemy: Node2D) -> void:
 	var tint := Color.WHITE
 	if enemy.kind == "count" and world.held() and world.rescue.stage == "burn":
 		tint = Color(1.9, 1.25, 0.8).lerp(Color(1.12, 1.0, 0.92), minf(world.rescue.clock / 0.45, 1.0))  # it flares up, and then one sees what it did
-	elif enemy.flash_left > 0.0:
+	elif enemy.flash_left > 0.0 and effects.is_flashing(enemy):
 		tint = Color(1.8, 1.6, 1.5) if enemy.kind != "count" else Color(1.3, 1.22, 1.18)  # so much of him, hit so often
 	if enemy.slow_left > 0.0 or enemy.poison_left > 0.0:
 		tint *= Color(0.7, 1.0, 0.6) if enemy.kind != "count" else Color(0.92, 1.0, 0.86)  # he is poisoned most of the time, and has colours of his own
@@ -3393,7 +3376,10 @@ func _draw_enemy(enemy: Node2D) -> void:
 	if _is_round(enemy):
 		_draw_round_turnip(enemy, at, seen, tint)
 	else:
+		if effects.blows.has(enemy):
+			stretch = effects.squash(enemy)
 		_draw_character(id, at, seen, pose, progress, tint, Content.FAMILY_COLORS[enemy.stats.family], enemy.stats.radius * 2.2, lift, 0.0, enemy.size() * _breath(enemy) if enemy.kind == "count" else enemy.grown)
+		stretch = Vector2.ONE
 	if enemy.seal:
 		_draw_carried_seal(enemy)
 	if enemy.dazed:
@@ -3472,7 +3458,7 @@ func _draw_character(id: String, at: Vector2, seen: Dictionary, pose: String, pr
 		page = int(cut[0])
 		source = Rect2(cut[1], cut[2], cut[3], cut[4])
 		offset += Vector2(cut[5], cut[6])
-	var spring := _spring(seen, pose, 0.33 if sheet.has("rects") else 1.0) * ART_SCALE * size_share / float(sheet.get("sharp", 1.0))  # around the feet; packed frames are drawn with some already
+	var spring := _spring(seen, pose, 0.33 if sheet.has("rects") else 1.0) * ART_SCALE * size_share / float(sheet.get("sharp", 1.0)) * stretch  # around the feet; packed frames are drawn with some already
 	var box := Rect2(on_screen + offset * spring, source.size * spring)
 	if sunk > 0.0:  # what is below the floor is not drawn
 		var kept := clampf((on_screen.y - sunk + 8.0 - box.position.y) / box.size.y, 0.0, 1.0)

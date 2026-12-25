@@ -120,7 +120,7 @@ func _shovel() -> void:
 	await frames(2)
 	Bot.push("", Vector2.ZERO)
 	Input.action_press("shovel")
-	await frames(9)
+	await frames(5)
 	await _snap("shovel", _here() + Vector2(40, 0), 400)
 
 

@@ -27,7 +27,7 @@ func _run() -> void:
 	world = Bot.open(self)
 	world.hide()
 	await physics_frame
-	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash,
+	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
 			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _power_ups, _gourd, _synergies, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _beetle, _duke, _catacombs, _barracks, _heap, _rescue, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench]:
 		var asked := OS.get_cmdline_user_args()
 		if asked.is_empty() or group.get_method() in asked:
@@ -750,6 +750,51 @@ func _overfull() -> void:
 	player.pack.bloom = 100.0
 	await hold("spray", 1.4)
 	check(not player.bloated, "spraying clears it")
+
+
+## fx.gd only shows what the rules have done. What it shows as dangerous is exactly what hurts, and nothing depends on it.
+func _effects() -> void:
+	await fresh()
+	var effects = world.view.effects
+	Bot.push("aim_", Vector2.RIGHT)
+	await _brawl()
+	var here: Vector2 = player.position
+	var strip: PackedVector2Array = effects.stroke_strip(here, 0.04, player)
+	var way: Vector2 = effects._stroke[1]
+	var edge := range(0, strip.size(), 2).map(func(i): return strip[i] - here)
+	check(edge.all(func(spot): return near(spot.length(), player.SHOVEL_REACH, 0.01)), "the outer edge of the swing is how far the shovel reaches")
+	check(near(way.angle_to(edge[0]), player.SHOVEL_ARC / 2.0, 0.001) and near(way.angle_to(edge[-1]), -player.SHOVEL_ARC / 2.0, 0.001), "and it goes as far round as the shovel hits")
+	for tier in 4:
+		player.mutations.assign(["sap"] if tier > 0 else [])
+		player.tiers.sap = tier
+		var area := Array(effects.spray_area(player)).map(func(spot): return spot - world.view._shown(player))
+		check(near(area.map(func(spot): return spot.length()).max(), player.spray_reach(), 0.01) and near(area.map(func(spot): return absf(player.aim.angle_to(spot))).max(), player.SPRAY_ARC / 2.0, 0.001),
+			"the wedge of the spray is as long and as wide as it hurts, %d px" % player.spray_reach())
+	check(not effects._flying.is_empty() and not effects._stains.is_empty() and not effects.is_empty(), "there is something to clear away")
+	world.start(8, true)
+	check(effects.is_empty() and world.piles.is_empty(), "nothing of it is left in a new grotto")
+	var fights := []
+	for shown in [true, false]:
+		await fresh(21)
+		Bot.push("aim_", Vector2.RIGHT)
+		await _brawl(shown)
+		fights.append([world.enemies.map(func(enemy): return [enemy.kind, enemy.hp, enemy.position]), world.piles.map(func(pile): return [pile.pos, pile.amount, pile.family]), player.pack, player.hp, world.rng.state])
+	check(fights[0] == fights[1] and fights[0][1].size() > 0, "a fight ends the same whether anybody looks or not")
+
+
+## Swings and sprays at the same time for a second and a half, and ends in the middle of a swing. `shown`: with the picture.
+func _brawl(shown := true) -> void:
+	world.visible = shown
+	player.pack = {"rotten": 20.0, "bloom": 20.0, "burrow": 20.0}
+	for i in 6:
+		dummy(["turnip", "grub", "puffer"][i % 3], Vector2.from_angle(lerpf(-1.0, 1.0, i / 5.0)) * (60.0 + 20.0 * i))
+	for enemy in world.enemies:  # nothing is drawn here
+		world.view._in_view[enemy] = enemy.position
+	Input.action_press("shovel")
+	Input.action_press("spray")
+	await frames(80)
+	Bot.release_all()
+	world.hide()
 
 
 func _spray_and_dash() -> void:

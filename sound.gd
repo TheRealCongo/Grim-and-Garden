@@ -328,12 +328,13 @@ func _start(wish: Dictionary) -> void:
 	if same.size() >= info.max_at_once:
 		_end(same[0])
 	var node := _player("Menus" if info.group == "menu" else "Effects", wish.at != null)
-	node.stream = load(FOLDER + info.takes[_choose(wish.id, info)])
+	var take := _choose(wish.id, info)
+	node.stream = load(FOLDER + info.takes[take])
 	node.pitch_scale = wish.pitch * randf_range(info.pitch[0], info.pitch[1])
 	var voice := {"id": wish.id, "node": node, "at": wish.at, "db": float(info.volume_db), "warning": warning, "speech": info.group == "speech", "leaving": false}
 	(self if info.group == "menu" else _paused_with_game).add_child(node)
 	_place(voice)
-	node.play()
+	node.play(info.from[take] if info.has("from") else 0.0)  # some swell before they strike: they begin where they are about to
 	voices.append(voice)
 	_last_time[wish.id] = clock
 

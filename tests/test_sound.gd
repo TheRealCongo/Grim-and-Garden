@@ -531,6 +531,11 @@ func _run() -> void:
 	wind(0.05)
 	check(ids().count("dash") == 1, "the same sound twice in one frame is heard once")
 	await quiet()
+	Sound.play("shovel_swing")
+	wind(0.05)
+	var from: float = Sound._hub.voices[-1].node.get_playback_position()
+	check(from >= Sound.list.shovel_swing.from.min() - 0.001, "the whoosh begins where it is about to strike, %d ms in" % (from * 1000))
+	await quiet()
 	for i in 200:
 		Sound.play(Sound.list.keys()[i], Vector2.ZERO)
 	wind(0.05)
