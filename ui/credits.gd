@@ -32,7 +32,7 @@ const PEOPLE := [
 	["Art Research", "Artie Choke", "\"Wrote the big report. It's holding a door open.\"", "artie"],
 	["", "Barry D. Alive", "Safety officer (former)", "barry"],
 	["Funeral Portraits", "Drew Coffin", "\"He never sits still. Until he does.\"", "drew"],
-	["Animation", "Anna Mation", "\"Twelve drawings for one swing. You blinked.\"", "anna"],
+	["Animation", "Anna Mation", "\"Ten drawings for one swing. You blinked.\"", "anna"],
 	["UX Specialist", "Buttons Buttonsworth", "\"Drew it again. And again.\"", "buttons"],
 	["Menus and Paperwork", "Paige Turner", "\"Made the credits. Forgot to get in them.\"", "paige"],
 	["", "Grandma Mildred", "Thinks this is a gardening game", "mildred"],
