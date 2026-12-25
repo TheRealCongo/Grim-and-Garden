@@ -25,6 +25,7 @@ const PAINT_WHITE := 902
 const FOOT := 15.0  # how far the shadow at the foot of a bank reaches
 
 const SHOVEL_SWING := 0.3
+const TRAP_JUMPS := 0.45  # the handle of the rake, into somebody
 
 # The way down, in seconds. The same times stand as numbers in world.gd (_run_descent) and sound.gd (_way_down).
 const STAGGER := 0.5  # the ground shakes, and he is thrown aside
@@ -274,7 +275,7 @@ static func _all_art() -> Dictionary:
 ## Loads the pictures of a strata beside the game, before its world is built. Call it every frame; true once all are there.
 ## They are kept until that world has taken them, see _load_strata(). `more`: other files that will be needed.
 static func fetch(strata: Dictionary, more: Array = []) -> bool:
-	var who: String = strata.boss + str(Outfit.Ledger.wearing) + str(Settings.preset("small"))
+	var who: String = strata.boss + str(Outfit.Ledger.wearing) + str(Outfit.tools) + str(Settings.preset("small"))
 	if _kept_for != who:
 		_kept_for = who
 		var all := _all_art()
@@ -402,6 +403,7 @@ static func _grounds(strata: Dictionary) -> Array:
 
 ## Loads the characters and grounds of this strata and lets go of the rest: all of them together are very large.
 func _load_strata() -> void:
+	Outfit.tools = {"hand": world.player.held.id, "back": world.player.worn.id}
 	outfit = Outfit.layers(art.characters)
 	var cast := _cast(world.strata, outfit) + _grown(world.player.mutations)
 	for id in sheets.keys():
@@ -424,10 +426,15 @@ func _load_strata() -> void:
 
 ## Back from the title, perhaps in other clothes: only the pages of what he wears stay loaded.
 func _enter_tree() -> void:
-	if not is_node_ready():
-		return
+	if is_node_ready():
+		dress()
+
+
+## Other clothes or other tools.
+func dress() -> void:
 	for id in outfit:
 		sheets.erase(id)
+	Outfit.tools = {"hand": world.player.held.id, "back": world.player.worn.id}
 	outfit = Outfit.layers(art.characters)
 	for id in outfit:
 		_sheet(id)
@@ -1724,7 +1731,11 @@ func _draw() -> void:
 		standing.append([_depth(world.rescue.pos), _draw_rescue, world.rescue])
 	if world.held() and world.rescue.stage in ["burn", "after"]:
 		standing.append([_depth(world.boss.position) + 400.0, _draw_burn, world.rescue])
+	if not world.player.trap.is_empty():
+		standing.append([_depth(world.player.trap.pos) + 60.0, _draw_trap, world.player.trap])
 	standing.append([_depth(_shown(world.player)), _draw_player, world.player])
+	if not world.player.loads.is_empty() and not world.player.lying:
+		standing.append([_depth(_shown(world.player)) + (30.0 if iso(world.player.aim).y > 0.0 else -1.0), _draw_loads, world.player])
 	effects.gather(standing)
 	_part_strips(standing)
 	var next := 0  # what never moves is in order already: it goes in between
@@ -2007,7 +2018,7 @@ func _draw_ground_marks() -> void:
 	_lay_discs()
 	for blast in world.blasts:
 		_danger_circle(blast.pos, blast.radius, 1.0 - blast.left / blast.time)
-		if blast.has("from") and blast.left < world.SHELL_LATE:  # now it can be batted back
+		if blast.has("from") and blast.left < player.held.late:  # now it can be batted back
 			draw_arc(blast.pos, 30.0, 0, TAU, 24, Color(1.0, 0.85, 0.4, 0.9), 4.0)
 	for enemy in world.enemies:
 		if _in_view.has(enemy):
@@ -2188,8 +2199,44 @@ func _draw_thing(thing: Dictionary) -> void:
 	if thing.kind == "portrait":
 		_draw_portrait(thing)
 		return
+	if thing.kind == "tool":
+		_draw_lying_tool(thing)
+		return
 	_draw_prop("pedestal", thing.pos, Color(1.0, 0.7, 0.75) if thing.cursed else Color.WHITE)
 	_draw_prop("relic_" + thing.id, thing.pos, Color.WHITE, 1.0, 30.0 + sin(world.time * 3.0) * 3.0)
+
+
+## What is stuck in the horn of Old Wheezer, until he lets go.
+func _draw_loads(player: Node2D) -> void:
+	for i in player.loads.size():
+		var at: Vector2 = iso(_shown(player) + player.aim * 30.0) - Vector2(0, 34.0 + i * 15.0)
+		var what: String = player.loads[i]
+		if Content.FAMILY_COLORS.has(what):
+			_draw_sprite("mulch_" + what, at + Vector2(0, 6), Color.WHITE, 0.55)
+		elif what in ["thorn", "spore"]:
+			draw_circle(at, 7.5, Color("1c1518"))
+			draw_circle(at, 5.5, Color("ffd27a") if what == "thorn" else Color("c9e06a"))
+		else:
+			_draw_character(what, flat(at + Vector2(0, 12)), {"facing": 90.0, "walked": 0.0, "moving": false}, "hurt", 0.5, Color.WHITE, Color("ffd27a"), 24.0, 0.0, 0.0, 0.55)
+
+
+## Something out of the shed that lies about: a rusty trowel, stuck in the ground.
+func _draw_lying_tool(thing: Dictionary) -> void:
+	var foot := iso(thing.pos)
+	draw_set_transform(foot, 0.0, Vector2(1.0, 0.5))
+	draw_circle(Vector2.ZERO, 15.0, Color(0.08, 0.05, 0.07, 0.6))
+	draw_set_transform(Vector2.ZERO)
+	_draw_small("tool_" + thing.id, foot - Vector2(25, 64), 0.4)
+
+
+## Somebody has stepped on the rake: its handle jumps up and falls down again. While it only lies there it is part of him.
+func _draw_trap(rake: Dictionary) -> void:
+	if rake.sprung >= TRAP_JUMPS:
+		return
+	var up := sin(rake.sprung / TRAP_JUMPS * PI) ** 0.5
+	draw_set_transform(iso(rake.pos), lerpf(0.5, -0.55, up), Vector2.ONE)
+	_draw_sprite("rake_lies", Vector2.ZERO, Color.WHITE, 1.3)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Where the pale patch lies: [the spot at the foot of the earth, along it, how high that is], or nothing if it looks away.
@@ -2313,6 +2360,12 @@ func _draw_dart(dart: Dictionary) -> void:
 		draw_set_transform(Vector2.ZERO)
 		return
 	var color := Color("ffd27a") if dart.owner == world.player else Color("d8485a")
+	if dart.get("load", "thorn") not in ["thorn", "spore"]:  # head over heels out of Old Wheezer
+		if Content.FAMILY_COLORS.has(dart.load):
+			_draw_prop("mulch_" + dart.load, _dart_at(dart), Color.WHITE, 0.75, 26.0)
+		else:
+			_draw_character(dart.load, _dart_at(dart), {"facing": world.time * 1300.0, "walked": 0.0, "moving": false}, "hurt", 0.5, Color(1.25, 1.15, 0.9), Color("ffd27a"), 34.0, 22.0)
+		return
 	if dart.get("spore", false):
 		draw_circle(at, 11.0 + sin(world.time * 14.0) * 1.5, Color(color, 0.35))
 		draw_circle(at, 7.0, color)
@@ -3098,7 +3151,7 @@ func _draw_player(player: Node2D) -> void:
 		progress = blade
 	elif player.grace_left > player.HIT_GRACE - 0.2:
 		pose = "hurt"
-	elif player.spraying:
+	elif player.spraying or player.breathing:
 		pose = "spray"
 	elif player.scooping:
 		pose = "scoop"
@@ -3120,7 +3173,9 @@ func _draw_undertaker(at: Vector2, seen: Dictionary, pose: String, progress: flo
 		worn = Outfit.USUAL
 	var sheet: Dictionary = art.characters.get(worn[0], {})
 	var cell := _cell(sheet, seen, pose, progress) if sheet.has("anims") and sheet.anims.has(pose) else Vector2i.ZERO
-	for id: String in Outfit.in_order(worn, sheet, cell.x, cell.y):
+	for id: String in Outfit.in_order(worn, art.characters, cell.x, cell.y):
+		if id == "wear_rake" and world.player.lying and world.player.trap.get("sprung", INF) < TRAP_JUMPS:
+			continue  # it is just hitting somebody
 		if id == worn[0] or not _sheet(id).is_empty():  # one stand-in will do
 			_draw_character(id, at, seen, pose, progress, tint, Color("7a4568"), 52.0, 0.0, sunk)
 	for id: String in _grown(world.player.mutations):

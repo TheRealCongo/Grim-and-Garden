@@ -12,6 +12,7 @@ _tube, _tails = U.tube, U.tails
 def _t(pts, rad, mt, *a, **k):
     g = _tube(pts, rad, mt, *a, **k)
     if mt=="coat": g.slot = "sleeve"; g.pts = [arr(p) for p in pts]; g.rad = list(rad)
+    if mt=="hose": g.pts = [arr(p) for p in pts]
     return g
 def _tl(*a):
     out = _tails(*a)
@@ -27,7 +28,7 @@ SHIRT = gsum([lathe(slim(.92),"shirt",26,.012,8,sm=2,ell=EL), patchT(.40,2*math.
 SCUFF = lathe([(.036,.05),(.046,.052),(.044,.07),(.034,.072)],"shirt",12,.03,ink=.6)
 def split(an,i,n):
     """the parts of one frame by what they belong to"""
-    P = U.grabbed(float(i)) if an=='grabbed' else U.pose(an,i,n); D = dict(body=[],sleeve=[],cuff=[],tail=(0,0,0))
+    P = U.grabbed(float(i)) if an=='grabbed' else U.pose(an,i,n); D = dict(body=[],sleeve=[],cuff=[],tail=(0,0,0),an=an,i=i,n=n)
     for g,m in P:
         s = getattr(g,"slot",None)
         if g is U.hat: D["hat"] = m
@@ -113,9 +114,11 @@ def rib_shovel():
     return gsum(g+[tube([(-.03,.0,.835),(-.045,.02,.80),(-.035,.035,.765)],[.008,.006,.003],"twine",5,3,.6)])
 SHOVELS = dict(rib_shovel=rib_shovel)
 COATS = dict(pumpkin_husk=c_pumpkin, coat=c_coat)
+TOOLS = {}          # the shed: id -> (parts, what hides them), see wardrobe4.py
 import importlib.util as _iu
 if _iu.find_spec("wardrobe2"): from wardrobe2 import more; more(globals())
 if _iu.find_spec("wardrobe3"): from wardrobe3 import more; more(globals())
+if _iu.find_spec("wardrobe4"): from wardrobe4 import more; more(globals())
 CLOSED = dict(gardener_smock=(.085,-.36),cook_apron=(.095,-.40),groom_tails=(9.,-9.),old_livery=(9.,-9.))          # how far forward his legs may cut the cloth, and down to where; none of the four shows his own tie
 PLAIN = lathe(slim(.92),"shirt",26,.012,8,sm=2,ell=EL)
 def holes_in(D, lim):
@@ -130,6 +133,7 @@ _made = {}
 def piece(nm, D):
     """parts of one layer in one frame"""
     if nm=="bare": return bare(D)
+    if nm in TOOLS: fn,hides = TOOLS[nm]; return fn(D)+hides(D)
     if nm in CLOSED: return COATS[nm](D)+holes_in(D,CLOSED[nm])
     if nm in COATS: return COATS[nm](D)+holes(bare(D))
     if nm=="hat" or nm in HATS:

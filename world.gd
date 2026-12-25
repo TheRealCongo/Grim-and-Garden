@@ -22,6 +22,7 @@ const Daily := preload("res://daily.gd")
 const Rescue := preload("res://rescue.gd")
 const Keys := preload("res://keys.gd")
 const Settings := preload("res://ui/settings.gd")
+const Tools := preload("res://tools.gd")
 const Words := preload("res://words.gd")
 
 const Champion := preload("res://champion.gd")
@@ -65,7 +66,6 @@ const NURSERY_NEXT := 1.5
 const SPORE_SPEED := 0.7  # of a thorn's: bouncing spores are slower, but they stay
 const SPORE_TIME := 4.5
 const SHELL_TIME := 1.3  # a pumpkin shell's flight
-const SHELL_LATE := 0.45  # it can be batted in the last moments
 const SHELL_HARM := 40.0  # to vermin it lands on
 const SHELL_DAZE := 2.4
 const BAT_REACH := 340.0
@@ -77,6 +77,10 @@ const BEAM_OUT := 7.0
 const ALARM_DAMAGE := 20.0
 const FLAG_REACH := 130.0
 const FLAG_TIME := 14.0
+const RAKE_SPEED := 620.0
+const HORN_CLEARS := 5.0  # clouds go so much faster while Old Wheezer breathes them in
+const PUFF_TIME := 0.9
+const SHELL_ON := 190.0  # with Flat Side a batted shell hops on so far
 const TEA_TIME := 4.0  # a puddle of tea stays hot
 
 const PEACE_TIME := 6.0  # after a boss, before the floor cracks open
@@ -121,7 +125,7 @@ var strata := {}  # the entry of Content.STRATA this run is in
 var piles: Array[Dictionary] = []    # {pos, amount, family}
 var pots: Array[Vector2] = []
 var plants: Array[Dictionary] = []   # {pos, family}: dig them up for mulch
-var things: Array[Dictionary] = []   # {kind: relic / jar / page / portrait / thorns, pos, ...}
+var things: Array[Dictionary] = []   # {kind: relic / jar / page / portrait / tool / thorns, pos, ...}
 var geysers: Array[Dictionary] = []  # {pos, phase}
 var blasts: Array[Dictionary] = []   # {pos, radius, left, time, damage, cloud}
 var clouds: Array[Dictionary] = []   # {pos, radius, left, dps, hurts}
@@ -270,6 +274,7 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	else:
 		player = Player.new()
 		player.world = self
+		player.equip(progress.carries("hand"), progress.carries("back"))
 		player.hp = player.max_hp()
 		actors.add_child(player)
 		if progress.level("satchel") > 1:
@@ -289,6 +294,8 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 			rng.state = made.dice.state  # as if it had been rolled here
 		for mark in level.marks:
 			_place(mark)
+		if strata.boss == "duke" and level.evening.has_area() and daily == "" and not progress.owns("trowel"):
+			things.append({"kind": "tool", "id": "trowel", "pos": level.clear_spot(level.evening)})
 		page_found = page_found and faller != null
 		if not level.portrait.is_empty():
 			things.append({"kind": "portrait", "id": strata.boss, "pos": level.portrait.pos})
@@ -627,6 +634,7 @@ func _physics_process(delta: float) -> void:
 	_run_places(delta)
 	_run_blasts(delta)
 	_run_clouds(delta)
+	_run_raked(delta)
 	_run_truffles(delta)
 	_run_darts(delta)
 	_run_wires()
@@ -654,6 +662,12 @@ func _physics_process(delta: float) -> void:
 		if thing.kind == "portrait" and thing.pos.distance_to(player.position) < Portraits.REACH:
 			player.tell(Portraits.find(thing.id))
 			Sound.play("portrait_found")
+			things.erase(thing)
+			break
+		if thing.kind == "tool" and thing.pos.distance_to(player.position) < 40.0:
+			progress.find_tool(thing.id)
+			player.tell("%s. Nobody sells rust. It is in your shed now." % Tools.TOOLS[thing.id].name.trim_prefix("the ").capitalize())
+			Sound.play("relic_taken")
 			things.erase(thing)
 			break
 
@@ -872,6 +886,16 @@ func _run_clouds(delta: float) -> void:
 					enemy.hurt(cloud.dps * delta, Vector2.ZERO)
 
 
+## Mulch on the teeth of the rake.
+func _run_raked(delta: float) -> void:
+	for pile in piles.duplicate():
+		if pile.has("raked"):
+			pile.pos = pile.pos.move_toward(pile.raked, RAKE_SPEED * delta)
+			if pile.pos == pile.raked:
+				pile.erase("raked")
+				player.take_raked(pile)
+
+
 func _run_truffles(delta: float) -> void:
 	for truffle in truffles.duplicate():
 		truffle.left -= delta
@@ -915,7 +939,7 @@ func _run_darts(delta: float) -> void:
 			_bounce(dart, step)
 		else:
 			dart.pos += step
-		if dart.owner == player:
+		if dart.owner == player and dart.get("load", "thorn") in ["thorn", "spore"]:
 			for loom in looms:
 				if not loom.quiet and loom.pos.distance_to(dart.pos) < 44.0:
 					loom.quiet = true
@@ -931,15 +955,40 @@ func _run_darts(delta: float) -> void:
 			darts.erase(dart)
 		elif dart.owner == player:
 			for enemy in enemies.duplicate():
-				if enemy.position.distance_to(dart.pos) < enemy.stats.radius + DART_RADIUS and not enemy.get("buried"):
-					darts.erase(dart)
-					if enemy.has_method("pierce"):
+				if enemy.position.distance_to(dart.pos) < enemy.stats.radius + DART_RADIUS and not enemy.get("buried") and enemy != dart.get("passed"):
+					if dart.get("through", false):
+						dart.through = false
+						dart.passed = enemy
+					else:
+						darts.erase(dart)
+					if enemy.has_method("pierce") and dart.get("load", "thorn") in ["thorn", "spore"]:
 						enemy.pierce()
-					enemy.hurt(dart.damage * BATTED * player.power(), dart.way * 160.0, true)
+					if dart.has("load"):
+						player.wet(enemy, player.SOAKED)
+					enemy.hurt(dart.damage * BATTED * player.power(), dart.way * 160.0, not dart.has("load"))
 					break
 		elif dart.pos.distance_to(player.position) < player.RADIUS + DART_RADIUS and not player.lying:  # they fly over a corpse
 			darts.erase(dart)
 			player.hurt(dart.damage, null, dart.by)
+
+
+## What Old Wheezer takes out of the air: thorns, spores and plates are gone and returned by name, clouds only thin out.
+func breathe_in(in_horn: Callable, delta: float) -> Array[String]:
+	var caught: Array[String] = []
+	for dart in darts.duplicate():
+		if dart.owner != player and in_horn.call(dart.pos, DART_RADIUS):
+			darts.erase(dart)
+			caught.append("spore" if dart.get("spore", false) else "thorn")
+			Sound.play("spore_bounce", dart.pos)
+	for cloud in clouds:
+		if cloud.hurts == "player" and in_horn.call(cloud.pos, cloud.radius * 0.5):
+			cloud.left -= delta * HORN_CLEARS
+	return caught
+
+
+## And what comes out of it again.
+func puff_out(what: String, way: Vector2) -> void:
+	darts.append({"pos": player.position + way * 30.0, "way": way, "damage": player.spray_damage() / BATTED / player.power(), "left": PUFF_TIME, "owner": player, "by": "", "bounces": 0, "spore": what == "spore", "load": what})
 
 
 func _stops_dart(at: Vector2) -> bool:
@@ -961,7 +1010,9 @@ func _bounce(dart: Dictionary, step: Vector2) -> void:
 
 
 ## What else the shovel meets: thorns and shells fly back the way you aim, wires snap, cocoons light up, lantern caps burst.
-func swing_at(aim: Vector2, reach: float, arc: float) -> void:
+## Returns how many things it has batted.
+func swing_at(aim: Vector2, reach: float, arc: float) -> int:
+	var batted := 0
 	var in_swing := func(at: Vector2, room: float) -> bool:
 		return at.distance_to(player.position) < reach + room and absf(aim.angle_to(at - player.position)) < arc / 2.0
 	for dart in darts:
@@ -969,11 +1020,14 @@ func swing_at(aim: Vector2, reach: float, arc: float) -> void:
 			dart.owner = player
 			dart.way = aim
 			dart.left = 1.6
+			dart.through = player.can("flat_side")
+			batted += 1
 			Sound.play("thorn_batted", dart.pos)
 			shake = maxf(shake, 4.0)
 	for blast in blasts.duplicate():
-		if blast.has("from") and blast.left < SHELL_LATE and (in_swing.call(blast.pos, 26.0) or blast.pos.distance_to(player.position) < 40.0):
+		if blast.has("from") and blast.left < player.held.late and (in_swing.call(blast.pos, 26.0) or blast.pos.distance_to(player.position) < 40.0):
 			_bat_shell(blast, aim)
+			batted += 1
 	for watcher in watchers.duplicate():
 		if in_swing.call(watcher.pos, 16.0):
 			watchers.erase(watcher)
@@ -992,6 +1046,11 @@ func swing_at(aim: Vector2, reach: float, arc: float) -> void:
 			cocoon.fuse = COCOON_FUSE
 			cocoon.shovel = true
 			Sound.play("cocoon_fuse", cocoon.pos)
+	return batted
+
+
+func wire_at(at: Vector2) -> bool:
+	return wires.any(func(wire): return Geometry2D.get_closest_point_to_segment(at, wire.a, wire.b).distance_to(at) < 14.0)
 
 
 func _run_wires() -> void:
@@ -1080,6 +1139,8 @@ func _run_gourds(delta: float) -> void:
 		Sound.play("shell_land" if gourd.has("shell") else "gourd_burst", gourd.to)
 		_boom(gourd.to, GOURD_REACH, GOURD_DAMAGE, SHELL_DAZE if gourd.has("shell") else 1.8, gourd.has("shell"))
 		_break_targets(gourd.to, GOURD_REACH)
+		if gourd.get("through", false):
+			gourds.append({"from": gourd.to, "to": level.slide(gourd.to, gourd.from.direction_to(gourd.to) * SHELL_ON, 14.0), "left": GOURD_FLIGHT, "shell": true})
 		var middle := Level.tile_of(gourd.to)
 		for y in range(-2, 3):
 			for x in range(-2, 3):
@@ -1167,7 +1228,7 @@ func _bat_shell(blast: Dictionary, aim: Vector2) -> void:
 		if off < best and goal.distance_to(player.position) < BAT_REACH * 2.0:
 			best = off
 			to = goal
-	gourds.append({"from": blast.pos, "to": to, "left": GOURD_FLIGHT, "shell": true})
+	gourds.append({"from": blast.pos, "to": to, "left": GOURD_FLIGHT, "shell": true, "through": player.can("flat_side")})
 
 
 func _break_targets(at: Vector2, reach: float) -> void:
@@ -1233,7 +1294,7 @@ func plant_soil() -> void:
 func usable() -> Dictionary:
 	var best := {}
 	for thing in things:
-		if thing.kind not in ["jar", "page", "portrait"] and thing.pos.distance_to(player.position) < REACH + (12.0 if thing.kind == "thorns" else 0.0) \
+		if thing.kind not in ["jar", "page", "portrait", "tool"] and thing.pos.distance_to(player.position) < REACH + (12.0 if thing.kind == "thorns" else 0.0) \
 				and (best.is_empty() or thing.pos.distance_to(player.position) < best.pos.distance_to(player.position)):
 			best = thing
 	return best

@@ -3,6 +3,8 @@ extends RefCounted
 
 const Level := preload("res://level.gd")
 const View := preload("res://view.gd")
+const Tools := preload("res://tools.gd")
+const FOOTING := 78.0  # how far from a foe he likes to be: the reach of the shovel, and a little less
 const ACTIONS := ["left", "right", "up", "down", "aim_left", "aim_right", "aim_up", "aim_down",
 	"shovel", "spray", "scoop", "use", "throw", "dash", "play_dead"]
 const DODGE_CHANCE := 0.6  # a person does not dodge everything
@@ -50,6 +52,15 @@ static func push(prefix: String, direction: Vector2) -> void:
 			Input.action_press(prefix + side, minf(sides[side], 1.0))
 		else:
 			Input.action_release(prefix + side)
+
+
+## Puts tools out of the shed in his hands for the next grave: "rake2" is the Rake with two of its steps.
+static func shed(world: Node2D, words: PackedStringArray) -> void:
+	for word in words:
+		var id := word.rstrip("0123456789")
+		if Tools.TOOLS.has(id) and id != word:
+			world.progress.tools[id] = int(word.trim_prefix(id))
+			world.progress.carry(id)
 
 
 ## Takes any of the growths on offer.
@@ -109,7 +120,7 @@ func _bat_shell(world: Node2D) -> bool:
 			if target.distance_to(player.position) < goal.distance_to(player.position):
 				goal = target
 		push("aim_", player.position.direction_to(goal))
-		if blast.left < world.SHELL_LATE - 0.1:
+		if blast.left < player.held.late - 0.1:
 			Input.action_press("shovel")
 		goal_name = "bat a shell back"
 		return true
@@ -210,7 +221,7 @@ func _clear_the_court(world: Node2D) -> bool:
 	goal_name = "clear the court"
 	push("aim_", player.position.direction_to(count.position))
 	_scoop(world, best)
-	if count.position.distance_to(player.position) < 78.0 + count.stats.radius and not count.buried:
+	if count.position.distance_to(player.position) < player.held.reach - 32.0 + count.stats.radius and not count.buried and not (player.held.has("handle") and best.pos.distance_to(player.position) < player.scoop_reach() + 60.0):
 		Input.action_press("shovel")
 	return true
 
@@ -386,14 +397,17 @@ func _fight(world: Node2D, threats: Array) -> bool:
 		# Stand with a wall close behind and let it charge.
 		push("", -toward if gap < 300.0 else Vector2.ZERO)
 		return true
-	var reach: float = 78.0 + nearest.stats.radius
+	var reach: float = player.held.reach - 32.0 + nearest.stats.radius
 	var in_sight: bool = world.level.in_sight(player.position, nearest.position)
 	if gap < reach and in_sight:
 		Input.action_press("shovel")
 	if _tap and "gourd" in player.relics and gap > 120.0 and gap < 330.0:
 		Input.action_press("throw")
-	if gap < 190.0 and player.pack_total() > (player.pack_max() * 0.55 if plays_dead else 5.0):
+	if player.worn.has("pull"):
+		_wheeze(world, nearest)
+	elif gap < 190.0 and player.pack_total() > (player.pack_max() * 0.55 if plays_dead else 5.0):
 		Input.action_press("spray")
+	reach = minf(reach, maxf(FOOTING, player.held.get("handle", 0.0) + 60.0) + nearest.stats.radius)  # with a longer tool he stands no further off, or the duels would measure where he stands
 	if gap > reach - 14.0 or not in_sight:
 		_walk(world, nearest.position)
 	elif gap < reach - 40.0:
@@ -401,6 +415,28 @@ func _fight(world: Node2D, threats: Array) -> bool:
 	else:
 		push("", toward.orthogonal())
 	return true
+
+
+## Old Wheezer: breathes in what flies about, lies about or is half dead, between two swings, and lets go at whoever it fights.
+func _wheeze(world: Node2D, foe: Node2D) -> void:
+	var player = world.player
+	var toward: Vector2 = player.position.direction_to(foe.position)
+	if player.loads.size() >= player.worn.shots:
+		return
+	var prey := Vector2.INF
+	for list: Array in [world.darts.filter(func(dart): return dart.owner != player), world.piles]:
+		for item: Dictionary in list:
+			if item.pos.distance_to(player.position) < minf(player.spray_reach() - 20.0, prey.distance_to(player.position)) and world.level.in_sight(player.position, item.pos):
+				prey = item.pos
+	if foe.kind in player.worn.eats and foe.title == "" and foe.hp < foe.stats.hp * 0.5:
+		prey = foe.position
+	if prey == Vector2.INF or player.brimful and foe.position != prey and world.darts.is_empty():
+		return
+	Input.action_press("spray")
+	if player.shovel_cooldown > 0.05 or foe.position.distance_to(player.position) > player.held.reach - 32.0 + foe.stats.radius:
+		push("aim_", player.position.direction_to(prey))
+	else:
+		push("aim_", toward)
 
 
 ## Looks round for something to do four times a second, and acts on it every tick.

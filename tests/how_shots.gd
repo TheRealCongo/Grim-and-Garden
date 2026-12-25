@@ -22,7 +22,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var words := OS.get_cmdline_user_args()
 	folder = words[0]
-	for id: String in (words.slice(1) if words.size() > 1 else ["shovel", "dash", "dead", "scoop", "spray", "compost", "growths", "relics", "seeds", "seals", "gate", "crack", "thorns", "turn"]):
+	for id: String in (words.slice(1) if words.size() > 1 else ["shovel", "dash", "dead", "scoop", "spray", "compost", "growths", "relics", "seeds", "shed", "seals", "gate", "crack", "thorns", "turn"]):
 		seed(5)
 		await call("_" + id)
 		Bot.release_all()
@@ -221,7 +221,7 @@ func _relics() -> void:
 func _seeds() -> void:
 	var progress = load("res://progress.gd").new()
 	progress.path = ""
-	progress.seeds = 14
+	progress.seeds = 28  # so that the shovel is the first he can pay
 	progress.bought = {"coat": 1, "corpse": 2}
 	var bench: Control = load("res://ui/bench.gd").new(progress, "", false)
 	root.add_child(bench)
@@ -229,6 +229,21 @@ func _seeds() -> void:
 		await process_frame
 	await _snap("seeds", Vector2(300, 170), 560)
 	bench.free()
+
+
+func _shed() -> void:
+	var progress = load("res://progress.gd").new()
+	progress.path = ""
+	progress.seeds = 14
+	progress.tools = {"rake": 1}
+	progress.carried = {"hand": "rake"}
+	Ledger._counts.fooled = 23
+	var shed: Control = load("res://ui/shed.gd").new(progress)
+	root.add_child(shed)
+	for i in 80:
+		await process_frame
+	await _snap("shed", Vector2(325, 268), 600)
+	shed.free()
 
 
 func _stand_at(type: String, off: Vector2) -> Dictionary:

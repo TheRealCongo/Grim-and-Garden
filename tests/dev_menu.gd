@@ -11,6 +11,7 @@ const Progress := preload("res://progress.gd")
 const World := preload("res://world.gd")
 const Title := preload("res://ui/title.gd")
 const Sprouting := preload("res://ui/sprouting.gd")
+const Tools := preload("res://tools.gd")
 
 var folder := ""
 var passed := 0
@@ -150,6 +151,26 @@ func _what_you_carry() -> void:
 	await click("growths_none")
 	check(player.synergies.is_empty() and world().threat == 0, "nothing left")
 	await click("bench_none")
+	for id: String in Tools.TOOLS:
+		var place: String = Tools.TOOLS[id].place
+		if id not in [player.held.id, player.worn.id]:
+			await click("tool_" + id)
+		check(id in [player.held.id, player.worn.id] and world().progress.carries(place) == id, "he carries " + id)
+		for step in range(1, Tools.TOOLS[id].steps.size() + 1) + [0]:
+			await click("tool_" + id)
+			var tool: Dictionary = player.held if place == "hand" else player.worn
+			check(world().progress.steps(id) == step and tool.can.size() == step, "%s with %d steps" % [id, step])
+	await click("tool_rake")
+	await click("tool_rake")
+	await click("tool_rake", MOUSE_BUTTON_RIGHT)
+	check(player.held.id == "rake" and player.held.can.is_empty(), "the right button takes a step away again")
+	await picture("tools")
+	await key(KEY_QUOTELEFT)
+	await wait(0.3)
+	await picture("tools_on_him")
+	await key(KEY_QUOTELEFT)
+	await click("tool_shovel")
+	await click("tool_sprayer")
 	await key(KEY_QUOTELEFT)
 
 

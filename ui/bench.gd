@@ -13,6 +13,8 @@ const Tag := preload("res://ui/tag.gd")
 const Difficulty := preload("res://ui/difficulty.gd")
 const LedgerBook := preload("res://ui/ledger_book.gd")
 const Wardrobe := preload("res://ui/wardrobe.gd")
+const Shed := preload("res://ui/shed.gd")
+const Tools := preload("res://tools.gd")
 const Ledger := preload("res://ledger.gd")
 const Content := preload("res://content.gd")
 const Progress := preload("res://progress.gd")
@@ -27,8 +29,9 @@ var waiting := false  # a run is still going, so nothing may be bought
 var wares := []
 var digger: Dig = null  # only after a run
 var back: Plank
-var ledger := Tag.new("The Ledger", Rect2(948, 470, 146, 46), 0.015)
-var wardrobe := Tag.new("The Wardrobe", Rect2(1100, 470, 154, 46), -0.02)
+var shed: Tag = null  # after a run; in the Greenhouse it stands next to the bench
+var ledger := Tag.new("The Ledger", Rect2(944, 512, 150, 46), 0.015)
+var wardrobe := Tag.new("The Wardrobe", Rect2(1102, 464, 154, 46), -0.02)
 var shelves: Tag = null  # to the hardcore shelves and back; only from the title, and only once there are some
 var picked: Control  # what the writing below is about
 var _seeds: Array[Dictionary] = []  # on their way from the jar to the shelf
@@ -59,6 +62,9 @@ func _ready() -> void:
 		digger = Dig.new(progress, "Dig a new Grave", Rect2(944, 126, 312, 334), -0.012)
 		digger.dug.connect(func(): Difficulty.ask(self, progress, dig.emit))
 		add_child(digger)
+		shed = Tag.new("The Tool Shed", Rect2(944, 464, 150, 46), -0.015)
+		shed.pressed.connect(func(): Ink.go_into(self, Shed.new(progress, waiting, true)))
+		add_child(shed)
 	else:
 		for tag: Tag in [ledger, wardrobe]:
 			tag.position = Vector2(964, 352 if tag == ledger else 418)
@@ -73,7 +79,7 @@ func _ready() -> void:
 		shelves.pressed.connect(_change_shelves)
 		add_child(shelves)
 		_name_shelves()
-	back = Plank.new("Back", Rect2(1096, 526, 152, 54) if last != "" else Rect2(1034, 492, 202, 62), 0.03)
+	back = Plank.new("Back", Rect2(1104, 512, 150, 48) if last != "" else Rect2(1034, 492, 202, 62), 0.03)
 	back.pressed.connect(leave.emit)
 	add_child(back)
 	_over.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -83,6 +89,11 @@ func _ready() -> void:
 	if digger == null:  # from the shelves to what lies beside them
 		wares[3].focus_neighbor_right = wares[3].get_path_to(ledger)
 		wares[7].focus_neighbor_right = wares[7].get_path_to(wardrobe)
+	else:  # the group below the way down: [left, up, right, down]
+		for lead: Array in [[digger, null, null, null, shed], [shed, wares[7], digger, wardrobe, ledger], [wardrobe, shed, digger, wardrobe, back], [ledger, wares[7], shed, back, ledger], [back, ledger, wardrobe, back, back], [wares[7], null, null, shed, null]]:
+			for side in 4:
+				if lead[side + 1] != null:
+					lead[0].set_focus_neighbor(side, lead[0].get_path_to(lead[side + 1]))
 	var affordable := wares.filter(func(ware): return can_buy(ware.id))
 	picked = affordable[0] if not affordable.is_empty() and not waiting else digger if digger != null else wares[0]
 	picked.grab_focus()
@@ -205,8 +216,8 @@ func _draw() -> void:
 	var beside := JAR.x + 110.0 + Ink.width(str(roundi(_shown_seeds)), 60, Ink.tall)
 	Ink.write(self, "heirloom", Vector2(beside, 66), 21, Ink.BONE)
 	Ink.write(self, "seeds", Vector2(beside, 88), 21, Ink.BONE)
-	Ink.write(self, "dig", Vector2(946 + Ink.hint(self, "restart", Vector2(938, 552), 29), 559), 20, Ink.BONE)
-	Ink.hint(self, "back", Vector2(1040, 552), 29)
+	Ink.write(self, "dig", Vector2(968 + Ink.hint(self, "restart", Vector2(960, 580), 27), 587), 20, Ink.BONE)
+	Ink.write(self, "back", Vector2(1128 + Ink.hint(self, "back", Vector2(1120, 580), 27), 587), 20, Ink.BONE)
 	_draw_bar()
 
 
@@ -263,6 +274,9 @@ func _draw_bar() -> void:
 	elif picked is Tag:
 		title = "The Ledger" if picked == ledger else "The Wardrobe" if picked == wardrobe else "Other shelves"
 		text = "Everything you have ever done down there, in ink" if picked == ledger else "%d of %d pieces are yours" % [Ledger.TREATS.keys().filter(Ledger.has).size(), Ledger.TREATS.size()] if picked == wardrobe else "Hardcore keeps its seeds and upgrades apart from the rest"
+		if picked == shed:
+			title = "The Tool Shed"
+			text = "%s and %s go with you into the next grave" % [Tools.TOOLS[progress.carries("hand")].name.capitalize(), Tools.TOOLS[progress.carries("back")].name]
 		button = "Open" if picked != shelves else "Change"
 	else:
 		title = "Enough for today"

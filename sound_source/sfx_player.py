@@ -99,3 +99,31 @@ def _(r, k):
     sigh = throat(r, 1.1, [(0, 122), (.15, 128), (1, 58)], ["ah", "uh", "oo", "mm"], 1.05, .25, .15, shape=((0, 0), (.1, 1), (.5, .6), (1, 0)))
     y = mix(3.3, (0, thud(140, 55, .5, 26, 10), 2), (0, sigh, -2), (.95, creak(r, .5, [14, 26, 44], 1.4), -9), (1.45, lid, 3), (1.8, crumbs(r, .4, 60, 500, 3000), -3), (2.15, crumbs(r, .35, 50, 500, 2600), -6))
     return y
+
+
+BREATH = (.20, .45)                                       # how long one breath takes to come and to go, and when the game asks for the next one
+
+
+@sound("wheeze", 7, db=-20, vol=-2, voices=3, pitch=.015, when="Old Wheezer breathes in; repeat every 0.45 s while the button is held: each take fades in exactly as the one before fades out", room_=(.06, .2))
+def _(r, k):
+    d = sum(BREATH); n = int(d * SR); t = np.arange(n) / SR
+    flap = 1 + .22 * np.clip(slow_noise(r, n, 19), -1.5, 2) + .12 * sway(11, n, r)                    # the leather gives and tightens
+    own = 1 + .05 * np.sin(2.4 * k)                                                                    # the hose is never bent quite the same
+    pipe = tf_noise(r, d, lambda q, f: bump(f, own * 520, .20) + .70 * bump(f, own * 1240, .13) + .22 * bump(f, own * 2650, .16) + .05 * bump(f, 1500, 1.2))[:n] * flap
+    snore = throat(r, d, [(0, 62), (.5, 70), (1, 66)], ["rr", "uh"], 1.5, .22, .8, 21, shape=((0, 1), (1, 1)))[:n]
+    lid = ticks(r, d, np.sort(r.uniform(.05, .55, 3 + k % 3)), 520, 980, .022, .5)                    # the coffin lid does not quite close
+    parts = [(0, pipe, 0), (0, snore, -2), (0, lid, -7), (0, creak(r, d, r.uniform(14, 34, 3), 1.2), -10)]
+    if k % 7 in (1, 4, 6):                                                                             # and one bronchus is of its own opinion
+        m = int(.30 * SR); f = glide(r, m, [(0, 880 + 90 * k), (.6, 1010 + 90 * k), (1, 960 + 90 * k)], .02, .012)
+        parts.append((r.uniform(.1, .2), env(hum(f, .9, r) * np.clip(1 + .5 * slow_noise(r, m, 24), 0, 2), (0, 0), (.35, 1), (.6, .8), (1, 0)), -10))
+    y = mix(d, *parts)[:n]; a, at = BREATH
+    return y * np.sin(np.pi / 2 * np.clip(t / a, 0, 1)) * np.cos(np.pi / 2 * np.clip((t - at) / a, 0, 1))
+
+
+@sound("wheeze_puff", 3, vol=-3, voices=1, when="Old Wheezer coughs out what he had in the horn", room_=(.16, .35))
+def _(r, k):
+    f = (174, 156, 185)[k]; d = (.24, .28, .21)[k]
+    toot = env(reed(r, glide(r, int(d * SR), [(0, f * .86), (.2, f), (.65, f * .92), (1, f * .55)], .02, .015), d, .95, .15), (0, .3), (.08, 1), (.6, .8), (1, 0))
+    cough = throat(r, .17, [(0, 118), (.25, 150), (1, 74)], ["uh", "ah", "mm"], 1.3, .55, .8, 26, shape=((0, 0), (.06, 1), (.4, .6), (1, 0)))
+    return mix(.8, (0, cough, -4), (.012, toot, 3), (0, thud(150, 70, .12, 40, 26), -5), (.01, air(r, .34, [(0, 1700), (1, 480)], .6, (0, 0), (.06, 1), (.3, .5), (1, 0)), -11),
+               (d + .06, ticks(r, .16, [0, .045, .10], 520, 900, .025, .5), -7), (.10, crumbs(r, .3, 14, 1200, 4200), -15))

@@ -534,6 +534,8 @@ func _run() -> void:
 		twice += int(take == last)
 		last = take
 	check(twice == 0, "no take twice in a row")
+	var wheeze: Dictionary = Sound.list.wheeze
+	check(wheeze.seconds > 0.45 + 0.2 and wheeze.seconds < 0.45 * wheeze.max_at_once and wheeze.takes.size() > 4, "Old Wheezer's next breath begins before the last one is over, and cuts none short")
 	var ticks := range(4).map(func(_i): return Sound._hub._choose("clock_tick", Sound.list.clock_tick))
 	check(ticks == [0, 1, 0, 1], "tick and tock take turns %s" % str(ticks))
 
@@ -642,7 +644,7 @@ func _run() -> void:
 		expect("what follow() hears in world %d" % (strata + 1), world, [
 			[func(): world.player.lying = true, "play_dead"], [func(): world.player.lying = false, "get_up"], [func(): world.player.bloated = true, "satchel_full"],
 			[func(): world.player.dash_left = 0.1, "dash"], [func(): world.player.mutations.append("claw"), "sprout"], [func(): world.seals += 1, "wax_seal"],
-			[func(): world.player.spraying = true, "spray"], [func(): world.banner = "Somewhere new", "place_found"],
+			[func(): world.player.spraying = true, "spray"], [func(): world.player.breathing = true, "wheeze"], [func(): world.banner = "Somewhere new", "place_found"],
 			[func(): world.level.places[1].state = "open", "seal_stone"],
 			[func(): world.level.set_tile(world.level.places[1].doors[0], Level.FLOOR), "gate_open"],
 			[func(): world.gerald.mode = "lie", "gerald_saucer"], [func(): world.gerald._switch("offended"), "gerald_hat_pops_off"], [func(): world.gerald.clock = 1.0, "gerald_hm"],

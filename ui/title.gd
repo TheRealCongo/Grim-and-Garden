@@ -213,6 +213,7 @@ func _close(from: String) -> void:
 
 
 func _dress() -> void:
+	Outfit.tools = {"hand": progress.carries("hand"), "back": progress.carries("back")}
 	for id in outfit:
 		Ink.forget(id)
 	outfit = Outfit.layers(JSON.parse_string(FileAccess.get_file_as_string("res://art/sprites.json")).characters)

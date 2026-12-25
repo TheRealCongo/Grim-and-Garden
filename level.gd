@@ -593,8 +593,8 @@ func _dig_evening() -> void:
 			return
 
 
-## A square room, trees that are sticks with a circle on top, and one to three turnips. Nothing to take: it is only to be
-## looked at. The way in from its mouth stays clear.
+## A square room, trees that are sticks with a circle on top, and one to three turnips. It is to be looked at, and in the first
+## world the Rusty Trowel lies in it (world.gd). The way in from its mouth stays clear.
 func _fill_evening(rng: RandomNumberGenerator, index: int, reach: int) -> void:
 	var centre := tile_of(places[index].pos)
 	var out: Vector2i = mouths[index][1]
@@ -819,6 +819,18 @@ func _clear_stubs() -> void:
 				_put(tile, FLOOR)
 			else:
 				_stand(tile, "rock")
+
+
+## The tile of an area nearest to its middle that no tree stands on or in front of.
+func clear_spot(area: Rect2i) -> Vector2:
+	var tiles: Array[Vector2i] = []
+	for x in range(area.position.x, area.end.x):
+		for y in range(area.position.y, area.end.y):
+			if range(4).all(func(i): return tile_at(Vector2i(x + i, y + i)) != TREE and tile_at(Vector2i(x + i + 1, y + i)) != TREE and tile_at(Vector2i(x + i, y + i + 1)) != TREE) and tile_at(Vector2i(x, y)) == FLOOR:
+				tiles.append(Vector2i(x, y))
+	var centre := area.get_center()
+	tiles.sort_custom(func(a, b): return a.distance_squared_to(centre) < b.distance_squared_to(centre) or a.distance_squared_to(centre) == b.distance_squared_to(centre) and a < b)
+	return middle(tiles[0] if not tiles.is_empty() else centre)
 
 
 func _stand(tile: Vector2i, prop: String) -> void:

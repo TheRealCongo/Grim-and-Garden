@@ -10,6 +10,7 @@ const UpdateCard := preload("res://ui/update_card.gd")
 const Updater := preload("res://updater.gd")
 const BOOKS := "user://test_post_ledger.json"
 const Letters := preload("res://ui/letters.gd")
+const Tools := preload("res://tools.gd")
 const TEXT := "I hit @Gerald and he said: https://nothing.example"
 
 var relay := ""
@@ -443,6 +444,11 @@ func _changes(paper: Control) -> void:
 		check(printed.changes.any(func(entry): return entry.version == issue.version and not entry.has("waiting")), issue.version + " has its list")
 	var waiting: Array = printed.changes.filter(func(entry): return entry.has("waiting"))
 	check(waiting.size() <= 1 and (waiting.is_empty() or printed.changes[0] == waiting[0]), "at most one is still being made, and lies on top")
+	for entry: Dictionary in printed.changes:
+		for section: Dictionary in entry.sections.filter(func(it): return it.title == "Tool shed"):
+			for id: String in Tools.TOOLS:
+				var line: String = section.lines.filter(func(it): return it.begins_with(Tools.TOOLS[id].name.trim_prefix("the ") + ":"))[0]
+				check(Tools.TOOLS[id].steps.all(func(step): return "(%d" % step.seeds in line) and (id in Tools.FIRST.values() or "%d damage" % Tools.TOOLS[id].damage in line), "the list and the shed agree about " + id)
 	while not paper.buttons.back.disabled:
 		await click(middle(paper.buttons.back))
 	var shown := []

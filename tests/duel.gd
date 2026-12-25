@@ -1,8 +1,9 @@
 extends SceneTree
 ## Only the last fight, over and over, so that a boss can be tuned without playing whole runs. Headless:
-##   godot --headless --fixed-fps 60 --path . -s tests/duel.gd -- <first seed> <fights> <strata> <seeds spent> <growths> <relics> [fallen] [shovel] [trace] [endless] [half] [walk]
+##   godot --headless --fixed-fps 60 --path . -s tests/duel.gd -- <first seed> <fights> <strata> <seeds spent> <growths> <relics> [fallen] [shovel] [trace] [endless] [half] [walk] [<tool><steps>]
 ## Growths and relics are drawn at random, health is full, the pack holds 40. shovel: no spraying at all.
 ## endless: a minute in which nobody dies, to count the blows that land. half: from his second half. walk: no dash, no playing dead.
+## rake2, wheezer0: with that tool out of the shed and so many of its steps.
 
 const Bot := preload("res://tests/bot.gd")
 const Content := preload("res://content.gd")
@@ -30,6 +31,8 @@ func _run() -> void:
 	var blows := 0
 	var endless := "endless" in words
 	var fights := 0.0
+	var dealt := 0.0
+	var fought := 0.0
 	for fight in int(words[1]):
 		if Time.get_ticks_msec() > 55000:  # no run is to take much longer than a minute
 			break
@@ -43,6 +46,7 @@ func _run() -> void:
 			options.sort_custom(func(a, b): return world.progress.price(a) < world.progress.price(b))
 			if options.is_empty() or not world.progress.buy(options[0]):
 				break
+		Bot.shed(world, words)
 		world.progress.strata = strata
 		world.descended = strata if "fallen" in words else 0
 		world.start(int(words[0]) + fight)
@@ -80,11 +84,14 @@ func _run() -> void:
 			bot.step(world)
 			if "shovel" in words:
 				Input.action_release("spray")
+			var before: float = world.boss.hp
 			await physics_frame
 			time += 1.0 / 60.0
 			if not is_instance_valid(world.boss):
 				continue
 			var mode: String = world.boss.mode
+			dealt += maxf(before - world.boss.hp, 0.0)
+			fought += 1.0 / 60.0
 			halves[int(world.boss.broken)].seconds += 1.0 / 60.0
 			goals[bot.goal_name] = goals.get(bot.goal_name, 0.0) + 1.0 / 60.0
 			_watch(world, circles)
@@ -113,6 +120,7 @@ func _run() -> void:
 			list[mode] = roundi(list[mode] / fights)
 	print("won %d of %d in %s s | boss left %s %% | healed %d | damage while he does: %s | seconds: %s" % [won.size(), fights, won, lost, gained / fights, harm, modes])
 	print("first half: %d harm in %d s, second half: %d harm in %d s | blows that landed: %.1f a fight" % [halves[0].harm / fights, halves[0].seconds / fights, halves[1].harm / fights, halves[1].seconds / fights, blows / fights])
+	print("damage to the boss: %d a minute, over %d s" % [dealt / fought * 60.0, fought])
 	print("circles round you %s | the bot's seconds: %s" % [circles, goals])
 	Bot.release_all()
 	quit()

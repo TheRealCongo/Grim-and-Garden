@@ -5,6 +5,9 @@ const Content := preload("res://content.gd")
 const Ledger := preload("res://ledger.gd")
 const Sound := preload("res://sound.gd")
 
+const BRAKE := 1400.0  # how fast a push wears off
+const TRIP := 25.0  # whoever is raked in further than this stumbles
+const TRIP_TIME := 0.2
 const LOCK_TIME := 0.18  # a rush stops tracking you this long before it starts
 const NOTICE_TIME := 0.35
 const BURN := 15.0  # per second
@@ -15,6 +18,7 @@ const RECOVER_TIME := 0.7
 const DAZE_TIME := 2.2  # after charging into a wall
 const IDLE_SPEED := 0.45
 const SPRAY_SLOW := 0.5
+const LOCKJAW := 0.75  # how fast a bleeding one winds up
 const HARDER := {"hp": 0.25, "damage": 0.12}  # for every step of the world's threat
 const OVERGROWN := 0.2  # share of them, from the second step on
 const SHELL := 0.3  # damage a beetle takes unless dazed
@@ -57,12 +61,15 @@ var slow_left := 0.0
 var soaked := 0.0  # seconds of spray it has had, until it is dry again
 var burn_left := 0.0
 var dug_left := 0.0  # since a dash last went through it
+var bleed_left := 0.0
+var bleed := 0.0  # per second
+var chill := 0.0  # seconds of cold mulch it has had while winding up
 var poison_left := 0.0
 var poison := 8.0  # per second
 var hard := 0  # how many steps harder it is than its kind
 var flash_left := 0.0
 var seeping := false  # what hurts it now is no blow but something in the wound: no flash and no sound
-var only_shovel := true  # nothing but the shovel, and what it bats back, has hurt it
+var only_shovel := true  # nothing but the Shovel, and what it bats back, has hurt it: no other tool, however alike
 var act := "attack"  # the move to show while act_left runs
 var act_left := 0.0
 var target := Vector2.ZERO
@@ -133,7 +140,7 @@ func _physics_process(delta: float) -> void:
 		_rush(delta)
 		return
 	if windup_left > 0.0:
-		windup_left -= delta
+		windup_left -= delta * (LOCKJAW if bleed_left > 0.0 and world.player.can("lockjaw") else 1.0)
 		if windup_left > LOCK_TIME:
 			rush_direction = position.direction_to(last_known)
 		if windup_left <= 0.0:
@@ -172,8 +179,9 @@ func _tick(delta: float) -> bool:
 	slow_left = maxf(slow_left - delta, 0.0)
 	dug_left = maxf(dug_left - delta, 0.0)
 	soaked = soaked if slow_left > 0.0 else 0.0
+	chill = chill if slow_left > 0.0 else 0.0
 	act_left = maxf(act_left - delta, 0.0)
-	push = push.move_toward(Vector2.ZERO, 1400.0 * delta)
+	push = push.move_toward(Vector2.ZERO, BRAKE * delta)
 	if push != Vector2.ZERO:
 		_move(push * delta)
 	if poison_left > 0.0:
@@ -185,6 +193,11 @@ func _tick(delta: float) -> bool:
 		burn_left -= delta
 		seeping = true
 		hurt(BURN * world.player.power() * delta, Vector2.ZERO)
+		seeping = false
+	if bleed_left > 0.0:
+		bleed_left -= delta
+		seeping = true
+		hurt(bleed * world.player.power() * delta, Vector2.ZERO)
 		seeping = false
 	return hp > 0.0
 
@@ -206,6 +219,29 @@ func lie_flat(down: bool) -> void:
 		recover_left = maxf(recover_left, ACT_TIME)
 
 
+## Too large, or too important, to be pulled about.
+func is_heavy() -> bool:
+	return self == world.boss or title != ""
+
+
+## Not even a rake moves it.
+func stands_firm() -> bool:
+	return is_heavy() or stats.steady < 0.1
+
+
+## The rake has it: it comes so far towards `to` and trips over its own feet. What it was about to do, it does not.
+func drag(to: Vector2, far: float) -> void:
+	push = Vector2.ZERO
+	far *= minf(stats.steady * 2.0, 1.0)  # a beetle hardly moves
+	if hp <= 0.0 or stands_firm() or far < 1.0:
+		return
+	push = position.direction_to(to) * sqrt(2.0 * BRAKE * far)
+	if far > TRIP:
+		windup_left = 0.0
+		rush_left = 0.0
+		recover_left = maxf(recover_left, TRIP_TIME)
+
+
 func daze(time: float) -> void:
 	dazed = true
 	under = false
@@ -223,7 +259,7 @@ func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 		man.hurt(amount, knock, shovel)
 		man.seeping = false
 		return
-	only_shovel = only_shovel and (shovel or amount == 0.0)  # the puff of a burst is a cloud that does nothing
+	only_shovel = only_shovel and (shovel and world.player.held.id == "shovel" or amount == 0.0)  # the puff of a burst is a cloud that does nothing
 	hp -= amount * (SHELL if kind == "beetle" and not dazed else COFFIN if shielded(world.player.position) else 1.0)
 	if not seeping:
 		flash_left = 0.1

@@ -12,10 +12,12 @@ const SOIL := Color(0.52, 0.37, 0.32)
 const DUST := Color(0.86, 0.78, 0.70)
 const SPARK := Color(1.0, 0.95, 0.80)
 const DEEP := 84.0  # how far in from its edge the stroke reaches
-const STEPS := 15  # pieces it is made of
+const STEPS := 48  # pieces it is made of: enough for a cut that goes all the way round
 const BLADE := [[1.0, 3], [2.5, 4], [5.0, 5], [8.5, 6], [12.0, 7], [15.0, 8]]  # up to which step of the game which picture of the pose is shown
 const HELD := 0.05  # so long the picture of a blow that lands stands still. The game does not
 const STROKE_TIME := 0.18
+const TINES := 5
+const WIND := 34.0  # streaks a second into the horn of Old Wheezer
 const HAND := 36.0  # how high he holds the nozzle
 const FLIGHT := 0.2
 const STREAM := 78.0  # drops a second
@@ -63,7 +65,7 @@ var _stains := []  # [last fed, born, cell, where, size, colour, turned]
 var _smokes := []  # what puffs up behind a new heap: [born, where, high, size, colour, turned]
 var _behind := 0.0  # the depth of what flies behind whoever is sprayed
 var _passing := false  # and whether there is any
-var _stroke := []  # the swing that is shown: [born, way, held]
+var _stroke := []  # the swing that is shown: [born, way, held, reach, arc, whether it pulls]
 var _places := PackedVector2Array()  # of the stroke in its picture
 var _order := PackedInt32Array()
 var _cooldown := INF
@@ -121,7 +123,7 @@ func follow(delta: float) -> void:
 		if began and hp < before - 1.0:
 			_strike(enemy, landed)
 			landed += 1
-		elif player.spraying and absf(player.aim.angle_to(enemy.position - player.position)) <= player.SPRAY_ARC / 2.0:
+		elif player.spraying and absf(player.aim.angle_to(enemy.position - player.position)) <= player.spray_arc() / 2.0:
 			_wet[enemy] = now
 			sprayed.append(enemy)
 		if hp <= 0.0:
@@ -141,12 +143,14 @@ func follow(delta: float) -> void:
 		elif now - blows[enemy][0] < HELD + 0.07:
 			_hold(enemy)
 	if began:
-		_stroke = [now, player.facing, HELD if landed > 0 else 0.0]
+		_stroke = [now, player.swung.way, HELD if landed > 0 else 0.0, player.swung.reach, player.swung.arc, player.held.has("drag")]
 		_throw_soil(player)
 	if player.spraying:
 		_squirt(player, sprayed, delta)
 	else:
 		_began = -1.0
+	if player.breathing:
+		_draw_wind(player, delta)
 	_passing = false
 	for i in range(_flying.size() - 1, -1, -1):
 		var thing := _flying[i]
@@ -248,15 +252,22 @@ func _burst_open(ghost: Dictionary) -> void:
 
 
 func _throw_soil(player: Node2D) -> void:
-	var half: float = player.SHOVEL_ARC / 2.0
+	var half: float = _stroke[4] / 2.0
+	var far: float = _stroke[3] / 110.0
+	if _stroke[5]:  # raked towards him
+		for i in 8:
+			var side: Vector2 = _stroke[1].rotated(_dice.randf_range(-half, half))
+			var from: Vector2 = player.position + side * _stroke[3] * _dice.randf_range(0.55, 0.95)
+			_throw(_some(CLODS), from, player.position + side * _dice.randf_range(34.0, 60.0), 4.0, _dice.randf_range(10.0, 26.0), _dice.randf_range(0.18, 0.3), _dice.randf_range(14.0, 24.0), SOIL, 10.0)
+		return
 	for i in 8:  # torn off along the way of the blade: later ones go further round
-		var side: Vector2 = player.facing.rotated(lerpf(half * 0.7, -half, (i + _dice.randf()) / 8.0 * 0.82))
-		var from: Vector2 = player.position + side * _dice.randf_range(58.0, 96.0)
+		var side: Vector2 = _stroke[1].rotated(lerpf(half * 0.7, -half, (i + _dice.randf()) / 8.0 * 0.82))
+		var from: Vector2 = player.position + side * _dice.randf_range(58.0, 96.0) * far
 		var to := from + side.rotated(-0.9) * _dice.randf_range(30.0, 78.0)
 		_throw(_some(CLODS), from, to, 6.0, _dice.randf_range(16.0, 42.0), _dice.randf_range(0.24, 0.42), _dice.randf_range(14.0, 27.0), SOIL, 10.0)
-	var last: Vector2 = player.facing.rotated(-half * 0.94)
+	var last: Vector2 = _stroke[1].rotated(-half * 0.94)
 	for i in 2:
-		_bursts.append([view.clock + 0.06 + i * 0.03, PUFFS, 0.055, player.position + last * (100.0 - i * 26.0), 3.0, 34.0 - i * 10.0, DUST, 0.0, false, false])
+		_bursts.append([view.clock + 0.06 + i * 0.03, PUFFS, 0.055, player.position + last * (100.0 - i * 26.0) * far, 3.0, 34.0 - i * 10.0, DUST, 0.0, false, false])
 
 
 ## What is in the jar, as a colour: every drop is of one kind of mulch, as many of each as there is of it.
@@ -291,10 +302,22 @@ func _squirt(player: Node2D, targets: Array[Node2D], delta: float) -> void:
 		_owed -= 1.0
 
 
+## Streaks of air, from where the horn still reaches to its mouth. What it carries flies in by itself.
+func _draw_wind(player: Node2D, delta: float) -> void:
+	_beside = _around(player)
+	_owed += delta * WIND
+	while _owed >= 1.0:
+		_owed -= 1.0
+		var side: Vector2 = player.aim.rotated(_dice.randf_range(-0.5, 0.5) * player.spray_arc())
+		var gap: float = player.spray_reach() * _dice.randf_range(0.45, 1.0)
+		var thing := _throw(_some(DROPS), player.position + side * gap, player.position + player.aim * 35.0, _dice.randf_range(4.0, 44.0), 4.0, 0.12 + gap / 900.0, _dice.randf_range(20.0, 38.0), Color(DUST, 0.55))
+		thing.low = HAND
+
+
 func _emit(player: Node2D, targets: Array[Node2D], ago: float) -> void:
 	var from: Vector2 = player.position + player.aim * 22.0
 	var gap: float = sqrt(_dice.randf_range(0.07, 1.0)) * player.spray_reach()
-	var to: Vector2 = player.position + player.aim.rotated(_dice.randf_range(-0.5, 0.5) * player.SPRAY_ARC) * gap
+	var to: Vector2 = player.position + player.aim.rotated(_dice.randf_range(-0.5, 0.5) * player.spray_arc()) * gap
 	var lands := "ground"
 	var low := 0.0
 	var behind := not targets.is_empty()  # what is meant for the ground flies past behind them: they stay in full view
@@ -419,7 +442,7 @@ func gather(standing: Array) -> void:
 	if _flying.is_empty() and _bursts.is_empty() and not player.spraying:
 		return
 	var here: Vector2 = view._shown(player)
-	var way: Vector2 = player.aim * player.spray_reach() if player.spraying or _stroke.is_empty() else _stroke[1] * player.SHOVEL_REACH
+	var way: Vector2 = player.aim * player.spray_reach() if player.spraying or player.breathing or _stroke.is_empty() else _stroke[1] * _stroke[3]
 	var seen: Vector2 = view.iso(way)
 	var away := seen.y < -0.36 * seen.length()  # up on the screen: he stands in front of it
 	standing.append([view._depth(here) - 1.0 if away else view._depth(here + way) + 60.0, _draw_things, false])
@@ -445,12 +468,22 @@ func draw_ground() -> void:
 	var player: Node2D = view.world.player
 	if player.spraying:
 		view.draw_colored_polygon(spray_area(player), Color(_main_color(), 0.22))
+	elif player.breathing:
+		view.draw_colored_polygon(spray_area(player), Color(DUST, 0.16))
+	if player.risen_left > 0.0 and not player.lying:  # the next cut goes all the way round: so far
+		view.draw_arc(view._shown(player), player.held.reach, 0, TAU, 64, Color(METAL, 0.35 + 0.25 * sin(now * 16.0)), 4.0)
 	var age := _stroke_age()
 	if age >= 0.0:
 		var at: Vector2 = view._shown(player)
 		if age < 0.09:
-			view.draw_colored_polygon(_wedge(at, _stroke[1], 0.0, player.SHOVEL_REACH, player.SHOVEL_ARC), Color(METAL, 0.20 * (1.0 - age / 0.12)))
-		RenderingServer.canvas_item_add_triangle_array(view.get_canvas_item(), _order, stroke_strip(at, age, player), PackedColorArray([METAL]), _places, PackedInt32Array(), PackedFloat32Array(), STROKE.get_rid())
+			var glow := Color(METAL, 0.20 * (1.0 - age / 0.12))
+			if _stroke[4] >= TAU:  # a wedge that goes all the way round cannot be drawn
+				view.draw_circle(at, _stroke[3], glow)
+			else:
+				view.draw_colored_polygon(_wedge(at, _stroke[1], 0.0, _stroke[3], _stroke[4]), glow)
+		RenderingServer.canvas_item_add_triangle_array(view.get_canvas_item(), _order, stroke_strip(at, age), PackedColorArray([METAL]), _places, PackedInt32Array(), PackedFloat32Array(), STROKE.get_rid())
+		if _stroke[5]:
+			_draw_tines(at, age)
 
 
 func _main_color() -> Color:
@@ -463,7 +496,7 @@ func _main_color() -> Color:
 
 ## Where the spray hurts, as it is shown.
 func spray_area(player: Node2D) -> PackedVector2Array:
-	return _wedge(view._shown(player), player.aim, 22.0, player.spray_reach(), player.SPRAY_ARC)
+	return _wedge(view._shown(player), player.aim, 22.0, player.spray_reach(), player.spray_arc())
 
 
 func _wedge(at: Vector2, way: Vector2, near: float, reach: float, arc: float) -> PackedVector2Array:
@@ -483,19 +516,39 @@ func _stroke_age() -> float:
 	return age if age < STROKE_TIME else -1.0
 
 
-## A strip bent round him, its outer and its inner edge in turns. The outer one is exactly how far the shovel reaches.
-func stroke_strip(at: Vector2, age: float, player: Node2D) -> PackedVector2Array:
-	var half: float = player.SHOVEL_ARC / 2.0
+## A strip bent round him, its outer and its inner edge in turns. The outer one is exactly how far the tool reaches.
+## The rake's is there all at once, and then comes in towards him.
+func stroke_strip(at: Vector2, age: float) -> PackedVector2Array:
+	var half: float = _stroke[4] / 2.0
 	var lead := minf(0.5 + age / TICK * 0.27, 1.0)
 	var tail := pow(clampf((age - 0.055) / (STROKE_TIME - 0.055), 0.0, 1.0), 1.4) * 0.97
-	var reach: float = player.SHOVEL_REACH
-	var deep := DEEP * (1.0 - 0.65 * tail)
+	var reach: float = _stroke[3]
+	var deep := minf(DEEP, reach * 0.8) * (1.0 - 0.65 * tail)
+	if _stroke[5]:
+		reach = _raked_to(age)
+		deep = 40.0
+		lead = 1.0
+		tail = 0.0
 	var points := PackedVector2Array()
 	for i in STEPS + 1:
 		var side: Vector2 = _stroke[1].rotated(lerpf(half, -half, lerpf(tail, lead, float(i) / STEPS)))
 		points.append(at + side * reach)
 		points.append(at + side * (reach - deep))
 	return points
+
+
+## How far out the teeth of the rake are.
+func _raked_to(age: float) -> float:
+	return lerpf(_stroke[3], 56.0, smoothstep(0.05, STROKE_TIME, age))
+
+
+## The furrows it leaves, from the edge of its reach to where the teeth are now.
+func _draw_tines(at: Vector2, age: float) -> void:
+	var fades := 1.0 - 0.7 * smoothstep(0.1, STROKE_TIME, age)
+	for i in TINES:
+		var side: Vector2 = _stroke[1].rotated(lerpf(-0.5, 0.5, (i + 0.5) / TINES) * _stroke[4])
+		view.draw_line(at + side * _stroke[3], at + side * (_raked_to(age) - 24.0), Color(SOIL.darkened(0.35), 0.75 * fades), 6.0)
+		view.draw_line(at + side * (_raked_to(age) + 8.0), at + side * (_raked_to(age) - 34.0), Color(SPARK, 0.9 * fades), 4.0)
 
 
 ## Over the bodies, in the coordinates of the screen: drops, soil, splashes and stars. `behind`: those that pass behind whoever is sprayed.

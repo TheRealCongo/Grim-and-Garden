@@ -94,11 +94,24 @@ Scripts: `wardrobe.py` (layers, own clothes, first pieces), `wardrobe2.py` (the 
 - **Patchwork** is seven big plain pieces with thick light stitches. Eight small mottled ones looked like camouflage at game size. **Skeleton suit:** the hip bone is one butterfly, never two round balls under the breastbone, and not a crescent (it smiles). **Gilded spade:** bright gold, one hard highlight, teal wrapping, no round chips (two of them are eyes).
 - All 22 pieces at game size: `wardrobe_sheet.png`.
 
+## Tools of the shed (2026-12-25)
+
+Scripts: `wardrobe4.py` (rake, scythe, trowel, Old Wheezer), `wardrobe_order.py` (who is drawn over whom), `shed_props.py` (the lying rake), `tools_check.py` (looks at them on him). Menu pictures: `ui/source/shed.py`.
+
+- Order of work: `wardrobe.py rake,scythe,trowel,wheezer`, `wardrobe_order.py rake,scythe,trowel,shovel`, `wardrobe_pack.py wear_<id>`.
+- `wear_rake`, `wear_scythe` and `wear_trowel` bring their own `order`; it replaces the one of `undertaker_bare`. `back` says where Old Wheezer goes in that list: 1 straight over the body, 2 after the first, 3 after the second, 4 over everything. With the shovel, `back` of `wear_wheezer` counts.
+- **Old Wheezer** covers the spray tank that is painted on the body. Make nothing on it smaller without `tools_check.py`, tested together with the piece `tank_alone`.
+- The rake leans about 30 degrees forward and as much out to his left; straight up its teeth lie across his face from one side and its head floats over the hat from the other. The scythe stays upright: tilted, its curve is lost from the front. The scythe's blade points away from his head, in `scoop` too.
+- The trowel needs its pale edge: rust on brown earth is not seen.
+- `x_shed_back` takes paper, earth and irons from `bench_back.png` and paints the boards itself: worn like the bench, but duller than the tools.
+- Two knots on one level in the shed wall are eyes.
+
 ## The Greenhouse (2026-12-24)
 
 Scripts: `room.py` (builds and renders the room), `room_light.py` (night, glass, lamp light, the lit things, the keys).
 
-- His home between graves: Victorian glass on a brick wall, half in the ground, roots through a broken pane. Iron and glass dull, only lamps and brass are warm. Nothing hangs straight.
+- His home between graves: Victorian glass on a brick wall, half in the ground, roots through a broken pane (over the bench since the shed stands there). Iron and glass dull, only lamps and brass are warm. Nothing hangs straight.
 - What can be pressed is large, has a paper label at its foot and stands clear of its neighbours. Nothing else may look like a way out or a thing to press: a ladder and a hatch were taken out for that reason.
 - **A thing has moved:** `room_light.py` prints where each piece lies. Those numbers go into `ui/greenhouse.gd`.
+- The shed is narrow and low, so that the keys hang free above it. Gerald moved to the corner on the right for it.
 - Gerald's bowler sits level and low in front. Tipped back, the turned-up brim looks like horns.

@@ -4,6 +4,7 @@ extends RefCounted
 
 const Content := preload("res://content.gd")
 const Ledger := preload("res://ledger.gd")
+const Tools := preload("res://tools.gd")
 
 const FILE := "user://grim_and_garden.json"
 const HARDCORE_FILE := "user://grim_and_garden_hardcore.json"  # the only file died() ever writes
@@ -38,6 +39,8 @@ var path := FILE  # empty: nothing is read or written (the tests use that)
 var seeds := 0
 var bought := {}
 var keys: Array[String] = []  # bosses beaten; each key opens the next strata
+var tools := {}  # tool of the shed -> how many of its steps he has. The two everybody begins with are only in here with steps
+var carried := {}  # "hand" and "back" -> the tool for the next grave; missing: the one everybody begins with
 var returned := 0  # seeds that came back when old shelves were changed for these; the bench says so once
 var runs := 0
 var gerald_due := 0  # the run from which on Gerald has a seed for you again
@@ -81,6 +84,8 @@ func died() -> void:
 
 func _lose() -> void:
 	bought = {}
+	tools = {}
+	carried = {}
 	keys.clear()
 	strata = 0
 
@@ -105,6 +110,17 @@ func load_file() -> void:
 		for id: String in had:
 			if UPGRADES.has(id) and _number(had[id]) > 0:
 				bought[id] = _number(had[id])
+	tools = {}
+	if saved.get("tools") is Dictionary:
+		for id: String in saved.tools:
+			if Tools.TOOLS.has(id):
+				tools[id] = clampi(_number(saved.tools[id]), 0, Tools.TOOLS[id].steps.size())
+	carried = {}
+	if saved.get("carried") is Dictionary:
+		for place: String in Tools.PLACES:
+			var id: Variant = saved.carried.get(place)
+			if id is String and Tools.TOOLS.has(id) and Tools.TOOLS[id].place == place and owns(id):
+				carried[place] = id
 	if _number(saved.get("shelves")) < SHELVES:
 		_change_old_shelves()
 	for id: String in bought:
@@ -135,7 +151,7 @@ func save_file() -> void:
 func _write(to: String) -> void:
 	var file := FileAccess.open(to, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"shelves": SHELVES, "seeds": seeds, "runs": runs, "gerald_due": gerald_due, "strata": strata, "keys": keys, "bought": bought}, "\t"))
+		file.store_string(JSON.stringify({"shelves": SHELVES, "seeds": seeds, "runs": runs, "gerald_due": gerald_due, "strata": strata, "keys": keys, "bought": bought, "tools": tools, "carried": carried}, "\t"))
 
 
 ## How many strata you may dig in: the first, and one more for each key.
@@ -170,3 +186,69 @@ func buy(id: String) -> bool:
 	bought[id] = level(id) + 1
 	save_file()
 	return true
+
+
+# ---------------------------------------------------------------- the tool shed
+
+func owns(id: String) -> bool:
+	return id in Tools.FIRST.values() or tools.has(id)
+
+
+## How many of its steps he has bought.
+func steps(id: String) -> int:
+	return tools.get(id, 0)
+
+
+## The tool for the next grave.
+func carries(place: String) -> String:
+	return carried.get(place, Tools.FIRST[place])
+
+
+## What a tool still wants before it is for sale: {text, count, need}, or nothing. `need` is 0 for what has to be found.
+func lacks(id: String) -> Dictionary:
+	var tool: Dictionary = Tools.TOOLS[id]
+	if owns(id):
+		return {}
+	if tool.has("found"):
+		return {"text": tool.found, "count": 0, "need": 0}
+	if tool.has("deed") and Ledger.count(tool.deed.count) < tool.deed.need:
+		return {"text": tool.deed.text, "count": Ledger.count(tool.deed.count), "need": tool.deed.need}
+	return {}
+
+
+## Seeds for the tool, or for its next step once it is his; 0 when there is nothing left to buy, or not yet.
+func tool_price(id: String) -> int:
+	var tool: Dictionary = Tools.TOOLS[id]
+	if not owns(id):
+		return tool.seeds if lacks(id).is_empty() else 0
+	return tool.steps[steps(id)].seeds if steps(id) < tool.steps.size() else 0
+
+
+func can_buy_tool(id: String) -> bool:
+	return tool_price(id) > 0 and tool_price(id) <= seeds
+
+
+## Buys the tool, or its next step.
+func buy_tool(id: String) -> bool:
+	if not can_buy_tool(id):
+		return false
+	seeds -= tool_price(id)
+	tools[id] = steps(id) + 1 if owns(id) else 0
+	save_file()
+	return true
+
+
+## Takes a tool along from the next grave on.
+func carry(id: String) -> bool:
+	if not owns(id):
+		return false
+	carried[Tools.TOOLS[id].place] = id
+	save_file()
+	return true
+
+
+## It is his without paying: he has dug it up.
+func find_tool(id: String) -> void:
+	if not owns(id):
+		tools[id] = 0
+		save_file()

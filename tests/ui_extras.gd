@@ -15,6 +15,8 @@ const Keys := preload("res://keys.gd")
 const Outfit := preload("res://ui/outfit.gd")
 const Pages := preload("res://pages.gd")
 const Greenhouse := preload("res://ui/greenhouse.gd")
+const Shed := preload("res://ui/shed.gd")
+const Tools := preload("res://tools.gd")
 const Extras := preload("res://ui/extras.gd")
 const Sound := preload("res://sound.gd")
 const Portraits := preload("res://portraits.gd")
@@ -39,7 +41,7 @@ func _run() -> void:
 	Ledger.open(MY_LEDGER)
 	Ledger.name_him("")  # or the title would ask first
 	_counts()
-	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "own_dig", "wardrobe", "bench", "difficulty", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "picker", "rescue", "portraits"]):
+	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "own_dig", "wardrobe", "bench", "shed", "shed_after", "tools", "difficulty", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "picker", "rescue", "portraits"]):
 		await call("_" + part)
 	for path: String in [MY_NORMAL, MY_HARDCORE, MY_LEDGER]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -47,6 +49,46 @@ func _run() -> void:
 	failures += errors.report()
 	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d EXTRA UI CHECKS PASSED" % passed)
 	quit(1 if failures else 0)
+
+
+## Every tool is used once with real drawing, the scythe also all the way round: what cannot be drawn is counted as an error.
+func _tools() -> void:
+	var world := Bot.open(self)
+	world.start(9, true)
+	await wait(0.2)
+	var player = world.player
+	Bot.push("aim_", Vector2.RIGHT)
+	for pair: Array in [["shovel", "sprayer"], ["rake", "wheezer"], ["scythe", "sprayer"], ["trowel", "sprayer"]]:
+		player.equip(pair[0], pair[1])
+		world.view.dress()
+		player.let_go()
+		for turn in 2:
+			if turn == 1:
+				Input.action_press("play_dead")
+				await wait(1.9)
+				Input.action_release("play_dead")
+				await wait(0.45)
+			var ready: bool = player.risen_left > 0.0
+			var foe = world.spawn("grub", player.position + Vector2.RIGHT * 60.0)
+			foe.recover_left = 1000.0
+			var before: float = foe.hp
+			Input.action_press("shovel")
+			await wait(0.1)
+			Input.action_release("shovel")
+			await wait(0.3)
+			check(foe.hp < before, "the %s hits%s" % [pair[0], " after playing dead" if turn == 1 else ""])
+			check(ready == (turn == 1 and pair[0] == "scythe") and player.swung.round == ready, "only the scythe goes all the way round, and only after a while of playing dead: %s" % pair[0])
+			world.enemies.erase(foe)
+			foe.queue_free()
+			player.pack.rotten = 60.0
+			Input.action_press("spray")
+			await wait(0.4)
+			Input.action_release("spray")
+			await wait(0.3)
+			player.pack.rotten = 0.0  # or he composts it, and a growth on offer stops everything
+	Bot.release_all()
+	world.queue_free()
+	await wait(0.1)
 
 
 ## Gerald walks in on the last fight: one picture from each part of it, standing and lying dead.
@@ -328,9 +370,9 @@ func _greenhouse() -> void:
 	await key(KEY_ENTER)
 	var room: Greenhouse = title.screen
 	check(room != null and focus() == room.things.bench and not title.menu.visible, "the greenhouse opens on the potting bench")
-	var row := ["bench", "wardrobe", "ledger", "gramophone"]
-	check(room.things.keys().map(str) == row and range(3).all(func(i): return room.things[row[i]].get_global_rect().end.x <= room.things[row[i + 1]].global_position.x), "four things from left to right, none over another")
-	for i in 4:
+	var row := ["bench", "shed", "wardrobe", "ledger", "gramophone"]
+	check(room.things.keys().map(str) == row and range(4).all(func(i): return room.things[row[i]].get_global_rect().end.x <= room.things[row[i + 1]].global_position.x), "five things from left to right, none over another")
+	for i in 5:
 		await wait(0.35)
 		check(focus() == room.things[row[i]] and room.things[row[i]].lit == 1.0, "the %s stands in its own light" % row[i])
 		await picture("x_room_" + row[i])
@@ -352,7 +394,7 @@ func _greenhouse() -> void:
 		if not (focus() in room.things.values() or focus() == room.back):
 			check(false, "the arrows stay in the room")
 			break
-	for what: String in ["bench", "wardrobe", "ledger"]:
+	for what: String in ["bench", "shed", "wardrobe", "ledger"]:
 		for how: String in ["mouse", "pad"]:
 			if how == "mouse":
 				await click(room.things[what].global_position + Vector2(room.things[what].size.x / 2.0, 60))  # on the thing, not on its label
@@ -360,7 +402,7 @@ func _greenhouse() -> void:
 				room.things[what].grab_focus()
 				await pad(JOY_BUTTON_A)
 			var opened: Control = room.get_child(-1)
-			check(opened.get_script() == {"bench": Bench, "wardrobe": Wardrobe, "ledger": LedgerBook}[what] and not room.things.bench.is_visible_in_tree(), "the %s opens the %s" % [how, what])
+			check(opened.get_script() == {"bench": Bench, "shed": Shed, "wardrobe": Wardrobe, "ledger": LedgerBook}[what] and not room.things.bench.is_visible_in_tree(), "the %s opens the %s" % [how, what])
 			await wait(0.2)
 			await key(KEY_ESCAPE)
 			check(title.screen == room and focus() == room.things[what] and room.back.is_visible_in_tree(), "and Escape leads back to it, not to the title")
@@ -943,6 +985,252 @@ func _bench() -> void:
 	await wait(0.1)
 
 
+## The tool shed: looked at, bought in and chosen from, by mouse, keys and pad.
+func _shed() -> void:
+	var fooled := Ledger.count("fooled")
+	var scooped := Ledger.count("scooped")
+	Ledger._counts.fooled = 23
+	Ledger._counts.scooped = 640
+	var progress := new_progress()
+	progress.keys.assign(["duke"])
+	var title := _open_title(progress)
+	await wait(0.8)
+	await click(middle(title.planks.greenhouse))
+	var room: Greenhouse = title.screen
+	await key(KEY_D)
+	await wait(0.4)
+	await picture("x_shed_greenhouse")
+	await key(KEY_ENTER)
+	var shed: Shed = room.get_child(-1)
+	check(shed.hooks.keys() == Tools.TOOLS.keys() and focus() == shed.hooks.shovel and shed.tool == "shovel", "the shed opens on the tool in his hand")
+	var taken := func(shed: Shed) -> Array: return shed.hooks.values().filter(func(hook): return hook.is_taken()).map(func(hook): return hook.id)
+	var cards := func() -> Array: return shed.steps.filter(func(step): return step.visible)
+	check(taken.call(shed) == ["shovel", "sprayer"], "at first the Shovel and the Sprayer go along")
+	await wait(0.4)
+	await picture("x_shed_start")
+	# what is written: all of it, large enough, nothing over anything else
+	for id: String in Tools.TOOLS:
+		shed.hooks[id].grab_focus()
+		await wait(0.3)
+		await picture("x_shed_" + id)
+		check(shed.tool == id and cards.call().size() == Tools.TOOLS[id].steps.size(), "%s: a card for every step" % id)
+		_shed_fits(shed, id)
+		for step: Control in cards.call():
+			step.grab_focus()
+			await wait(0.05)
+			_shed_fits(shed, id + ", step %d" % step.index)
+			var info: Dictionary = Tools.TOOLS[id].steps[step.index]
+			check(Ink.plain.get_multiline_string_size(info.text, HORIZONTAL_ALIGNMENT_LEFT, 266, 18).y < 80.0 and Ink.width(info.name, 23) <= 190.0, "%s fits on its card" % info.name)
+	var boxes: Array = (shed.hooks.values() + shed.steps + [shed.back, shed.shelves]).map(func(one): return one.get_global_rect())
+	boxes.append(Shed.BUY)
+	for i in boxes.size():
+		check(Rect2(0, 0, 1280, 720).encloses(boxes[i]) and boxes.slice(i + 1).all(func(other): return not boxes[i].grow(-1).intersects(other)), "nothing lies over anything else (%d)" % i)
+	# not for sale yet: the count, and no way to pay
+	await click(middle(shed.hooks.scythe))
+	check(shed.words().state.contains("23 of 40") and shed.button() == ["23 of 40", "note"], "the scythe says how far you are")
+	await key(KEY_ENTER)
+	check(not progress.owns("scythe") and progress.seeds == 50 and shed._word.contains("23 of 40"), "and is not sold before that")
+	await click(middle(shed.hooks.trowel))
+	check(shed.words().state.contains("first world") and shed.button() == ["Not for sale", "note"], "the trowel says where it lies")
+	await click(Shed.BUY.get_center())
+	check(not progress.owns("trowel") and progress.seeds == 50, "and is not for sale")
+	# by mouse: the first click looks, the second one pays, and what he has bought goes along
+	await click(middle(shed.hooks.rake))
+	check(focus() == shed.hooks.rake and not progress.owns("rake") and shed.button() == ["Buy for 20", "lit"], "the first click on the rake only looks")
+	await click(middle(shed.steps[0]))
+	check(not progress.owns("rake") and focus() == shed.steps[0], "a click on its step too")
+	await click(middle(shed.steps[0]))
+	check(progress.steps("rake") == 0 and progress.seeds == 50 and shed._word.contains("First the tool"), "no steps for a tool that is not his")
+	await click(middle(shed.hooks.rake))
+	await click(middle(shed.hooks.rake))
+	check(progress.owns("rake") and progress.seeds == 30 and taken.call(shed) == ["rake", "sprayer"], "the second click buys it, and it goes along at once")
+	await wait(0.3)
+	await picture("x_shed_bought")
+	await click(middle(shed.hooks.rake))
+	await click(Shed.BUY.get_center())
+	await key(KEY_F)
+	check(progress.seeds == 30 and progress.steps("rake") == 0, "pressing it again never costs anything")
+	check(shed.button() == ["", "note"], "and with the tag on it there is nothing left to press")
+	await click(middle(shed.hooks.shovel))
+	check(focus() == shed.hooks.shovel and shed.tool == "shovel" and taken.call(shed) == ["rake", "sprayer"] and shed.button() == ["Take it", "lit"], "the first click on the shovel only shows it and its steps")
+	await wait(0.4)
+	await picture("x_shed_look")
+	await click(Shed.BUY.get_center())
+	check(taken.call(shed) == ["shovel", "sprayer"], "the button takes it along")
+	for i in 2:
+		await click(middle(shed.hooks.rake))
+	check(taken.call(shed) == ["rake", "sprayer"] and progress.seeds == 30, "and so does a second click")
+	# by keys: back to the shovel, then down to a step
+	await key(KEY_A)
+	check(taken.call(shed) == ["rake", "sprayer"], "walking past changes nothing")
+	await key(KEY_F)
+	check(taken.call(shed) == ["shovel", "sprayer"] and progress.seeds == 30, "a press takes the shovel along")
+	await key(KEY_S)
+	check(focus() == shed.steps[0], "below it are its steps")
+	await key(KEY_D)
+	await key(KEY_F)
+	check(progress.steps("shovel") == 0 and progress.seeds == 30 and shed._word == "First comes Flat Side.", "one after the other")
+	await key(KEY_A)
+	await key(KEY_F)
+	check(progress.steps("shovel") == 1 and progress.seeds == 15 and taken.call(shed) == ["shovel", "sprayer"], "a press on the card buys the step")
+	await key(KEY_F)
+	check(progress.steps("shovel") == 1 and progress.seeds == 15, "once")
+	await key(KEY_D)
+	await key(KEY_F)
+	check(progress.steps("shovel") == 1 and progress.seeds == 15 and shed._word.begins_with("Not enough seeds"), "not without the seeds")
+	await wait(0.3)
+	await picture("x_shed_poor")
+	# by pad: the rake once more, and one of its steps
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await pad(JOY_BUTTON_A)
+	check(taken.call(shed) == ["rake", "sprayer"], "the pad takes the rake along")
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	check(progress.steps("rake") == 1 and progress.seeds == 0, "and buys its first step with the last seeds")
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_DPAD_UP)
+	check(focus() == shed.back, "above the tools is the way back")
+	for i in 80:
+		await key([KEY_A, KEY_D, KEY_S, KEY_W, KEY_TAB][randi() % 5])
+		if focus() == null or focus().get_parent() != shed or not focus().visible:
+			check(false, "the arrows stay in the shed")
+			break
+	# the hardcore shed is another one
+	await click(middle(shed.shelves))
+	check(progress.difficulty == "hardcore" and progress.seeds == 20 and not progress.owns("rake") and taken.call(shed) == ["shovel", "sprayer"], "the hardcore shed has its own tools and seeds")
+	await wait(1.0)
+	await picture("x_shed_hardcore")
+	await click(middle(shed.hooks.rake))
+	await click(middle(shed.hooks.rake))
+	check(progress.owns("rake") and progress.seeds == 0, "one can buy there too")
+	await click(middle(shed.shelves))
+	check(progress.difficulty == "medium" and progress.steps("rake") == 1 and progress.steps("shovel") == 1 and progress.seeds == 0, "and the usual one is as it was")
+	await pad(JOY_BUTTON_B)
+	await wait(0.1)
+	check(title.screen == room and focus() == room.things.shed, "B leads back to the Greenhouse")
+	await key(KEY_ESCAPE)
+	await wait(0.2)
+	check(Outfit.tools == {"hand": "rake", "back": "sprayer"} and title.outfit.has("wear_rake"), "and on the title he stands there with the rake")
+	await picture("x_shed_title")
+	title.queue_free()
+	await wait(0.1)
+	var again := Progress.new()
+	again.path = MY_NORMAL
+	again.hardcore_path = MY_HARDCORE
+	again.load_file()
+	check(again.carries("hand") == "rake" and again.steps("rake") == 1 and again.steps("shovel") == 1, "all of it is saved")
+	# everything his; and what the count says once the deed is done
+	Ledger._counts.fooled = 40
+	Ledger._counts.scooped = 1500
+	progress = new_progress()
+	progress.seeds = 45
+	shed = await show_alone(Shed.new(progress))
+	await click(middle(shed.hooks.scythe))
+	check(shed.button() == ["Buy for 30", "lit"], "forty fooled, and the scythe is for sale")
+	await click(Shed.BUY.get_center())
+	check(progress.carries("hand") == "scythe" and progress.seeds == 15, "the button buys it as well")
+	await click(middle(shed.hooks.wheezer))
+	await click(middle(shed.hooks.wheezer))
+	check(not progress.owns("wheezer") and progress.seeds == 15, "with too few seeds nothing changes hands")
+	for id: String in Tools.TOOLS:
+		progress.tools[id] = Tools.TOOLS[id].steps.size()
+	progress.seeds = 1284
+	for i in 2:
+		await click(middle(shed.hooks.wheezer))
+	check(taken.call(shed) == ["scythe", "wheezer"] and progress.seeds == 1284, "one for the hand, one for the back")
+	await wait(2.0)
+	await picture("x_shed_full")
+	shed.free()
+	# while a run waits
+	progress = new_progress()
+	shed = await show_alone(Shed.new(progress, true))
+	check(shed.shelves == null, "a run that waits keeps its shelves")
+	progress.tools.rake = 0
+	for press: int in 3:
+		await click(middle(shed.hooks.rake))
+	await click(middle(shed.steps[0]))
+	await click(middle(shed.steps[0]))
+	await click(middle(shed.hooks.trowel))
+	await key(KEY_F)
+	check(progress.seeds == 50 and progress.steps("rake") == 0 and taken.call(shed) == ["shovel", "sprayer"], "nothing is bought or changed meanwhile")
+	await click(middle(shed.hooks.rake))
+	await key(KEY_F)
+	check(shed._word == "Finish the grave you are in first." and shed.button() == ["Take it", "dull"], "and it says why")
+	await picture("x_shed_waiting")
+	shed.queue_free()
+	Ledger._counts.fooled = fooled
+	Ledger._counts.scooped = scooped
+	await wait(0.1)
+
+
+## After a run the bench leads into the shed and back, on the usual shelves and on the hardcore ones; and the next grave has the tools.
+func _shed_after() -> void:
+	for difficulty: String in ["medium", "hardcore"]:
+		var world := await dig_in(difficulty)
+		var progress: RefCounted = world.progress
+		var hud: Control = world.get_node("HudLayer/Hud")
+		world.player.hurt(9999.0, null, "turnip")
+		await until(func(): return hud.screen is Ending, 6.0)
+		progress.seeds = 40  # hardcore has just lost its own
+		await wait(1.0)
+		await click(middle(hud.screen.planks[0]))
+		var bench: Bench = hud.screen
+		check(bench.shed != null and progress.difficulty == difficulty, difficulty + ": after a run the bench has a label for the shed")
+		var side := [bench.digger, bench.shed, bench.wardrobe, bench.ledger, bench.back]
+		for i in side.size():
+			check(Rect2(0, 0, 1280, 720).encloses(side[i].get_global_rect()) and (side + bench.wares).slice(0, side.size()).all(func(other): return other == side[i] or not side[i].get_global_rect().grow(-1).intersects(other.get_global_rect())) and not side[i].get_global_rect().intersects(Bench.BUY), "%s has room of its own" % side[i].label)
+		await wait(0.4)
+		await picture("x_after_" + difficulty)
+		bench.digger.grab_focus()
+		await key(KEY_S)
+		check(focus() == bench.shed, "below the way down is the shed")
+		await key(KEY_D)
+		check(focus() == bench.wardrobe, "right of it the wardrobe")
+		await key(KEY_S)
+		check(focus() == bench.back, "below that the way back")
+		await pad(JOY_BUTTON_DPAD_LEFT)
+		check(focus() == bench.ledger, "left of that the ledger")
+		await pad(JOY_BUTTON_DPAD_UP)
+		check(focus() == bench.shed, "and above it the shed again")
+		await wait(0.3)
+		await picture("x_after_%s_shed" % difficulty)
+		await pad(JOY_BUTTON_A)
+		var shed: Shed = bench.get_child(-1)
+		check(shed.shelves == null and progress.difficulty == difficulty, "the shed stays with the shelves of that run")
+		await pad(JOY_BUTTON_DPAD_RIGHT)
+		await pad(JOY_BUTTON_A)
+		check(progress.carries("hand") == "rake" and progress.seeds == 20, "the rake is bought with the pad")
+		await key(KEY_R)
+		await wait(0.2)
+		check(world.over != "" and hud.screen == bench and is_instance_valid(shed), "the key for digging does nothing in there")
+		await pad(JOY_BUTTON_B)
+		await wait(2.5)
+		check(hud.screen == bench and focus() == bench.shed and bench.digger.is_visible_in_tree() and roundi(bench._shown_seeds) == 20, "B leads back to the bench, which has counted the seeds again")
+		await picture("x_after_%s_back" % difficulty)
+		await click(middle(bench.shed))
+		check(bench.get_child(-1) is Shed, "the mouse opens it too")
+		await click(middle(bench.get_child(-1).back))
+		await wait(0.1)
+		check(focus() == bench.shed, "and Back closes it")
+		await key(KEY_R)
+		await wait(0.4)
+		check(world.over == "" and hud.screen == null and world.player.held.id == "rake" and world.view.outfit.has("wear_rake"), "and he digs again, with the rake in his hand")
+		world.free()
+		paused = false
+
+
+## What is written on the earth stays on it, clear of the button, and is never small.
+func _shed_fits(shed: Control, what: String) -> void:
+	var says: Dictionary = shed.words()
+	var wide: float = Ink.width(says.title.to_upper(), 36, Ink.tall)
+	check(Ink.width(says.state, 18) <= Shed.WRITING - 24.0 - wide, "%s: how things stand is written large enough" % what)
+	check(Ink.width(says.text, 20) <= Shed.WRITING, "%s: what it does stands in one line" % what)
+	if says.has("bad"):
+		check(maxf(Ink.width(says.good, 19), Ink.width(says.bad, 19)) + 90.0 + Ink.width(Shed.DAILY, 18) < Shed.WRITING - 20.0, "%s: what it is good and bad for ends before the line on the Daily Grave" % what)
+	check(Ink.width(shed.button()[0], 28, Ink.tall) < Shed.BUY.size.x - 100.0, "%s: the button holds its words" % what)
+
+
 func _difficulty() -> void:
 	for id in Ledger.DIFFICULTIES:
 		var progress := new_progress(id)
@@ -1431,9 +1719,11 @@ func _dressed() -> void:
 	root.add_child(world)
 	check(view.outfit == ["undertaker_bare", "wear_coat", "wear_nest", "wear_shovel"] and not view.sheets.has("wear_halo"), "changed in the title, he comes back changed")
 	var four: Array[String] = ["bare", "coat", "hat", "shovel"]
-	var orders := {"order": ["0123", "3210"]}
+	var orders := {"bare": {"order": ["0123", "3210"]}, "rake": {"order": ["1111"], "back": ["1234"]}, "wheezer": {"back": ["1144"]}}
 	check(Outfit.in_order(four, {}, 2, 1) == four and Outfit.in_order(four, orders, 1, 0) == ["bare", "coat", "shovel", "hat"]
 		and Outfit.in_order(four, orders, 2, 0) == ["bare", "hat", "shovel", "coat"] and Outfit.in_order(four, orders, 0, 1) == ["bare", "shovel", "coat", "hat"], "every frame says what lies over what")
+	check(Outfit.in_order(["bare", "coat", "hat", "rake", "wheezer"] as Array[String], orders, 2, 0) == ["bare", "coat", "rake", "wheezer", "hat"]
+		and Outfit.in_order(["bare", "coat", "hat", "shovel", "wheezer"] as Array[String], orders, 0, 0) == ["bare", "wheezer", "coat", "hat", "shovel"], "and for every tool in its own way")
 	Ledger.wearing = {}
 	view.art.characters = real
 	world.free()

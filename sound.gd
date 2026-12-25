@@ -611,7 +611,7 @@ func _undertaker(world: Node2D) -> void:
 	var player: Node2D = world.player
 	_footsteps(world)
 	_turned("lying", player.lying, {true: "play_dead", false: "get_up"}, null)
-	_turned("dash", player.dash_left > 0.0, {true: "dash"}, null)
+	_turned("dash", player.dash_left > 0.0 or player.hook != null, {true: "dash"}, null)
 	_turned("full", player.bloated, {true: "satchel_full"}, null)
 	_turned("seed", player.seed_left > 0.0, {true: "seed_drift", false: "resprout"}, null)
 	_turned("growths", player.growths(), {}, null, "sprout")
@@ -620,6 +620,8 @@ func _undertaker(world: Node2D) -> void:
 		play("wax_seal", null, 1.0, 0.45)  # after whatever earned it
 	if player.spraying:
 		every("spray", 0.45)
+	if player.breathing:
+		every("wheeze" if _knows("wheeze") else "spray", 0.45)
 	if player.looks_dead() and player.pack_total() > 0.0:
 		every("composting", list.composting.seconds * 0.8)
 

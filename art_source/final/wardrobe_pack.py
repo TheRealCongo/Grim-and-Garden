@@ -41,5 +41,7 @@ if __name__=="__main__":
         def fit(n, e):
             ax,ay = e["anchor"]; e["rects"] = [[p,x,y,w,h,ox-ax+ANCHOR[0],oy-ay+ANCHOR[1]] for p,x,y,w,h,ox,oy in e["rects"]]; e["frame"],e["anchor"] = FRAME,ANCHOR
             if n=="undertaker_bare": import gg; o = json.load(open(os.path.join(gg.TMP,"w_order.json"))); e["order"] = ["".join(str(f[d]) for a in e["anims"] for f in o[a]) for d in range(8)]
-            return e
+            import gg; q = os.path.join(gg.TMP,"w_order_%s.json"%{"wear_wheezer":"shovel"}.get(n,n[5:])); o = json.load(open(q)) if os.path.exists(q) else {}          # tools of the shed, see wardrobe_order.py
+            if n=="wear_wheezer": o.pop("order")
+            e.update(o); return e
         exec(compile(src,"packer.py","exec"),{"__name__":"__main__","__file__":os.path.join(os.path.dirname(os.path.abspath(__file__)),"packer.py"),"fit":fit})

@@ -10,25 +10,42 @@ const BAREHEADED := ["halo", "gerald_bowler"]  # these show his hair
 
 const ORDERS := [[0, 1, 2, 3], [0, 1, 3, 2], [0, 2, 3, 1], [0, 3, 1, 2]]  # of bare, coat, hat, shovel: which comes first, furthest back
 
+static var tools := {"hand": "shovel", "back": "sprayer"}  # what he goes to work with, out of the shed: whoever draws him first sets it
 static var _places := {}  # picture -> [x, y, width, height] on that sheet
 static var _lying := {}  # picture -> [x, y] on the picture "lying"
 
 
 ## The sheets to draw one over the other, from the back to the front. Whatever is not drawn yet: he looks as always.
+## The sheet of a tool out of the shed is "wear_" and its id. The wardrobe's shovels are shovels: with another tool in his hand none of
+## them is shown.
 static func layers(characters: Dictionary) -> Array[String]:
-	if Ledger.wearing.is_empty():
+	var other: bool = tools.hand != "shovel" and characters.has("wear_" + tools.hand)
+	var wheezes: bool = tools.back != "sprayer" and characters.has("wear_" + tools.back)
+	if not other and not wheezes and not Ledger.wearing.has("coat") and not Ledger.wearing.has("hat") and not (tools.hand == "shovel" and Ledger.wearing.has("shovel")):
 		return USUAL
 	var all: Array[String] = ["undertaker_bare"]
-	for slot: String in ["coat", "hat", "shovel"]:
+	for slot: String in ["coat", "hat"]:
 		all.append("wear_" + Ledger.wearing.get(slot, slot))
+	all.append("wear_" + (tools.hand if other else "shovel" if tools.hand != "shovel" else Ledger.wearing.get("shovel", "shovel")))
+	if wheezes:
+		all.append("wear_" + tools.back)
 	return all if all.all(func(id): return characters.has(id)) else USUAL
 
 
-## The layers in the order this one frame needs: the shovel may pass behind his coat or his hat. `bare` is the sheet "undertaker_bare".
-static func in_order(outfit: Array[String], bare: Dictionary, column: int, row: int) -> Array:
-	if outfit.size() < 4 or not bare.has("order"):
+## The layers in the order this one frame needs: the shovel may pass behind his coat or his hat. The sheet "undertaker_bare" knows
+## that for shovels, every other tool knows it for itself, and besides where Old Wheezer goes; with a shovel he knows that himself.
+static func in_order(outfit: Array[String], characters: Dictionary, column: int, row: int) -> Array:
+	if outfit.size() < 4:
 		return outfit
-	return ORDERS[int(bare.order[row][column])].map(func(i): return outfit[i])
+	var tool: Dictionary = characters.get(outfit[3], {})
+	var orders: Array = tool.get("order", characters.get(outfit[0], {}).get("order", []))
+	if orders.is_empty():
+		return outfit
+	var order: Array = ORDERS[int(orders[row][column])].map(func(i): return outfit[i])
+	if outfit.size() > 4:
+		var back: Array = tool.get("back", characters.get(outfit[4], {}).get("back", []))
+		order.insert(1 if back.is_empty() else int(back[row][column]), outfit[4])
+	return order
 
 
 ## He himself on a menu, as Ink.character() draws anybody.
@@ -37,7 +54,10 @@ static func undertaker(canvas: CanvasItem, outfit: Array[String], pose: String, 
 	var column := 0
 	if not sheet.is_empty():
 		column = int(sheet.anims[pose].start) + int(clock * sheet.anims[pose].fps) % int(sheet.anims[pose].count)
-	for id: String in in_order(outfit, sheet, column, row):
+	var sheets := {}
+	for id: String in outfit:
+		sheets[id] = Ink._sheet(id)
+	for id: String in in_order(outfit, sheets, column, row):
 		Ink.character(canvas, id, pose, clock, row, at, size)
 
 

@@ -454,7 +454,7 @@ func _needed() -> String:
 	if world.enemies.any(func(enemy): return enemy.alert and enemy.position.distance_to(_player.position) < NEAR):
 		if Ledger.count("fooled") == 0 and _player.hp < 0.6 * _player.max_hp():
 			return "dead"
-		return "spray" if Ledger.count("sprayed") == 0 and mulch >= 25.0 else ""
+		return "spray" if Ledger.count("sprayed") == 0 and mulch >= 25.0 and not _player.worn.has("pull") else ""
 	if world.view.hint_left > 0.0:  # one thing at a time
 		return ""
 	if Ledger.count("scooped") < 30 and world.piles.any(func(pile): return pile.pos.distance_to(_player.position) < NEAR):
@@ -532,6 +532,11 @@ func _pill(text: String, bottom: float, color := Ink.BONE, picture := "", part :
 	return box.position.y - 4.0
 
 
+## What gets rid of it depends on what he has on his back.
+func _overfull() -> String:
+	return "Overfull! Cough or lie down" if _player.can("the_cough") else "Overfull! Lie down" if _player.worn.has("pull") else "Overfull! Spray or lie down"
+
+
 func _draw_vitals(on: Node2D) -> void:
 	var player := _player
 	var full: float = player.pack_total() / player.pack_max()
@@ -539,7 +544,7 @@ func _draw_vitals(on: Node2D) -> void:
 		Ink.strip(on, "stain_row", Rect2(96, 74, 342, 46), 36)
 	Ink.draw(on, "stain_left", Vector2.ZERO)
 	if player.bloated:
-		Ink.write(on, "Ripe! Let them come close" if player.grew("comfy_rot") else "Overfull! Spray or lie down", Vector2(130, 106), 21, Ink.GROWN.rotten if fmod(_clock, 0.6) < 0.42 else Ink.BONE)
+		Ink.write(on, "Ripe! Let them come close" if player.grew("comfy_rot") else _overfull(), Vector2(130, 106), 21, Ink.GROWN.rotten if fmod(_clock, 0.6) < 0.42 else Ink.BONE)
 	# The jar, filled from the bottom with what you carry.
 	var jar := Vector2(12, 4)
 	if player.bloated:
@@ -707,7 +712,7 @@ func _draw_boss(foe: Node2D) -> void:
 
 
 func _draw_help(shown: float) -> void:
-	var words := [["walk", "walk"], ["shovel", "shovel"], ["dash", "dash"], ["scoop", "scoop"], ["spray", "spray"], ["play_dead", "play dead"]]
+	var words := [["walk", "walk"], ["shovel", _player.held.verb], ["dash", "dash"], ["scoop", "scoop"], ["spray", _player.worn.verb], ["play_dead", "play dead"]]
 	var wide := 36.0
 	for word in words:
 		wide += Ink.hint_width(word[0], 29) + 32.0 + Ink.width(word[1], 20)

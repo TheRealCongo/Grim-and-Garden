@@ -15,7 +15,8 @@ const FRAME := Vector2(404, 474)
 const LIES := [
 	[[Vector2(228, 366), -0.085], [Vector2(636, 338), 0.045], [Vector2(1050, 372), 0.095]],
 	[[Vector2(226, 342), 0.075], [Vector2(640, 374), -0.095], [Vector2(1050, 344), 0.04]],
-	[[Vector2(232, 372), -0.04], [Vector2(638, 340), 0.09], [Vector2(1046, 366), -0.08]],
+	[[Vector2(418, 370), 0.08], [Vector2(862, 342), -0.05]],
+	[[Vector2(430, 344), -0.04], [Vector2(866, 368), 0.09]],
 	[[Vector2(424, 366), -0.1], [Vector2(858, 344), 0.07]],
 	[[Vector2(228, 346), 0.06], [Vector2(640, 370), -0.045], [Vector2(1050, 348), 0.1]],
 ]
@@ -31,8 +32,10 @@ const SLIDES := [
 		["compost", "Compost", "play_dead", "Play dead with mulch in the jar and it turns into health. It is the main way to heal."]]],
 	["Getting stronger", [
 		["growths", "Growths", "", "Compost enough and you pick one of three growths. Which kinds are on offer depends on the colour of the mulch."],
-		["relics", "Relics", "use", "Two on offer, and you may take one. Like growths, they last until you die."],
-		["seeds", "Seeds", "", "You will die. The seeds you found stay yours, unless you play Hardcore. Spend them at the Potting Bench."]]],
+		["relics", "Relics", "use", "Two on offer, and you may take one. Like growths, they last until you die."]]],
+	["Between graves", [
+		["seeds", "Seeds", "", "You will die. The seeds you found stay yours, unless you play Hardcore. Spend them at the Potting Bench."],
+		["shed", "Tool Shed", "", "In the Greenhouse. Two tools go with you, one in hand and one on your back. Choose them before you dig, and buy others with seeds."]]],
 	["Finding the boss", [
 		["seals", "Wax seals", "", "Every world has five: three mini-bosses carry one, two odd places hide one. Red wax marks them on your map."],
 		["gate", "The boss's gate", "", "Any three seals open it. Beat what waits behind it and the way down to the next world opens."]]],

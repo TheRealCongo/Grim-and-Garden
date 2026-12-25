@@ -1,5 +1,6 @@
 extends Node2D
-## The undertaker: shovel, dash, scoop, spray and play dead, all fed by one compost pack.
+## The undertaker: shovel, dash, scoop, spray and play dead, all fed by one compost pack. What he holds and what he has on his
+## back may be another tool out of the shed: its numbers are in tools.gd.
 
 const Content := preload("res://content.gd")
 const Level := preload("res://level.gd")
@@ -7,17 +8,20 @@ const View := preload("res://view.gd")
 const Ledger := preload("res://ledger.gd")
 const Settings := preload("res://ui/settings.gd")
 const Sound := preload("res://sound.gd")
+const Tools := preload("res://tools.gd")
 
 const RADIUS := 16.0
 const BASE_HP := 100.0
 const SPEED := 250.0
 const HIT_GRACE := 0.5
 
-const SHOVEL_DAMAGE := 25.0
-const SHOVEL_REACH := 110.0
-const SHOVEL_ARC := deg_to_rad(160.0)
-const SHOVEL_COOLDOWN := 0.42
-const SHOVEL_PUSH := 260.0
+const AT_ONCE := 0.12  # what readies the next swing at once still lets this one be seen
+const ROUND := TAU + 0.01  # or whoever stands exactly behind him is missed
+const AT_FEET := 52.0  # whoever is raked in ends up so far from his middle
+const RAKED := 34.0  # and mulch so far
+const HAUL_SPEED := 700.0  # the rake has hooked into somebody who does not budge
+const HAUL_LEAST := 25.0  # for less than this he does not leave the ground
+const TRAP_REACH := 16.0  # from the teeth of the rake that lies there
 
 const DASH_SPEED := 820.0
 const DASH_TIME := 0.18
@@ -31,10 +35,16 @@ const SCOOP_SLOW := 0.6
 const MOUTHFUL := 10.0  # an overfull jar takes nothing of a pile until this much of it fits in again
 const CRUMB := 0.5  # less than this is not left lying
 
-const SPRAY_COST := 30.0  # mulch per second
-const SPRAY_DAMAGE := 45.0  # per second
-const SPRAY_REACH := 200.0
-const SPRAY_ARC := deg_to_rad(44.0)
+const COLD := 1.0  # seconds of Cold Mulch that interrupt a wind-up
+const CHILLED := 0.5  # and how long that lasts
+const SWALLOW := 34.0  # from the horn of Old Wheezer
+const TWO_MOUTHS := 160.0  # how fast mulch still comes to him while the Count breathes in too
+const PUFF_APART := 0.12  # radians between two things that come out together
+const COUGH_REACH := 170.0
+const COUGH_DAMAGE := 20.0
+const COUGH_PUSH := 700.0
+const COUGH_COST := 15.0  # mulch
+const COUGH_BREATH := 0.4  # seconds of breath it takes
 const SOAKED := 0.49  # seconds of spray until something is wet enough to turn brittle or catch fire
 const FIRE_LEAP := 120.0
 
@@ -95,6 +105,19 @@ var bloated := false  # brimful, and suffering from it
 var lying := false
 var spraying := false
 var scooping := false
+var held := Tools.made("shovel", 0)  # the tool in his hand, with the steps he has bought: see tools.gd
+var worn := Tools.made("sprayer", 0)  # and the one on his back
+var swung := {"way": Vector2.DOWN, "reach": 0.0, "arc": 0.0, "round": false}  # the last swing as it hit, for the picture
+var trap := {}  # the rake beside his corpse: {pos, left, sprung, under}
+var risen_left := 0.0  # the next cut goes all the way round
+var breathing := false  # Old Wheezer
+var breath := 0.0  # seconds
+var loads: Array[String] = []  # what is stuck in the horn: "thorn", "spore", a family of mulch or a vermin
+var hook: Node2D = null  # whom the rake is pulling him to
+var _hook_left := 0.0  # how far it still pulls
+var _walks := Vector2.ZERO
+var _early := false  # the next swing is ready before its time
+var _stabs := 0
 var still_time := 0.0
 var rise_left := 0.0
 var dash_left := 0.0
@@ -128,6 +151,21 @@ func _input(event: InputEvent) -> void:
 		_mouse_aim = true
 	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.4:
 		_mouse_aim = false
+
+
+func equip(hand: String, back: String) -> void:
+	held = Tools.made(hand, world.progress.steps(hand))
+	worn = Tools.made(back, world.progress.steps(back))
+	trap = {}
+	hook = null
+	loads.clear()
+	breath = 0.0
+	risen_left = 0.0
+
+
+## Whether the tools he carries have learned this step.
+func can(step: String) -> bool:
+	return step in held.can or step in worn.can
 
 
 func grew(id: String) -> bool:
@@ -185,7 +223,7 @@ func mutation_cost() -> float:
 
 ## True while sighted enemies take you for a corpse.
 func looks_dead() -> bool:
-	return lying and still_time >= SETTLE_TIME * (0.5 if "pallor" in relics else 1.0)
+	return lying and still_time >= SETTLE_TIME * worn.settle * (0.5 if "pallor" in relics else 1.0)
 
 
 func heal(amount: float) -> void:
@@ -237,7 +275,9 @@ func _physics_process(delta: float) -> void:
 	_woken += delta
 	glow = maxf(glow - delta, 0.0)
 	news_left = maxf(news_left - delta, 0.0)
+	risen_left = maxf(risen_left - delta, 0.0)
 	spraying = false
+	breathing = false
 	scooping = false
 	if seed_left > 0.0:
 		_drift(delta)
@@ -245,15 +285,22 @@ func _physics_process(delta: float) -> void:
 	_update_bloat(delta)
 	# Turned so that up on the stick is up on the screen, and two keys together follow the tunnels.
 	var move := View.walk(Input.get_vector("left", "right", "up", "down"))
+	_walks = move
 	if lying and "salts" in relics and Input.is_action_just_pressed("dash") and (looks_dead() or dash_cooldown <= 0.0):
 		_get_up()
 		_update_aim(move)
 		_dash(move)
-	if _kept != "" and (Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("shovel") or _kept == "spray" and pack_total() <= 0.0):
+	if _kept != "" and (Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("shovel") or _kept == "spray" and worn.cost > 0.0 and pack_total() <= 0.0):
 		_kept = ""
 	for action in ["play_dead", "scoop", "spray"]:  # noticed here, or a tap in the middle of a dash would be lost
 		if Settings.now[action] == "press" and Input.is_action_just_pressed(action):
 			_kept = "" if _kept == action else action
+
+	if hook != null and (Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0 or _holds("play_dead")):
+		hook = null
+	if hook != null:
+		_haul(delta)
+		return
 
 	if dash_left > 0.0:
 		dash_left -= delta
@@ -264,6 +311,7 @@ func _physics_process(delta: float) -> void:
 
 	if _holds("play_dead"):
 		lying = true
+		breath = 0.0
 		var dead_before := looks_dead()
 		still_time += delta
 		if looks_dead():
@@ -273,12 +321,16 @@ func _physics_process(delta: float) -> void:
 					Ledger.add("compostings")
 				if "pack" in relics:  # what does not fit into the jar itself, all at once
 					_compost(maxf(pack_total() - pack_max() + POCKETS, 0.0))
+				if held.has("springs") and trap.is_empty():  # once a nap, however often he flinches
+					_lay_trap()
 			Ledger.add("lain", delta)
 			_compost(COMPOST_RATE * (1.0 + bench("corpse") / 100.0) * delta)
 			if tier("worm") == TIERS:
 				_call_worms(delta)
 		if grew("thorns") and _prick_left <= 0.0:
 			_prick()
+		if not trap.is_empty():
+			_watch_trap()
 		return
 	if lying:
 		_get_up()
@@ -290,11 +342,16 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
 		_dash(move)
 		return
-	if Input.is_action_pressed("shovel") and shovel_cooldown <= 0.0:
+	if Input.is_action_pressed("shovel") and shovel_cooldown <= (maxf(shovel_time() - AT_ONCE, 0.0) if _early else 0.0):
 		_swing_shovel()
-	if _holds("spray") and pack_total() > 0.0:
+	if worn.has("pull"):
+		if _holds("spray"):
+			_breathe(delta)
+		elif breath > 0.0:
+			_puff()
+	elif _holds("spray") and pack_total() > 0.0:
 		_spray(delta)
-	if Input.is_action_just_pressed("spray") and pack_total() <= 0.0:
+	if Input.is_action_just_pressed("spray") and pack_total() <= 0.0 and worn.cost > 0.0:
 		Sound.play("spray_empty")
 	if Input.is_action_just_pressed("use") and not world.usable().is_empty():
 		world.use(world.usable())
@@ -302,13 +359,14 @@ func _physics_process(delta: float) -> void:
 		gourd_cooldown = GOURD_TIME
 		_look(aim)
 		world.throw_gourd(position, position + aim * GOURD_THROW)
-	scooping = _holds("scoop")
+	scooping = _holds("scoop") and not (held.has("handle") and shovel_cooldown > 0.0)  # both hands are on the scythe
 	if scooping:
 		_scoop(delta)
 	var speed := SPEED * (1.0 + bench("boots") / 100.0)
 	var spared := 0.5 if perk("boots") > 0 else 0.0  # the share of both that good soles take off
 	speed *= lerpf(GAS_SLOW, 1.0, spared) if bloated and not grew("comfy_rot") else 1.0
 	speed *= lerpf(SCOOP_SLOW, 1.0, spared) if scooping and "gloves" not in relics else 1.0
+	speed *= worn.walk if breathing else 1.0
 	speed *= 1.5 if spats_left > 0.0 else 1.0
 	speed *= 0.9 if "hourglass" in relics else 1.0
 	speed *= 0.3 if snared_left > 0.0 else 1.0
@@ -343,7 +401,10 @@ func _get_up() -> void:
 				enemy.hurt(WAKE_DAMAGE * by_tier("pumpkin", 1.0, 1.0, 1.5, 2.0) * gathered * power(), position.direction_to(enemy.position) * 400.0)
 		if "fungal_cap" in synergies:
 			world.clouds.append({"pos": position, "radius": WAKE_REACH, "left": 2.5, "dps": 26.0, "hurts": "vermin"})
+	if held.has("rise") and still_time >= held.rise:
+		risen_left = held.rise_time
 	lying = false
+	trap = {}
 	still_time = 0.0
 	_shrugged = false
 	rise_left = 0.0 if "salts" in relics else RISE_TIME
@@ -373,6 +434,7 @@ func hurt(amount: float, attacker: Node2D, by := "") -> void:
 		_die(by)
 		return
 	grace_left = HIT_GRACE
+	hook = null
 	if "pallor" in relics and looks_dead() and not _shrugged:
 		_shrugged = true
 	else:
@@ -438,7 +500,12 @@ func resprout() -> void:
 func let_go() -> void:
 	_kept = ""
 	lying = false
+	trap = {}
 	spraying = false
+	breathing = false
+	breath = 0.0
+	risen_left = 0.0
+	_early = false
 	scooping = false
 	still_time = 0.0
 	rise_left = 0.0
@@ -477,11 +544,16 @@ func _in_cone(way: Vector2, at: Vector2, radius: float, reach: float, arc: float
 
 
 func shovel_damage() -> float:
-	return SHOVEL_DAMAGE * (1.0 + (0.25 if "nail" in relics else 0.0) + (0.6 if "tooth" in relics else 0.0)) * power()
+	return _sharpened(held.damage)
+
+
+## Whatever makes the shovel hit harder does the same for every other tool in his hand.
+func _sharpened(harm: float) -> float:
+	return harm * (1.0 + (0.25 if "nail" in relics else 0.0) + (0.6 if "tooth" in relics else 0.0)) * power()
 
 
 func shovel_time() -> float:
-	return SHOVEL_COOLDOWN * by_tier("claw", 1.0, 0.72, 0.6, 0.5) / (0.9 if "hourglass" in relics else 1.0)
+	return held.every * by_tier("claw", 1.0, 0.72, 0.6, 0.5) / (0.9 if "hourglass" in relics else 1.0)
 
 
 ## With the mouse he turns to the pointer first, unless you would rather have him swing the way he walks.
@@ -491,24 +563,79 @@ func _swing_shovel() -> void:
 		facing = _swing
 	Sound.play("shovel_swing")
 	shovel_cooldown = shovel_time()
+	_early = false
+	var reach: float = held.reach
+	var arc: float = ROUND if risen_left > 0.0 else deg_to_rad(held.arc)
+	var harm: float = held.rise_harm if risen_left > 0.0 else 1.0
+	swung = {"way": facing, "reach": reach, "arc": arc, "round": risen_left > 0.0}
+	risen_left = 0.0
+	var landed := 0
+	var felled := 0
+	hook = null
 	for enemy in world.enemies.duplicate():
-		if _in_cone(facing, enemy.position, enemy.stats.radius, SHOVEL_REACH, SHOVEL_ARC):
+		if _in_cone(facing, enemy.position, enemy.stats.radius, reach, arc):
 			if grew("festering"):
 				_poison(enemy)
 			var brittle: float = BRITTLE if "weeds" in relics and enemy.soaked >= SOAKED else 1.0
-			enemy.hurt(shovel_damage() * brittle, position.direction_to(enemy.position) * SHOVEL_PUSH, true)
+			var blow := shovel_damage() * harm
+			if held.has("handle") and enemy.position.distance_to(position) - enemy.stats.radius < held.handle:
+				blow = _sharpened(held.handle_damage)
+			if held.has("crumb") and landed == 0:
+				_knock_loose(enemy)
+			landed += 1
+			enemy.hurt(blow * brittle, position.direction_to(enemy.position) * maxf(held.push, 1.0), true)
+			felled += int(enemy.hp <= 0.0)
+			if held.has("drag") and not enemy.get("asleep"):
+				if enemy.stands_firm():
+					_hook(enemy)
+				enemy.drag(position, clampf(enemy.position.distance_to(position) - AT_FEET - enemy.stats.radius * 0.5, 0.0, held.drag))
+			if held.has("bleeds") and not enemy.get("asleep"):
+				enemy.bleed = held.bleeds
+				enemy.bleed_left = held.bleed_time
 			world.shake = maxf(world.shake, 3.0)
 	for pot in world.pots.duplicate():
-		if _in_cone(facing, pot, 14.0, SHOVEL_REACH, SHOVEL_ARC):
+		if _in_cone(facing, pot, 14.0, reach, arc):
 			world.smash_pot(pot)
 	for plant in world.plants.duplicate():
-		if _in_cone(facing, plant.pos, 14.0, SHOVEL_REACH, SHOVEL_ARC):
+		if _in_cone(facing, plant.pos, 14.0, reach, arc):
 			world.dig_up(plant)
-	world.swing_at(facing, SHOVEL_REACH, SHOVEL_ARC)
+	if held.has("drag"):
+		for pile in world.piles:
+			if pile.pos.distance_to(position) > RAKED and _in_cone(facing, pile.pos, 10.0, reach, arc):
+				pile.raked = position + position.direction_to(pile.pos) * RAKED
+	var batted: int = world.swing_at(facing, reach, arc)
+	_early = batted > 0 and can("quick_wrist") or felled >= 3 and can("harvest_home")
 	var ahead := Level.tile_of(position + facing * 58.0)
 	Sound.clang(world.level, ahead, position + facing * 50.0)
 	if world.level.tile_at(ahead) == Level.CRACKED:
 		world.break_wall(ahead)
+
+
+## The rake holds on to whoever is too heavy for it, and if he is walking at them anyway, it takes him there. Only over open ground.
+func _hook(enemy: Node2D) -> void:
+	var far: float = _short_of(enemy)
+	if enemy.hp <= 0.0 or enemy.get("buried") or enemy.get("awake") == false or far < HAUL_LEAST or _walks.dot(position.direction_to(enemy.position)) < 0.5 or hook != null and far > _short_of(hook):
+		return
+	hook = enemy
+	_hook_left = held.drag
+
+
+## How far he is from standing right in front of them.
+func _short_of(enemy: Node2D) -> float:
+	return enemy.position.distance_to(position) - enemy.stats.radius - AT_FEET
+
+
+func _haul(delta: float) -> void:
+	if not is_instance_valid(hook) or hook.hp <= 0.0 or hook.get("buried"):
+		hook = null
+		return
+	var step := minf(HAUL_SPEED * delta, minf(_short_of(hook), _hook_left))
+	var next: Vector2 = position + position.direction_to(hook.position) * step
+	if step <= 0.1 or world.level.blocked(next, RADIUS) or world.wire_at(next):
+		hook = null
+		return
+	position = next
+	_hook_left -= step
 
 
 func _poison(enemy: Node2D) -> void:
@@ -527,24 +654,139 @@ func _dash_through() -> void:
 				enemy.windup_left = 0.0 if enemy.title == "" and enemy != world.boss else enemy.windup_left
 
 
+## Every fifth stab that hits. The crumb is taken from the heap whoever is stabbed would leave, so nobody is worth more for it.
+func _knock_loose(enemy: Node2D) -> void:
+	_stabs += 1
+	if _stabs < held.crumb_every or enemy.get("asleep") or enemy.stats.mulch * enemy.worth < held.crumb * 2.0:
+		return
+	_stabs = 0
+	enemy.worth -= held.crumb / enemy.stats.mulch
+	if can("to_the_jar") and pack_max() - pack_total() >= held.crumb:
+		pack[enemy.stats.family] += held.crumb
+		Ledger.add("scooped", held.crumb)
+		Sound.play("scoop_mulch")
+	else:
+		world.add_pile(world.level.slide(enemy.position, enemy.position.direction_to(position).rotated(0.9) * (enemy.stats.radius + 14.0), 8.0), held.crumb, enemy.stats.family)
+
+
+## The rake lies beside him with its teeth up. Whoever stands there already has to come again.
+func _lay_trap() -> void:
+	trap = {"pos": world.level.slide(position, facing * 40.0, 6.0), "left": int(held.springs), "sprung": INF, "under": []}
+	trap.under = world.enemies.filter(func(enemy): return _on_trap(enemy))
+
+
+func _on_trap(enemy: Node2D) -> bool:
+	return enemy.position.distance_to(trap.pos) < enemy.stats.radius + TRAP_REACH and not enemy.get("asleep") and not enemy.get("buried") and not enemy.get("under")
+
+
+func _watch_trap() -> void:
+	trap.sprung += get_physics_process_delta_time()
+	trap.under = trap.under.filter(func(enemy): return is_instance_valid(enemy) and _on_trap(enemy))
+	for enemy in world.enemies.duplicate():
+		if trap.left > 0 and enemy not in trap.under and _on_trap(enemy):
+			trap.left -= 1
+			trap.sprung = 0.0
+			trap.under.append(enemy)
+			Sound.play("shovel_wood", trap.pos)
+			world.shake = maxf(world.shake, 7.0)
+			enemy.hurt(held.trap * power(), position.direction_to(enemy.position) * 160.0, true)
+			enemy.daze(held.trap_daze)
+			tell("It stepped on the rake.")
+
+
+func spray_arc() -> float:
+	return deg_to_rad(worn.arc)
+
+
 func spray_reach() -> float:
-	return SPRAY_REACH * by_tier("sap", 1.0, 1.35, 1.5, 1.65)
+	return worn.reach * by_tier("sap", 1.0, 1.35, 1.5, 1.65)
 
 
 func _spray(delta: float) -> void:
 	spraying = true
 	_look(aim)
-	spend(SPRAY_COST * delta)
-	var damage := SPRAY_DAMAGE * (1.0 + by_tier("sap", 0.0, 0.4, 0.7, 1.0)) * power()
+	spend(worn.cost * delta)
+	var damage := spray_damage()
 	for enemy in world.enemies.duplicate():
-		if _in_cone(aim, enemy.position, enemy.stats.radius, spray_reach(), SPRAY_ARC):
-			enemy.slow_left = 1.0
-			enemy.soaked += delta
-			if "fermented" in synergies:
-				_poison(enemy)
-			if "candle" in relics and enemy.soaked >= SOAKED:
-				_light(enemy)
+		if _in_cone(aim, enemy.position, enemy.stats.radius, spray_reach(), spray_arc()):
+			wet(enemy, delta)
+			if can("cold_mulch"):
+				_chill(enemy, delta)
 			enemy.hurt(damage * delta, Vector2.ZERO)
+
+
+## A second of spray, or one thing out of Old Wheezer.
+func spray_damage() -> float:
+	return worn.damage * (1.0 + by_tier("sap", 0.0, 0.4, 0.7, 1.0)) * power()
+
+
+## What so many seconds of spray do besides hurting.
+func wet(enemy: Node2D, time: float) -> void:
+	enemy.slow_left = 1.0
+	enemy.soaked += time
+	if "fermented" in synergies:
+		_poison(enemy)
+	if "candle" in relics and enemy.soaked >= SOAKED:
+		_light(enemy)
+
+
+## Cold Mulch: a second of it, and the wind-up is forgotten.
+func _chill(enemy: Node2D, delta: float) -> void:
+	enemy.chill += delta
+	if enemy.chill >= COLD and enemy.windup_left > 0.0 and not enemy.is_heavy():
+		enemy.chill = 0.0
+		enemy.windup_left = 0.0
+		enemy.recover_left = maxf(enemy.recover_left, CHILLED)
+
+
+## Old Wheezer breathes in: mulch into the jar, thorns, spores and clouds into the horn, and small vermin come closer. Half dead, they
+## go in too.
+func _breathe(delta: float) -> void:
+	breathing = true
+	breath += delta
+	_look(aim)
+	var reach := spray_reach()
+	var speed: float = TWO_MOUTHS if world.boss != null and world.boss.get("mode") == "inhale" else worn.pull
+	for pile in world.piles.duplicate():
+		if _in_cone(aim, pile.pos, 10.0, reach, spray_arc()) or pile.pos.distance_to(position) < SWALLOW:
+			var family: String = pile.family
+			if _draw_in(pile, speed * delta):
+				_swallow(family)
+	for enemy in world.enemies.duplicate():
+		if enemy.is_heavy() or enemy.stats.radius > worn.small or enemy.get("asleep") or not _in_cone(aim, enemy.position, enemy.stats.radius, reach, spray_arc()):
+			continue
+		enemy.position = world.level.slide(enemy.position, enemy.position.direction_to(position) * minf(worn.pull_vermin * delta, enemy.position.distance_to(position)), 12.0)
+		if enemy.kind in worn.eats and enemy.hp < enemy.stats.hp * 0.5 and enemy.position.distance_to(position) < SWALLOW + enemy.stats.radius:
+			_swallow(enemy.kind)
+			enemy.hp = 0.0
+			world.kill(enemy)
+	for what: String in world.breathe_in(func(at: Vector2, room: float) -> bool: return _in_cone(aim, at, room, reach, spray_arc()), delta):
+		_swallow(what)
+
+
+func _swallow(what: String) -> void:
+	loads.append(what)
+	while loads.size() > worn.shots:
+		loads.pop_front()
+
+
+## He lets go: what is stuck in the horn comes out again.
+func _puff() -> void:
+	if can("the_cough") and brimful and breath >= COUGH_BREATH:
+		spend(COUGH_COST)
+		world.shake = maxf(world.shake, 8.0)
+		Sound.play("truffle_burst", position)
+		for enemy in world.enemies.duplicate():
+			if enemy.position.distance_to(position) < COUGH_REACH + enemy.stats.radius and not enemy.get("asleep"):
+				enemy.hurt(COUGH_DAMAGE * power(), position.direction_to(enemy.position) * COUGH_PUSH)
+	breath = 0.0
+	if loads.is_empty():
+		return
+	_look(aim)
+	Sound.play("wheeze_puff", position)
+	for i in loads.size():
+		world.puff_out(loads[i], aim.rotated((i - (loads.size() - 1) / 2.0) * PUFF_APART))
+	loads.clear()
 
 
 ## The Black Candle. The first flames leap over to whoever stands next to it, but no further, and wake nobody who sleeps.
@@ -569,29 +811,40 @@ func scoop_reach() -> float:
 ## What does not fit in stays where it is, as a smaller pile.
 func _scoop(delta: float) -> void:
 	var reach := scoop_reach()
-	var worth := 2.0 if "glutton" in relics else 1.0  # what one mulch from a pile is in the jar
 	for pile in world.piles.duplicate():
-		var room := pack_max() - pack_total()
-		if room <= 0.01:
-			return
-		if brimful and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it while he sprays
-			continue
-		if pile.pos.distance_to(position) > reach or not world.level.in_sight(position, pile.pos):
-			continue
-		pile.pos = pile.pos.move_toward(position, 420.0 * delta)
-		if pile.pos.distance_to(position) < RADIUS + 6.0:
-			var taken := minf(pile.amount * worth, room)
-			pack[pile.family] += taken
-			pile.amount -= taken / worth
-			Ledger.add("scooped", taken)
-			Sound.play("scoop_mulch")
-			if pile.amount < CRUMB:
-				world.piles.erase(pile)
-				continue
-			if pile.has("lain"):  # in the Heap: it does not get up at once
-				pile.lain = 0.0
-			if not brimful:
-				tell("The jar is full. The rest stays here.")
+		if pile.pos.distance_to(position) <= reach and world.level.in_sight(position, pile.pos):
+			_draw_in(pile, 420.0 * delta)
+
+
+## Brings a pile so much closer, and into the jar once it is there. True when some of it went in.
+func _draw_in(pile: Dictionary, step: float) -> bool:
+	var worth := 2.0 if "glutton" in relics else 1.0  # what one mulch from a pile is in the jar
+	var room := pack_max() - pack_total()
+	if room <= 0.01 or brimful and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it while he sprays
+		return false
+	pile.erase("raked")
+	pile.pos = pile.pos.move_toward(position, step)
+	if pile.pos.distance_to(position) >= RADIUS + 6.0:
+		return false
+	var taken := minf(pile.amount * worth, room)
+	pack[pile.family] += taken
+	pile.amount -= taken / worth
+	Ledger.add("scooped", taken)
+	Sound.play("scoop_mulch")
+	if pile.amount < CRUMB:
+		world.piles.erase(pile)
+		return true
+	if pile.has("lain"):  # in the Heap: it does not get up at once
+		pile.lain = 0.0
+	if not brimful:
+		tell("The jar is full. The rest stays here.")
+	return true
+
+
+## A pile the rake has brought to his feet. With Tidy it does not lie down there.
+func take_raked(pile: Dictionary) -> void:
+	if can("tidy") and pile.pos.distance_to(position) < SCOOP_REACH:
+		_draw_in(pile, INF)
 
 
 ## Takes mulch from every family in proportion and returns what was taken.

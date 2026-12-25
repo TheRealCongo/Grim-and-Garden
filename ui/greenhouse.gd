@@ -1,5 +1,5 @@
 extends Control
-## Where he lives between graves: the potting bench, the wardrobe, the ledger and the gramophone, in one room. On the hooks
+## Where he lives between graves: the potting bench, the tool shed, the wardrobe, the ledger and the gramophone, in one room. On the hooks
 ## hang the keys of the bosses you have beaten, in the jar are your seeds. Each thing opens the screen it always had, and
 ## that leads back here. The room is art_source/final/room.py.
 
@@ -9,16 +9,17 @@ const Ink := preload("res://ui/ink.gd")
 const Tag := preload("res://ui/tag.gd")
 const Thing := preload("res://ui/thing.gd")
 const Bench := preload("res://ui/bench.gd")
+const Shed := preload("res://ui/shed.gd")
 const Wardrobe := preload("res://ui/wardrobe.gd")
 const LedgerBook := preload("res://ui/ledger_book.gd")
 const Gramophone := preload("res://ui/gramophone.gd")
 const Ledger := preload("res://ledger.gd")
 const Content := preload("res://content.gd")
 
-const KEYS := {"duke": Vector2(336, 264), "widow": Vector2(382, 264), "morell": Vector2(414, 264), "count": Vector2(458, 264)}
+const KEYS := {"duke": Vector2(336, 202), "widow": Vector2(382, 202), "morell": Vector2(414, 202), "count": Vector2(458, 202)}
 const JAR := Vector2(224, 427)  # the middle of the paper on it, on the line of writing
 const SEEDS := [Vector2(206, 436), Vector2(206, 414), Vector2(206, 382)]
-const HOOKS := Vector2(424, 238)
+const HOOKS := Vector2(424, 176)
 
 var progress: RefCounted
 var waiting := false  # a paused run
@@ -44,6 +45,7 @@ func _ready() -> void:
 	for i in SEEDS.size():
 		_seeds.append(Thing.picture("seeds_%d" % (i + 1)))
 	things.bench = Thing.new("Potting Bench", Rect2(83, 354, 284, 332), "bench", Vector2(60, 328), 176, -0.02)
+	things.shed = Thing.new("The Tool Shed", Rect2(367, 334, 157, 352), "shed", Vector2(342, 308), 144, 0.02)
 	things.wardrobe = Thing.new("The Wardrobe", Rect2(524, 194, 206, 492), "wardrobe", Vector2(500, 168), 172, 0.015)
 	things.wardrobe.fresh = func(): return Ledger.fresh.size()
 	things.ledger = Thing.new("The Ledger", Rect2(742, 309, 179, 378), "ledger", Vector2(718, 288), 142, -0.015, 14)
@@ -53,6 +55,7 @@ func _ready() -> void:
 	things.bench.pressed.connect(func():
 		calling = false
 		Ink.go_into(self, Bench.new(progress, "", waiting)))
+	things.shed.pressed.connect(func(): Ink.go_into(self, Shed.new(progress, waiting)))
 	things.wardrobe.pressed.connect(func(): Ink.go_into(self, Wardrobe.new()))
 	things.ledger.pressed.connect(func(): Ink.go_into(self, LedgerBook.new()))
 	back.pressed.connect(leave.emit)

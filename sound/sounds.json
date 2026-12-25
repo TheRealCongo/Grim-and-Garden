@@ -409,6 +409,44 @@
 		"seconds": 2.8,
 		"when": "world.finish('lost'): the undertaker is buried for good"
 	},
+	"wheeze": {
+		"group": "player",
+		"takes": [
+			"wheeze_1.ogg",
+			"wheeze_2.ogg",
+			"wheeze_3.ogg",
+			"wheeze_4.ogg",
+			"wheeze_5.ogg",
+			"wheeze_6.ogg",
+			"wheeze_7.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.985,
+			1.015
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 1.15,
+		"when": "Old Wheezer breathes in; repeat every 0.45 s while the button is held: each take fades in exactly as the one before fades out"
+	},
+	"wheeze_puff": {
+		"group": "player",
+		"takes": [
+			"wheeze_puff_1.ogg",
+			"wheeze_puff_2.ogg",
+			"wheeze_puff_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.03,
+		"when": "Old Wheezer coughs out what he had in the horn"
+	},
 	"turnip_notice": {
 		"group": "vermin",
 		"takes": [

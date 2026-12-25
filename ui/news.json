@@ -151,6 +151,20 @@
 					]
 				},
 				{
+					"title": "Tool shed",
+					"lines": [
+						"Two tools go with you: one in your hand, one on your back. You choose and buy them in the tool shed, before a grave, not during one. It stands in the Greenhouse, and the Potting Bench after a grave leads there too. A Daily Grave always has the Shovel and the Sprayer.",
+						"To unlock: the Rake costs 20 seeds. The Scythe costs 30 once 40 vermin have been fooled by your corpse. Old Wheezer costs 30 once you have scooped up 1500 mulch. The Rusty Trowel lies in a hidden garden in the first world.",
+						"Shovel: as before. Steps: what you bat back goes through the first enemy it hits (15 seeds), batting something back readies the next swing (30).",
+						"Rake: 34 damage, long reach, drags vermin and mulch to you. Walk at a boss while you rake, and it drags you there. Lies beside your corpse and hits the first enemy that steps on it for 40. Steps: a fifth more reach (15), two can step on it (30), raked mulch goes into the jar (30).",
+						"Scythe: 44 damage, wide and slow, only 22 close to you. After a full second of playing dead the next cut goes all round for double. Steps: cuts closer to you (15), three killed in one cut ready the next (30).",
+						"Rusty Trowel: 12 damage, five stabs a second, short reach. Enemies bleed, and every fifth stab that hits drops some of their mulch. Steps: bleeding enemies take a third longer to strike (15), that mulch goes into the jar (30).",
+						"Sprayer: as before. Steps: a second of spray interrupts an attack, not a boss's (15), twice as wide but a fifth shorter (30).",
+						"Old Wheezer: breathes in mulch, thorns, spores and small vermin, and shoots the last thing back for 42 damage. Costs no mulch and has sounds of its own, but it takes you 1 second to look dead, twice as long. Steps: a quarter more reach (15), holds two things (30), an overfull jar blows everything near you away (30).",
+						"How to Play has a new card for the tool shed."
+					]
+				},
+				{
 					"title": "Relics",
 					"lines": [
 						"Spat Boots: you run half as fast again for 1.5 seconds after a dash. Was: 12% faster walking.",

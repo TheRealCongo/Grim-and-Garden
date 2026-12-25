@@ -1,5 +1,5 @@
 """Puts the passes of room.py together: the night behind the panes, the glass, the lamp light.
-python room_light.py <folder with the passes>
+python room_light.py <folder with the passes> [another folder to write into]
 -> ui/pictures/x_room_back.png with bare hooks, and what is laid over it: each thing as it looks when it is chosen, the four keys and three fillings for the jar.
 Prints where each piece goes (at) and what it covers (boxes), for ui/greenhouse.gd."""
 import math, os, sys
@@ -9,18 +9,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 from pen import Page, ellipse
 from paint import seed
 W, H, D, EYE, HOR, TB, RW = 1280, 720, 12., 3.8, 230, -3.6, 7.0
-R, UI = sys.argv[1], ROOT + "/ui/pictures"
+R, UI = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ROOT + "/ui/pictures"
 big = (W*2, H*2)
 rd = lambda n, mode="RGB": np.asarray(Image.open(f"{R}/{n}.png").convert(mode).resize(big, Image.LANCZOS), np.float32)/255
 def scr(r, t, z): k = D/(D-t)*100; return ((W/2+r*k)*2, (HOR+(EYE-z)*k)*2)
-NAMES = ["bench","keys","gerald","wardrobe","ledger","gramophone","key_duke","key_widow","key_morell","key_count","jar"]
+NAMES = ["bench","keys","gerald","wardrobe","ledger","gramophone","key_duke","key_widow","key_morell","key_count","jar","shed"]
 w8 = np.asarray(Image.open(f"{R}/which.png").convert("RGBA").resize(big, Image.NEAREST), np.float32); lin8 = np.where(w8[...,0]/255<=.04045, w8[...,0]/255/12.92, ((w8[...,0]/255+.055)/1.055)**2.4)*16; near8 = np.rint(lin8); sure = (np.abs(lin8-near8)<.14)&(w8[...,3]>200)&(w8[...,0]==w8[...,1])
 gather = {}; boxes = {}
 for i,n in enumerate(NAMES,1):
     g = Image.fromarray(((sure&((near8==i)|((n=="bench")&(near8==11))))*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.MinFilter(5)); gather[n] = np.asarray(g.filter(ImageFilter.GaussianBlur(3)).point(lambda v: max(0,min(255,(v-128)*5+128))),np.float32)/255; boxes[n] = [v//2 for v in g.getbbox()]
 print("boxes", boxes)
 # the night: the hill and the moon of the lost screen, further away and with more moon
-lost = Image.open(f"{UI}/lost_back.png").convert("RGB").resize(big, Image.LANCZOS)
+lost = Image.open(f"{ROOT}/ui/pictures/lost_back.png").convert("RGB").resize(big, Image.LANCZOS)
 k = 1.15; wide = lost.resize((int(2560*k),int(1440*k)), Image.LANCZOS); sh = 1024          # its tree between the keys and the wardrobe; the moon is hung again where the fan leaves room for it
 back = Image.new("RGB", big, (30,25,45)); back.paste(wide.crop((sh,0,wide.width,1440)),(0,30)); back.paste(ImageOps.mirror(wide).crop((0,0,2560,1440)),(wide.width-sh,30)); back.paste(back.crop((0,31,2560,34)).resize((2560,34)),(0,0))
 back = back.filter(ImageFilter.GaussianBlur(2.2))
@@ -38,7 +38,7 @@ rng = np.random.default_rng(5); tint = np.ones(big[::-1]+(1,), np.float32)*np.ar
 cols = [i*RW/6 for i in range(-6,7)]
 inside = Image.new("L", big, 0); top_ = lambda r: 3.55+2.75*math.sqrt(max(0,1-(r/RW)**2))+.42*math.exp(-(r/.75)**2)
 ImageDraw.Draw(inside).polygon([scr(-RW,TB,.7)]+[scr(RW*math.sin(q),TB,top_(RW*math.sin(q))) for q in np.linspace(-math.pi/2,math.pi/2,61)]+[scr(RW,TB,.7)], fill=255)
-hx, hy = scr(-1.84,TB,1.66); hole = [(hx+q*math.cos(a)*.62,hy+q*math.sin(a)*.86) for q,a in zip((92,46,84,40,96,52,88,44,98,38,86,50),np.linspace(0,2*math.pi,13))]
+hx, hy = scr(-5.22,TB,2.88); hole = [(hx+q*math.cos(a)*.62,hy+q*math.sin(a)*.86) for q,a in zip((92,46,84,40,96,52,88,44,98,38,86,50),np.linspace(0,2*math.pi,13))]
 inside_d = ImageDraw.Draw(inside); inside_d.polygon(hole, fill=0)          # one pane is broken: that is how the root got in
 def pane(poly, k):
     global tint
@@ -56,13 +56,13 @@ for i in range(12):
     for q0, q1 in ((1.,2.35),(2.35,9.)):
         P = lambda q, a: scr(max(-RW,min(RW,q*math.cos(a))),TB,3.55+min(q*math.sin(a),3.)*(1 if q<2.3 else 1)); pane([P(q0,a0),P(q1,a0),P(q1,a1),P(q0,a1)], i)
 b = b*tint+add[...,None]*np.array([.80,.92,1.])
-broken = Image.new("L", big, 0); ImageDraw.Draw(broken).polygon([scr(cols[4],TB,.74),scr(cols[5],TB,.74),scr(cols[5],TB,2.15),scr(cols[4],TB,2.15)], fill=255); gone = Image.new("L", big, 0); ImageDraw.Draw(gone).polygon(hole, fill=255)
+broken = Image.new("L", big, 0); ImageDraw.Draw(broken).polygon([scr(cols[1],TB,2.15),scr(cols[2],TB,2.15),scr(cols[2],TB,3.55),scr(cols[1],TB,3.55)], fill=255); gone = Image.new("L", big, 0); ImageDraw.Draw(gone).polygon(hole, fill=255)
 br, go = (np.asarray(q.filter(ImageFilter.GaussianBlur(1)),np.float32)[...,None]/255 for q in (broken,gone)); b = b+br*(1-go)*np.array([.10,.13,.14]); b = b*(1-go*.55)          # what is left of the glass is pale, the hole black
 crack = Image.new("L", big, 0); cd = ImageDraw.Draw(crack); cd.line(hole+hole[:1], fill=255, width=6, joint="curve")
 for (x,y),k in zip(hole[::2],(1.5,1.3,1.6,1.4,1.7,1.35)): cd.line([(x,y),(hx+(x-hx)*k+9,hy+(y-hy)*k-7),(hx+(x-hx)*k*1.25,hy+(y-hy)*k*1.25)], fill=150, width=3)
 b = b+(np.asarray(crack,np.float32)/255*.62)[...,None]*np.array([.75,.86,.92])
 # lamp light also catches the dirt on the glass
-lamps = [(1.52,-.85,3.72+.34,1.0,680),(-5.68,-1.32,2.28+.23,.6,380),(5.86,-1.75,.81+.25,.6,400)]
+lamps = [(1.52,-.85,3.72+.34,1.0,680),(-5.68,-1.32,2.28+.23,.6,380),(5.80,-1.95,2.45+.23,.6,380)]
 warm = np.array([1.,.66,.30],np.float32); glow = np.zeros(big[::-1],np.float32)
 for r,t,z,k,rad in lamps: x,y = scr(r,t,z); d = np.hypot(X-x,Y-y)/rad; glow += k*np.clip(1-d,0,1)**2.2
 b = b+glow[...,None]*warm*.32

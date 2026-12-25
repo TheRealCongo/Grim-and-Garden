@@ -22,6 +22,7 @@ mat("war","#8a4f4e","#5a3340",var=.6,ns=2.6,hatch=.35,gloss=.12); mat("wart2","#
 mat("lea","#8c3f3f","#5c2a35",var=.55,ns=4,gloss=.2); mat("pag","#eadbb4","#c9b283",var=.5,ns=3,hatch=.12); mat("gol","#dcae4a","#9c7030",var=.45,gloss=.6,hatch=.1,ns=5)
 mat("gla","#b9cdbf","#8fa89f",var=.5,ns=3,hatch=.08,gloss=.6); mat("glo","#ffd98a","#ffb84e",emit=1.,hatch=0,edge=.2,var=.5,tn=0); mat("vin","#6f8450","#4a5d3b",var=.6,ns=5); mat("rug","#8a4450","#5e2f42",var=.6,ns=3,hatch=.3); mat("rug2","#c39a55","#8f6c3c",var=.6,ns=3,hatch=.25)
 mat("can","#7f9aa0","#566d78",var=.6,ns=3,gloss=.25,spots=("#8a5a42",4.,.62)); mat("sl0","#a04526","#74301f",var=.5,ns=4); mat("sl1","#80577a","#5a3c58",var=.5,ns=4); mat("slx","#c9b387","#a38c66",var=.5,ns=4)
+mat("shd","#647f8c","#46586a",var=.65,ns=3,hatch=.35,stripe=(5,.10,"#3b4757"),spots=("#8d7458",3.5,.68)); mat("shd2","#587280","#3e4f61",var=.65,ns=3,hatch=.35,stripe=(5,.10,"#364250"),spots=("#8d7458",3.5,.66)); mat("shw","#8d7762","#604e49",var=.6,ns=3,hatch=.35,stripe=(5,.10,"#50403d")); mat("shw2","#7c6857","#544541",var=.6,ns=3,hatch=.35,stripe=(5,.10,"#463836")); mat("shr","#725a6c","#4e3c4e",var=.6,ns=3,hatch=.35); mat("rkr","#b0564a","#7c3a3a",var=.7,ns=5)
 flat("hole2","#120c13"); mat("vinyl","#2b2430","#1f1922",gloss=.5,hatch=0,var=.4)
 
 W, H, D, EYE, HOR = 1280, 720, 12., 3.8, 230          # 100 pixels a unit at t = 0; the horizon lies at HOR
@@ -84,7 +85,7 @@ def growth():
     vine([pt(-6.0,-3.2,4.6),pt(-5.6,-3.1,4.2),pt(-5.3,-3.1,3.7),pt(-5.4,-3.1,3.2)],.03,11,2)
     vine([pt(6.8,-3.3,.7),pt(6.6,-3.3,1.9),pt(6.8,-3.3,3.4),pt(6.2,-3.3,4.6),pt(5.3,-3.3,5.2)],.05,24,3,.30)
     vine([pt(-3.4,-1.95,5.9),pt(-3.3,-1.9,5.3),pt(-3.5,-1.9,4.8)],.022,9,4,.22); vine([pt(4.6,-1.95,5.5),pt(4.7,-1.9,5.0),pt(4.5,-1.9,4.4),pt(4.65,-1.9,4.0)],.022,12,5,.22)
-    for seed,p,w in ((1,[(-.9,-5.6,.5),(-1.2,-4.7,1.35),(-1.62,-3.85,1.86),(-1.95,-3.5,1.62),(-1.7,-3.25,1.05),(-2.0,-3.1,.55),(-1.6,-2.85,.10),(-1.75,-2.2,.03),(-1.3,-1.6,.03)],.12),(2,[(-1.85,-3.4,1.4),(-2.5,-3.3,1.15),(-2.8,-3.25,.75),(-3.3,-3.2,.55)],.06),(6,[(-1.75,-3.3,1.1),(-1.35,-3.25,.8),(-1.45,-3.15,.4),(-1.15,-2.9,.04)],.05),
+    for seed,p,w in ((1,[(-5.0,-5.6,1.5),(-5.35,-4.7,2.6),(-5.22,-3.85,2.92),(-4.95,-3.5,2.72),(-4.80,-3.25,2.25),(-5.10,-3.05,1.75),(-4.9,-2.6,1.2),(-4.8,-2.3,.4)],.11),(2,[(-4.92,-3.45,2.65),(-4.45,-3.3,2.50),(-4.10,-3.25,2.15),(-3.78,-3.2,2.02)],.055),
                       (5,[(3.0,-3.9,1.4),(2.75,-3.45,1.2),(2.95,-3.3,.8),(2.6,-3.1,.35),(2.8,-2.8,.05)],.07)):
         put("green",tube([pt(*q) for q in p],list(np.linspace(w,.012,len(p))),"rootb",10,6,1.,wobble=.18,seed=seed))
     for r,t,s,k in ((-6.35,-1.9,1.5,0),(6.5,-2.6,1.35,1),(3.35,-3.0,.9,2),(-3.2,-3.0,1.1,3)): put("green",[toadstool(.42,.22,.06,"glowc" if k%2 else "pur","wart",k+3,.75,6,skirt=False),toadstool(.26,.14,.045,"glowc" if k%2 else "pur","wart",k+5,.75,4,skirt=False).x((.10,.20,0))],r,t,0,sc=s)
@@ -119,7 +120,7 @@ def bench():
     for k,(a,b,s) in enumerate(((-.95,.05,.95),(-.45,-.05,.85),(.85,.0,1.0))): put(n,[g for q in range(3 if k!=1 else 2) for g in [x.x((0,0,.12*q)) for x in pot()[:2]]],r+a,t+b,.40,(R_.uniform(-2,2),0,k*50),s)
     put(n,[ball((.26,.36,.30),"canvas" if "canvas" in gg._m else "ben",18,12,.08,4).d(lambda v:np.stack([v[:,0],v[:,1],np.maximum(v[:,2],-.22)],-1)),tube([(.0,.04,.26),(.0,.0,.36),(.0,.05,.46)],[.09,.05,.11],"canvas" if "canvas" in gg._m else "ben",10,3)],r+.22,t+.02,.62)
 def keys():
-    n = "keys"; r,t,z = -2.36,-.95,3.42; w = 1.84
+    n = "keys"; r,t,z = -2.36,-.95,4.06; w = 1.84
     put(n,[plank(w,.30,.09,"ben",21,wb=.02)]+[tube([pt(s*(w/2-.10),0,.14),pt(s*(w/2-.12),0,.9),pt(s*(w/2-.10),0,2.4)],.017,"irn4",6,3) for s in (1,-1)]+[ball(.030,"irn4",9,7,0).x(pt(s*(w/2-.10),.05,.05)) for s in (1,-1)],r,t,z,(1.5,0,0))
     X = [-.66,-.22,.22,.66]
     for i,a in enumerate(X): put(n,[ball((.02,.05,.05),"br4",10,8,0),tube([pt(0,.03,.0),pt(0,.12,-.02),pt(0,.15,-.10),pt(0,.10,-.15),pt(0,.06,-.12)],.018,"br4",7,4)],r+a,t+.05,z-.06)
@@ -137,8 +138,8 @@ def dozing(k):          # a lid seen from straight ahead must be a line, or it i
 def gerald_():
     ge.face = dozing
     P = dict(face="shut",lean=(5.,6.,0.),z=.245,hat=(-.01,0.,.03),hr=(-10.,-8.,0.),R=(.40,-.33,.40),L=(.36,.28,.36),ct=(10.,-6.),wilt=0.)
-    put("gerald",box((.02,.02,.02),"wari",.004,ink=0),-2.3,-.1,.02)
-    for g,m in ge.build(**ge.K(**P)): G["gerald"].append((g,M((.0,-2.22,.02),(0,0,14),1.42)@m))
+    put("gerald",box((.02,.02,.02),"wari",.004,ink=0),5.95,-.7,.02)
+    for g,m in ge.build(**ge.K(**P)): G["gerald"].append((g,M((-.6,5.86,.02),(0,0,-16),1.32)@m))
 def wardrobe_():
     n = "wardrobe"; r,t = -.14,-1.95; w,d,h = 1.95,.85,3.15; F = t+d/2
     put(n,plank(w,h,.08,"wart2",1),r,t-d/2,.22+h/2)
@@ -195,8 +196,25 @@ def gramophone():
     # the house record, and sleeves that do not tell whose they are: the card over the horn does
     put(n,[box((.42,1.62,.09),"bend",.02,.01).x((0,0,.05)),box((.05,1.64,.27),"bend",.02,.01).x((.20,0,.18))]+[box((.42,.05,.34),"bend",.02,.01).x((0,s_*.80,.20)) for s_ in (1,-1)],r+.02,t+1.22,0,(0,0,2))
     for k,(m,a) in enumerate((("sl0",-.56),("slx",-.18),("sl1",.18),("slx",.56))): put(n,[box((.035,.52,.58),m,.012,.006,k)]+([lathe([(0,0),(.20,0),(0,.006)],"vinyl",24,0,ink=.7).x(m=M((.020,0,.02),(0,90,0))),lathe([(0,0),(.075,0),(0,.006)],"gol",16,0,ink=.5).x(m=M((.040,0,.02),(0,90,0)))] if k<1 else []),r+a+.02,t+1.16+.012*k*(1 if k%2 else -1)+.03*k,.46+.03*(k%2),((-5,4,-3,6)[k],-9,0))
-def corner():          # nothing to press: a big pot nobody needs, on its head, with a lantern on it
-    put("quiet",[lathe([(0,.80),(.36,.80),(.40,.76),(.50,.24),(.575,.24),(.59,.02),(.55,0)],"terra",28,.02,4),lathe([(0,.795),(.09,.80),(.10,.80)],"wari",12,0,ink=0)],5.86,-1.75,0,(2,0,10))
+def shed():
+    """a lean-to for the tools, narrow, between the bench and the wardrobe. It is ajar, and something with teeth looks out"""
+    n = "shed"; r,t = -2.25,-1.95; w,h = 1.46,2.16; dw,dh = .96,1.90
+    for s,m in ((1,"shw"),(-1,"shw2")): put(n,plank((w-dw)/2+.02,h,.09,m,40+s,wb=.02),r+s*(w+dw)/4,t,h/2,(0,0,0))
+    put(n,plank(w,h-dh,.09,"shw",43,wb=.02),r,t,(h+dh)/2); put(n,box((.05,dw+.1,dh),"wari",.01,ink=0),r,t-.42,dh/2)
+    for s in (1,-1): put(n,box((1.2,.06,h),"shw2",.02,.01,44).x((-.62,0,0)),r+s*(w/2-.03),t,h/2); put(n,plank(.11,dh+.02,.15,"ben",45+s,wb=.02),r+s*(dw/2+.03),t+.05,dh/2,(0,0,0))
+    put(n,plank(dw+.34,.13,.17,"ben",47,wb=.02),r+.01,t+.06,dh+.06,(-1.6,0,0))
+    for i in range(3):          # a roof of boards, each lying on the one before it
+        z = 2.20+i*.115; put(n,plank(w+.26+.03*math.sin(i*4),.06,.46,"shr",50+i,wb=.02),r+.02*math.cos(i*3),t+.16-i*.40,z,((-1.2,.8,-.6)[i],0,(.8,-1.,.5)[i]))
+        G[n][-1] = (G[n][-1][0],G[n][-1][1]@M(rot=(0,-15,0)))
+    d = [box((.075,dw/4-.012,dh-.05+.03*math.sin(k*5)),("shd","shd2","shd","shd2")[k],.014,.012,60+k).x((0,dw/4*(k+.5),.02*math.cos(k*3))) for k in range(4)]
+    for z in (-.62,.60): d += [box((.03,dw*.80,.085),"irn4",.014,.012,65).x((.05,dw*.42,z)),ball((.02,.055,.055),"irn4",10,8,.02).x((.05,dw*.84,z))]+[ball(.017,"br4",7,5,0,ink=.6).x((.072,dw*q,z)) for q in (.12,.38,.64)]
+    # the handle is a trowel nobody has missed
+    d += [leaf(.22,.085,"steel",.0,-.3,.02,[.55,.95,1,.9,.7,.4,.05],10,7).x(m=M((.085,dw-.13,-.02),(0,90,0))),tube([(.085,dw-.13,-.02),(.13,dw-.13,.03),(.10,dw-.13,.09)],[.013,.014,.013],"steel",7,3),lathe([(.0,-.0),(.026,.005),(.03,.05),(.022,.11),(.030,.17),(0,.185)],"sl0",12,.02).x((.10,dw-.13,.08))]
+    put(n,d,r-dw/2+.02,t+.09,dh/2+.02,(0,0,-52))
+    # it leans in the gap
+    rk = [tube([(0,0,0),(.0,.01,.8),(0,0,1.50)],.024,"woodg",8,3),box((.06,.44,.07),"rkr",.012,.004,3).x((0,0,1.52))]+[tube([(.02,(k-3)*.066,1.52),(.09,(k-3)*.066,1.515),(.155,(k-3)*.066+.006,1.48)],[.014,.013,.004],"steel",7,3,.8) for k in range(7)]
+    put(n,rk,r+.21,t-.14,.03,(-3,4,4))
+def corner():          # nothing to press
     put("quiet",[x.x((0,0,.12*q)) for q in range(2) for x in pot()[:2]],5.05,-2.35,.0,(0,0,60),1.05)
 def soft():
     def rg(U,V): a = V*6.2832; return 1.02*U*np.sin(a)*(1+.03*np.sin(a*5)),2.15*U*np.cos(a)*(1+.03*np.sin(a*7)),.045+.012*np.sin(U*9+a*2)
@@ -204,8 +222,8 @@ def soft():
     put("floor",lathe([(0,0),(.42,0),(.40,.02),(0,.022)],"rug2",28,.02),-.35,.05,.062,sc=1.); put("floor",lathe([(0,0),(.27,0),(.25,.02),(0,.022)],"rug",24,.02),-.35,.05,.084)
     for q in (.62,.86): put("floor",tube([(1.02*q*math.sin(a),2.15*q*math.cos(a),.075) for a in np.linspace(0,6.283,41)[:-1]],.024,"rug2",6,1,.0,closed=True,flat=.5),-.35,.05,0)
 
-shell(); growth(); soft(); bench(); keys(); gerald_(); wardrobe_(); ledger(); gramophone(); corner()
-lantern("lamp1",1.52,-.85,3.72,1.55,2.8); lantern("lamp2",-5.68,-1.32,2.28,1.05); lantern("lamp3",5.86,-1.75,.81,1.15)
+shell(); growth(); soft(); bench(); keys(); gerald_(); wardrobe_(); ledger(); gramophone(); corner(); shed()
+lantern("lamp1",1.52,-.85,3.72,1.55,2.8); lantern("lamp2",-5.68,-1.32,2.28,1.05); lantern("lamp3",5.80,-1.95,2.45,1.05,1.9)
 
 miss = {x for ps in G.values() for g,_ in ps for x in g.m}-set(gg._m); print("MISSING",miss, "leafo" in gg._m, len(gg._m), gg._m is ge._m if hasattr(ge,"_m") else "")
 # ---------------------------------------------------------------- camera, passes
@@ -224,7 +242,7 @@ def empty(name):          # once more with bare hooks
 def shot(name): bpy.context.scene.render.image_settings.compression = 15; r_.filepath = os.path.join(OUT,name+".png"); bpy.ops.render.render(write_still=True); print("PASS",name,flush=True)
 if "look" in PASSES: show(); shot("look"); scratch(os.path.join(OUT,"look.png")); empty("look0"); scratch(os.path.join(OUT,"look0.png"))
 if "which" in PASSES:
-    show(); names = ["bench","keys","gerald","wardrobe","ledger","gramophone","key_duke","key_widow","key_morell","key_count","jar"]; sc.eevee.taa_render_samples = 1; r_.filter_size = .01
+    show(); names = ["bench","keys","gerald","wardrobe","ledger","gramophone","key_duke","key_widow","key_morell","key_count","jar","shed"]; sc.eevee.taa_render_samples = 1; r_.filter_size = .01
     for o in setup.obs:
         k = names.index(o.name)+1 if o.name in names else 0; mm = flat("id%s"%o.name, (k/16,k/16,k/16))
         for i in range(len(o.data.materials)): o.data.materials[i] = mm if o.data.materials[i].name.split(".")[0] != "ink" else o.data.materials[i]

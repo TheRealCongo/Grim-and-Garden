@@ -1,5 +1,5 @@
 extends CanvasLayer
-## The developers' menu, on ~. For trying things out: worlds, the tank, growths, relics, the bench, and not dying.
+## The developers' menu, on ~. For trying things out: worlds, the tank, growths, relics, the bench, the shed, and not dying.
 ## It never ships: export_presets.cfg leaves this folder out, and ui/title.gd only opens it where it is there.
 ## The first thing you change cuts the game off from its files, so nothing of it is ever saved; the title reads them afresh.
 
@@ -9,6 +9,7 @@ const Ledger := preload("res://ledger.gd")
 const Progress := preload("res://progress.gd")
 const World := preload("res://world.gd")
 const Title := preload("res://ui/title.gd")
+const Tools := preload("res://tools.gd")
 const Digging := preload("res://ui/digging.gd")
 const Book := preload("res://ui/book.gd")
 const Sprouting := preload("res://ui/sprouting.gd")
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_growths(336, 56)
 	_bench(336, 446)
 	_relics(780, 56)
+	_shed(780, 540)
 	_sheet.add_child(_hint)
 	_hint.position = Vector2(24, 684)
 	_hint.add_theme_font_size_override("font_size", 17)
@@ -116,6 +118,20 @@ func _bench(x: float, y: float) -> void:
 		_add("bench_" + id, Rect2(x + i % 2 * 212, y + 34 + i / 2 * 38, 206, 34), info.text + (". From the next grave on." if id in ["map", "keepsake"] else ""),
 			func(step): _run().progress.bought[id] = wrapi(_run().progress.level(id) + step, 0, info.levels + 1),
 			func(): return ["%s  %d/%d" % [info.name, _run().progress.level(id) if _digs() else 0, info.levels], _digs() and _run().progress.level(id) > 0, _digs()])
+		i += 1
+
+
+## The left click puts a tool in his hands and then goes up its steps, the right one goes down again. At once, not from the next grave on.
+func _shed(x: float, y: float) -> void:
+	_say_at("Tool shed: click for the next step", Vector2(x, y), 18, ON)
+	var i := 0
+	for id: String in Tools.TOOLS:
+		var tool: Dictionary = Tools.TOOLS[id]
+		_add("tool_" + id, Rect2(x + i % 3 * 159, y + 30 + i / 3 * 38, 153, 34), tool.text, func(step): _arm(id, step),
+			func(): return ["%s  %d/%d" % [tool.name.trim_prefix("the ").capitalize(), _run().progress.steps(id) if _digs() else 0, tool.steps.size()], _digs() and id in [_player().held.id, _player().worn.id], _digs()],
+			PLAIN, func():
+				var had: int = _run().progress.steps(id) if _digs() else 0
+				return tool.text if had == 0 else "%s: %s" % [tool.steps[had - 1].name, tool.steps[had - 1].text])
 		i += 1
 
 
@@ -200,6 +216,17 @@ func _grow(id: String, to: int) -> void:
 	_run().threat = mini(_run().threat, player.tiers.values().count(player.TIERS) / 3)  # what is already hardened stays so
 	_run().stir()
 	_run().view.sprouted()
+
+
+func _arm(id: String, step: int) -> void:
+	var player := _player()
+	var has: bool = id in [player.held.id, player.worn.id]
+	var shed: RefCounted = _run().progress
+	shed.tools[id] = wrapi(shed.steps(id) + (step if has else 0), 0, Tools.TOOLS[id].steps.size() + 1)
+	shed.carry(id)
+	player.let_go()
+	player.equip(shed.carries("hand"), shed.carries("back"))
+	_run().view.dress()
 
 
 func _hold(id: String, wanted: bool) -> void:

@@ -1,6 +1,6 @@
 extends SceneTree
 ## The bot plays whole runs and reports how it went. Headless:
-##   godot --headless --fixed-fps 60 --path . -s tests/playtest.gd -- <first seed> <runs> [never] [rush] [strata2] [strata3] [onward] [fallen2] [fallen3] [strata4] [fallen4] [spent<seeds>] [cheap] [grown<mutations>]
+##   godot --headless --fixed-fps 60 --path . -s tests/playtest.gd -- <first seed> <runs> [never] [rush] [strata2] [strata3] [onward] [fallen2] [fallen3] [strata4] [fallen4] [spent<seeds>] [cheap] [grown<mutations>] [<tool><steps>]
 
 const Bot := preload("res://tests/bot.gd")
 const Content := preload("res://content.gd")
@@ -30,6 +30,7 @@ func _run() -> void:
 		if "maxed" in words:
 			for id in world.progress.UPGRADES:
 				world.progress.bought[id] = world.progress.UPGRADES[id].levels
+		Bot.shed(world, words)
 		if later > 0:  # the bosses before are beaten; about as many seeds spent as that takes
 			world.progress.keys.assign(Content.STRATA.slice(0, later).map(func(entry): return entry.boss))
 			world.progress.strata = later
