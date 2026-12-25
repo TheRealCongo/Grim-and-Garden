@@ -20,6 +20,13 @@ You need Node.js on the PC. Open a terminal in this folder for steps 3 to 6.
    button, and the developers' version writes reports into a file.
 7. **Try it** with one report from the developers' version, then close that issue.
 
+## The same without a terminal, in the browser (done like this on Dec 25, 2026)
+
+Steps 1 and 2 as above. Then on Cloudflare: Workers & Pages > Create application > GitHub > this repository. Name `grim-and-garden-post`, no
+build command, deploy command `npx wrangler deploy`, and under the advanced settings **root directory `relay`**. Without that the build looks at
+the whole game and stops with "Could not detect a directory containing static files". Then Settings > Variables and Secrets > Add: type Secret,
+name `GITHUB_KEY`. The address opened in a browser answers `{"error":"only reports"}`.
+
 ## Good to know
 
 - The key runs out on the day you chose in step 1. Then the form says "The post office is having a bad day (502)". Make a new key and
