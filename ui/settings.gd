@@ -5,7 +5,7 @@ const Keys := preload("res://keys.gd")
 
 const FILE := "user://settings.json"
 const DEFAULTS := {"graphics": "high", "resolution": 1.0, "engine": "opengl", "card": "", "screen": "window", "monitor": 0, "frames": 0, "vsync": true, "brightness": 1.0, "fps": false,
-	"output": "Default", "Master": 1.0, "Music": 0.8, "Effects": 0.8, "Surroundings": 0.8, "Menus": 0.8, "quiet_away": false, "shake": 1.0, "play_dead": "hold", "scoop": "hold", "spray": "hold", "pause_away": true}
+	"output": "Default", "Master": 1.0, "Music": 0.8, "Effects": 0.8, "Surroundings": 0.8, "Menus": 0.8, "quiet_away": false, "shake": 1.0, "play_dead": "hold", "scoop": "hold", "spray": "hold", "swing": "mouse", "pause_away": true, "updates": true}
 ## What can be picked one after the other, with what the page calls it.
 const CHOICES := {
 	"graphics": {"low": "Low", "medium": "Medium", "high": "High"},
@@ -15,6 +15,7 @@ const CHOICES := {
 	"play_dead": {"hold": "hold the button", "press": "press once"},
 	"scoop": {"hold": "hold the button", "press": "press once"},
 	"spray": {"hold": "hold the button", "press": "press once"},
+	"swing": {"mouse": "At the mouse", "walk": "The way he walks"},
 }
 const RANGES := {"resolution": [0.4, 1.0], "brightness": [0.6, 1.6], "Master": [0.0, 1.0], "Music": [0.0, 1.0], "Effects": [0.0, 1.0], "Surroundings": [0.0, 1.0], "Menus": [0.0, 1.0], "shake": [0.0, 1.0]}
 ## How much of the picture is worth drawing. `resolution` is where the slider goes when the preset is picked; `glows` is how many
@@ -51,7 +52,10 @@ static func open(file: String) -> void:
 				_take(what, saved[what])
 	chip = int(saved.chip) if saved is Dictionary and saved.get("chip") is float else 0
 	_trying = str(saved.get("trying", "")) if saved is Dictionary else ""
-	Keys.take(saved.get("buttons") if saved is Dictionary else null)
+	var buttons: Variant = saved.get("buttons") if saved is Dictionary else null
+	if buttons is Dictionary and not saved.has("alt") and buttons.get("keys") is Dictionary and buttons["keys"].get("turn_back") == "C" and "Alt" not in buttons["keys"].values():
+		buttons["keys"].turn_back = "Alt"  # C was only what it began with, until Dec 24
+	Keys.take(buttons)
 	apply()
 
 
@@ -88,7 +92,7 @@ static func save_file() -> void:
 	if path != "":
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		if file != null:
-			file.store_string(JSON.stringify(now.merged({"buttons": Keys.chosen, "chip": chip, "trying": _trying}), "\t"))
+			file.store_string(JSON.stringify(now.merged({"buttons": Keys.chosen, "chip": chip, "trying": _trying, "alt": true}), "\t"))
 
 
 static func apply() -> void:
@@ -204,15 +208,21 @@ static func starts_again() -> bool:
 static func restart() -> void:
 	_trying = now.engine
 	save_file()
+	OS.create_instance(_line())
+	(Engine.get_main_loop() as SceneTree).quit()
+
+
+static func _line() -> PackedStringArray:
 	var line := PackedStringArray()
 	if OS.has_feature("editor"):
 		line.append_array(["--path", ProjectSettings.globalize_path("res://").trim_suffix("/")])
 	line.append_array(["--rendering-method", "mobile" if can_pick_card() else "gl_compatibility", "--rendering-driver", {"opengl": "opengl3", "dx11": "opengl3_angle", "dx12": "d3d12", "vulkan": "vulkan"}[now.engine]])
 	if now.card != "":
 		line.append_array(["--gpu-index", str(chip)])
+	if AudioServer.get_driver_name() == "Dummy":  # what was silent stays silent
+		line.append_array(["--audio-driver", "Dummy"])
 	line.append_array(["--", "engine"])
-	OS.create_instance(line)
-	(Engine.get_main_loop() as SceneTree).quit()
+	return line
 
 
 ## The first pictures are on the screen: this engine works.

@@ -26,6 +26,8 @@ const DASH_COOLDOWN := 0.8
 const PACK_CLEARED := 0.7  # an overfull pack keeps smoking until it is down to this share
 const SCOOP_REACH := 130.0
 const SCOOP_SLOW := 0.6
+const MOUTHFUL := 10.0  # an overfull jar takes nothing of a pile until this much of it fits in again
+const CRUMB := 0.5  # less than this is not left lying
 
 const SPRAY_COST := 30.0  # mulch per second
 const SPRAY_DAMAGE := 45.0  # per second
@@ -62,7 +64,7 @@ const SEED_HP := 0.25  # share of full health after resprouting
 var world: Node2D
 var hp := BASE_HP
 var aim := Vector2.RIGHT  # where the pointer is: spray and gourds go there
-var facing := Vector2.DOWN  # where he looks: the way he last walked. The shovel swings there
+var facing := Vector2.DOWN  # where he looks: the way he last walked, or where he swings. The shovel hits there
 var pack := {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
 var choices := []  # what could grow on you now; everything waits until you `grow` one of them
 var composted := {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
@@ -94,7 +96,9 @@ var killer := ""  # what ended the run: a vermin or boss, or a hazard ("" if you
 var glow := 0.0  # flash after sprouting or taking a relic
 var news := ""
 var news_left := 0.0
+var immortal := false  # only the developers' menu sets it
 var _mouse_aim := false
+var _swing := Vector2.ZERO  # where he has turned for the swing he is in; ZERO: he swings the way he looks anyway
 var _kept := ""  # what goes on by itself, for those who would rather press once than hold
 
 
@@ -190,7 +194,7 @@ func tell(text: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if world.over != "" or world.pulled() > 0.0:
+	if world.over != "" or world.pulled() > 0.0 or world.held():
 		return
 	dash_cooldown = maxf(dash_cooldown - delta, 0.0)
 	shovel_cooldown = maxf(shovel_cooldown - delta, 0.0)
@@ -257,7 +261,7 @@ func _physics_process(delta: float) -> void:
 		world.use(world.usable())
 	if Input.is_action_just_pressed("throw") and "gourd" in relics and gourd_cooldown <= 0.0:
 		gourd_cooldown = GOURD_TIME
-		facing = aim
+		_look(aim)
 		world.throw_gourd(position, position + aim * GOURD_THROW)
 	scooping = _holds("scoop")
 	if scooping:
@@ -314,7 +318,7 @@ func sicken(amount: float, by := "") -> void:
 
 
 func _lose(amount: float, by: String) -> void:
-	if world.is_safe():  # your thorns may have just beaten the boss
+	if immortal or world.is_safe():  # your thorns may have just beaten the boss
 		return
 	hp -= amount * world.progress.factor("damage")
 	if hp <= 0.0 and mold_used < tier("mold"):
@@ -386,6 +390,12 @@ func _update_aim(move: Vector2) -> void:
 		aim = position.direction_to(View.flat(get_global_mouse_position() + Vector2(0, 25)))
 	elif move != Vector2.ZERO:
 		aim = move.normalized()
+	_look(facing)
+
+
+## Turns him, but not out of a swing.
+func _look(way: Vector2) -> void:
+	facing = _swing if _swing != Vector2.ZERO and shovel_cooldown > maxf(shovel_time() - View.SHOVEL_SWING, 0.0) else way
 
 
 func _in_cone(way: Vector2, at: Vector2, radius: float, reach: float, arc: float) -> bool:
@@ -401,7 +411,11 @@ func shovel_time() -> float:
 	return SHOVEL_COOLDOWN * by_tier("claw", 1.0, 0.72, 0.6, 0.5)
 
 
+## With the mouse he turns to the pointer first, unless you would rather have him swing the way he walks.
 func _swing_shovel() -> void:
+	_swing = aim if _mouse_aim and Settings.now.swing == "mouse" else Vector2.ZERO
+	if _swing != Vector2.ZERO:
+		facing = _swing
 	Sound.play("shovel_swing")
 	shovel_cooldown = shovel_time()
 	for enemy in world.enemies.duplicate():
@@ -441,14 +455,14 @@ func spray_reach() -> float:
 
 func _spray(delta: float) -> void:
 	spraying = true
-	facing = aim
+	_look(aim)
 	spend(SPRAY_COST * delta)
 	var damage := SPRAY_DAMAGE * (1.0 + by_tier("sap", 0.0, 0.4, 0.7, 1.0) + (0.5 if "candle" in relics else 0.0)) * power()
 	for enemy in world.enemies.duplicate():
 		if _in_cone(aim, enemy.position, enemy.stats.radius, spray_reach(), SPRAY_ARC):
 			enemy.slow_left = 1.0
 			if "fermented" in synergies:
-				enemy.poison_left = 3.0
+				enemy.poison_left = maxf(enemy.poison_left, 3.0)  # the shovel may have given it more
 			enemy.hurt(damage * delta, Vector2.ZERO)
 
 
@@ -456,20 +470,32 @@ func scoop_reach() -> float:
 	return SCOOP_REACH * (1.8 if "gloves" in relics else 1.0)
 
 
+## What does not fit in stays where it is, as a smaller pile.
 func _scoop(delta: float) -> void:
 	var reach := scoop_reach()
+	var worth := 2.0 if "glutton" in relics else 1.0  # what one mulch from a pile is in the jar
 	for pile in world.piles.duplicate():
-		if pack_total() >= pack_max():
+		var room := pack_max() - pack_total()
+		if room <= 0.01:
 			return
+		if bloated and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it while he sprays
+			continue
 		if pile.pos.distance_to(position) > reach or not world.level.in_sight(position, pile.pos):
 			continue
 		pile.pos = pile.pos.move_toward(position, 420.0 * delta)
 		if pile.pos.distance_to(position) < RADIUS + 6.0:
-			var taken := minf(pile.amount * (2.0 if "glutton" in relics else 1.0), pack_max() - pack_total())
+			var taken := minf(pile.amount * worth, room)
 			pack[pile.family] += taken
+			pile.amount -= taken / worth
 			Ledger.add("scooped", taken)
-			world.piles.erase(pile)
 			Sound.play("scoop_mulch")
+			if pile.amount < CRUMB:
+				world.piles.erase(pile)
+				continue
+			if pile.has("lain"):  # in the Heap: it does not get up at once
+				pile.lain = 0.0
+			if not bloated:
+				tell("The jar is full. The rest stays here.")
 
 
 ## Takes mulch from every family in proportion and returns what was taken.

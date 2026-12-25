@@ -29,7 +29,7 @@ const RELICS := {
 	"salts": {"name": "Smelling Salts", "text": "get up at once"},
 	"jar_lid": {"name": "Pickled Heart", "text": "+30 health, and healed now"},
 	"button": {"name": "Lucky Button", "text": "pots always hold something good"},
-	"wick": {"name": "Trimmed Wick", "text": "your light reaches further"},
+	"wick": {"name": "Trimmed Wick", "text": "your light reaches further: you see more of the land"},
 	"truffle": {"name": "Truffle Shuffle", "text": "each dash plants a truffle that bursts and dazes"},
 	"weeds": {"name": "Widow's Weeds", "text": "sprayed vermin turn brittle: +60% shovel damage"},
 	"gourd": {"name": "Gourd Grenade", "text": "throw one every 7 s (Q, or Y on a pad): it bursts, stuns, and opens cracked walls"},
@@ -49,7 +49,7 @@ const CURSED := {
 	"tooth": {"name": "The Red Tooth", "text": "+60% shovel damage, but -35 health"},
 	"hourglass": {"name": "The Empty Hourglass", "text": "vermin 25% slower, you 10% slower"},
 	"glutton": {"name": "The Glutton's Spoon", "text": "double mulch, but composting heals half"},
-	"candle": {"name": "The Black Candle", "text": "+50% spray damage, but your light shrinks"},
+	"candle": {"name": "The Black Candle", "text": "+50% spray damage, but your light shrinks: you see less"},
 }
 
 const REGIONS := {

@@ -1,0 +1,23 @@
+name = "grim-and-garden-post"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+REPO = "TheRealCongo/Grim-and-Garden"
+
+# Two reports a minute from one sender, twenty a minute from everybody together.
+[[ratelimits]]
+name = "EACH"
+namespace_id = "4101"
+
+  [ratelimits.simple]
+  limit = 2
+  period = 60
+
+[[ratelimits]]
+name = "ALL"
+namespace_id = "4102"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60

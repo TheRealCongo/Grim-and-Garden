@@ -1,5 +1,6 @@
 extends Control
-## The potting bench: heirloom seeds buy lasting upgrades, and you choose where to dig next. After a run and from the title.
+## The potting bench: heirloom seeds buy lasting upgrades. After a run you also choose here where to dig next; in the
+## Greenhouse there is no way down, and the jar with the seeds stands in its place.
 
 signal dig
 signal leave
@@ -16,13 +17,14 @@ const Ledger := preload("res://ledger.gd")
 const Content := preload("res://content.gd")
 
 const JAR := Vector2(960, 18)
+const BIG_JAR := Vector2(992, 14)
 const BUY := Rect2(878, 604, 364, 88)
 
 var progress: RefCounted
 var last := ""  # one line on the run before, or empty
 var waiting := false  # a run is still going, so nothing may be bought
 var wares := []
-var digger: Dig
+var digger: Dig = null  # only after a run
 var back: Plank
 var ledger := Tag.new("The Ledger", Rect2(948, 470, 146, 46), 0.015)
 var wardrobe := Tag.new("The Wardrobe", Rect2(1100, 470, 154, 46), -0.02)
@@ -52,12 +54,17 @@ func _ready() -> void:
 		add_child(ware)
 		ware.twin = (i + i / 4) % 2 == 1  # nor the ones above each other
 		wares.append(ware)
-	digger = Dig.new(progress, "Dig a new Grave" if not waiting else "Back to your Grave", Rect2(944, 126, 312, 334), -0.012, waiting)
-	digger.dug.connect(func(): dig.emit() if waiting else Difficulty.ask(self, progress, dig.emit))
-	add_child(digger)
-	ledger.pressed.connect(func(): _look_at(LedgerBook.new(), ledger))
+	if last != "":
+		digger = Dig.new(progress, "Dig a new Grave", Rect2(944, 126, 312, 334), -0.012)
+		digger.dug.connect(func(): Difficulty.ask(self, progress, dig.emit))
+		add_child(digger)
+	else:
+		for tag: Tag in [ledger, wardrobe]:
+			tag.position = Vector2(964, 352 if tag == ledger else 418)
+			tag.size = Vector2(272, 54)
+	ledger.pressed.connect(func(): Ink.go_into(self, LedgerBook.new()))
 	add_child(ledger)
-	wardrobe.pressed.connect(func(): _look_at(Wardrobe.new(), wardrobe))
+	wardrobe.pressed.connect(func(): Ink.go_into(self, Wardrobe.new()))
 	wardrobe.fresh = func(): return Ledger.fresh.size()
 	add_child(wardrobe)
 	if last == "" and not waiting and (progress.difficulty == "hardcore" or (progress.path != "" and FileAccess.file_exists(progress.hardcore_path))):
@@ -65,29 +72,24 @@ func _ready() -> void:
 		shelves.pressed.connect(_change_shelves)
 		add_child(shelves)
 		_name_shelves()
-	back = Plank.new("Back", Rect2(1096, 526, 152, 54), 0.03)
+	back = Plank.new("Back", Rect2(1096, 526, 152, 54) if last != "" else Rect2(1034, 492, 202, 62), 0.03)
 	back.pressed.connect(leave.emit)
 	add_child(back)
 	_over.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_over.mouse_filter = MOUSE_FILTER_IGNORE
 	_over.draw.connect(_draw_over)
 	add_child(_over)
+	if digger == null:  # from the shelves to what lies beside them
+		wares[3].focus_neighbor_right = wares[3].get_path_to(ledger)
+		wares[7].focus_neighbor_right = wares[7].get_path_to(wardrobe)
 	var affordable := wares.filter(func(ware): return can_buy(ware.id))
-	picked = affordable[0] if not affordable.is_empty() and not waiting else digger
+	picked = affordable[0] if not affordable.is_empty() and not waiting else digger if digger != null else wares[0]
 	picked.grab_focus()
 
 
-## The ledger or the wardrobe, instead of everything here.
-func _look_at(what: Control, from: Control) -> void:
-	var here := get_children().filter(func(child): return child.visible)
-	for child in here:
-		child.hide()
-	add_child(what)
-	what.leave.connect(func():
-		what.queue_free()
-		for child in here:
-			child.show()
-		from.grab_focus())
+## How full a jar with so many seeds looks: empty, a few, half, full. Half buys most first levels, full buys any.
+static func filling(seeds: int) -> int:
+	return 0 if seeds <= 0 else 1 if seeds < 15 else 2 if seeds < 50 else 3
 
 
 ## Hardcore has shelves of its own.
@@ -95,7 +97,6 @@ func _change_shelves() -> void:
 	progress.choose("medium" if progress.difficulty == "hardcore" else "hardcore")
 	Ledger.difficulty = progress.difficulty
 	Ledger.save_file()
-	digger.shown = progress.strata
 	_name_shelves()
 
 
@@ -140,7 +141,8 @@ func _input(event: InputEvent) -> void:
 		leave.emit()
 	elif event.is_action_pressed("restart") and not event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
-		dig.emit()
+		if digger != null:
+			dig.emit()
 
 
 ## The Buy button in the bottom bar is for the mouse; it stays out of the way of the arrow keys.
@@ -148,7 +150,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and BUY.has_point(event.position):
 		if picked is Ware:
 			buy(picked)
-		elif picked == digger:
+		elif picked is Dig:
 			digger._pressed()
 		elif picked is Tag:
 			picked.pressed.emit()
@@ -193,6 +195,10 @@ func _draw() -> void:
 	Ink.poster(self, "The Potting Bench" if progress.difficulty != "hardcore" else "Hardcore shelves", Vector2(34, 66), 50)
 	if last != "":
 		Ink.write(self, last, Vector2(560, 52), Ink.fitting(last, 340, 20))
+	if digger == null:
+		_draw_jar()
+		_draw_bar()
+		return
 	Ink.draw(self, "seed_jar", JAR)
 	Ink.poster(self, str(roundi(_shown_seeds)), JAR + Vector2(94, 72), 60, Ink.BONE)
 	var beside := JAR.x + 110.0 + Ink.width(str(roundi(_shown_seeds)), 60, Ink.tall)
@@ -201,6 +207,20 @@ func _draw() -> void:
 	Ink.write(self, "dig", Vector2(946 + Ink.hint(self, "restart", Vector2(938, 552), 29), 559), 20, Ink.BONE)
 	Ink.hint(self, "back", Vector2(1040, 552), 29)
 	_draw_bar()
+
+
+## In the Greenhouse: as full as you are rich, with the number on its label.
+func _draw_jar() -> void:
+	Ink.draw(self, "jar_%d" % filling(roundi(_shown_seeds)), BIG_JAR)
+	var label := Transform2D(-0.03, BIG_JAR + Vector2(108, 180))
+	draw_set_transform_matrix(label)
+	Ink.strip(self, "label_plain", Rect2(-76, -50, 152, 104), 26)
+	var count := str(roundi(_shown_seeds))
+	Ink.poster(self, count, Vector2(0, 8), Ink.fitting(count, 116, 52, Ink.tall), Ink.WRITTEN, true, label)
+	draw_set_transform_matrix(label)
+	Ink.write_middle(self, "heirloom seeds", Vector2(0, 29), 17)
+	draw_set_transform(Vector2.ZERO)
+	Ink.hint(self, "back", Vector2(976, 524), 29)
 
 
 ## The writing in the ink below: what is picked, what it does now, what it would do next, and what that costs.
@@ -232,7 +252,7 @@ func _draw_bar() -> void:
 			Ink.poster(self, now, Vector2(556 - Ink.width(now, small, Ink.tall), 662), small, Ink.PALE)
 			Ink.draw(self, "arrow", Vector2(570, 628), 1.0)
 			Ink.poster(self, next, Vector2(664, 668), Ink.fitting(next, 190, 62, Ink.tall), Ink.BONE)
-	elif picked == digger:
+	elif picked is Dig:
 		var strata: Dictionary = Content.STRATA[digger.shown]
 		title = strata.name
 		text = strata.boss_name + " is waiting there" if digger.is_open() else digger.need()
@@ -267,7 +287,7 @@ func _draw_over() -> void:
 	for flying in _seeds:
 		if flying.wait <= 0.0:
 			var way := ease(flying.way, -1.8)
-			var at: Vector2 = (JAR + Vector2(38, 40)).lerp(flying.to, way) + Vector2(0, (flying.bend - 40.0) * sin(way * PI))
+			var at: Vector2 = (JAR + Vector2(38, 40) if digger != null else BIG_JAR + Vector2(108, 40)).lerp(flying.to, way) + Vector2(0, (flying.bend - 40.0) * sin(way * PI))
 			_over.draw_set_transform(at, way * 9.0)
 			Ink.draw(_over, "seed", Vector2(-13, -16))
 	_over.draw_set_transform(Vector2.ZERO)

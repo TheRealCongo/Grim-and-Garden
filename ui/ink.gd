@@ -76,6 +76,36 @@ static func sound(id: String, pitch := 1.0) -> void:
 	Sound.play(id, null, pitch)
 
 
+## Opens a screen on top of another one, which gets its focus back once that screen says "leave". Then calls `then`.
+static func lay_over(parent: Control, screen: Control, then := Callable()) -> Control:
+	var before := parent.get_viewport().gui_get_focus_owner()
+	parent.add_child(screen)
+	screen.leave.connect(func():
+		screen.queue_free()
+		if is_instance_valid(before):
+			before.grab_focus()
+		if then.is_valid():
+			then.call(), CONNECT_ONE_SHOT)
+	return screen
+
+
+## Opens a screen that takes the place of everything in `parent`, until it says "leave". Then calls `then`.
+static func go_into(parent: Control, screen: Control, then := Callable()) -> void:
+	var before := parent.get_viewport().gui_get_focus_owner()
+	var here := parent.get_children().filter(func(child): return child.visible)
+	for child in here:
+		child.hide()
+	parent.add_child(screen)
+	screen.leave.connect(func():
+		screen.queue_free()
+		for child in here:
+			child.show()
+		if before != null:
+			before.grab_focus()
+		if then.is_valid():
+			then.call(), CONNECT_ONE_SHOT)
+
+
 ## A painted picture by name, or null where there is none.
 static func picture(id: String) -> Texture2D:
 	if not _pictures.has(id):
@@ -102,6 +132,24 @@ static func on_sheet(points: PackedVector2Array) -> PackedVector2Array:
 	for point in points:
 		on.append(Vector2(0.5, 0.31) + (point - middle) * 2.0 / picture("sheet").get_size() * 0.6)
 	return on
+
+
+## The big sheet cut down to a card: its torn edges stay as they are, only the paper between them shrinks.
+static func card(canvas: CanvasItem, box: Rect2) -> void:
+	var texture := picture("sheet")
+	var whole := texture.get_size()
+	var edge := 70.0  # of a picture that is twice as large as it is shown
+	var xs := [[0.0, edge], [edge, whole.x - edge * 2.0], [whole.x - edge, edge]]
+	var ys := [[0.0, edge], [edge, whole.y - edge * 2.0], [whole.y - edge, edge]]
+	var at := box.position
+	for y in 3:
+		var high := edge / 2.0 if y != 1 else box.size.y - edge
+		at.x = box.position.x
+		for x in 3:
+			var wide := edge / 2.0 if x != 1 else box.size.x - edge
+			canvas.draw_texture_rect_region(texture, Rect2(at, Vector2(wide, high)), Rect2(xs[x][0], ys[y][0], xs[x][1], ys[y][1]))
+			at.x += wide
+		at.y += high
 
 
 ## Only part of a picture, from its left side or, with `up`, from its bottom. For bars and the mulch jar.

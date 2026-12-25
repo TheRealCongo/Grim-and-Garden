@@ -5,12 +5,17 @@ extends Node
 ##   Sound.every("spray", 0.45, at)       call it each tick: repeats after so many seconds for as long as you call
 ##   Sound.hold("widow_weeping", at)      call it each tick: a loop that fades out once you stop calling
 ##   Sound.music("title")                 crossfades to music_title; "" is silence
+##   Sound.say("last_words_duke")         somebody speaks, and the music steps back; says how many seconds that takes, 0 if there is no voice for it
+##   Sound.hum(true)                      Gerald hums to himself until Sound.hum(false); in a run you hear him from where he sits
+##   Sound.records()                      which bosses have left a record for the title; Sound.put_on("duke") chooses one, "" the title's own tune
 ##   Sound.follow(world)                  each frame during a run: everything that can be told from how the world stands
+##                                        and so does Gerald with the cross: world.rescue has a stage, pos and holds(), and the band waits
 ##   Sound.mode(self), Sound.hit(self, shovel)   a boss changes its mind; a blow lands on vermin
 ## Headless, without a sound card and in test scripts it is off and does nothing.
 
 const View := preload("res://view.gd")
 const Level := preload("res://level.gd")
+const Ledger := preload("res://ledger.gd")
 const FOLDER := "res://sound/"
 
 const NEAR := 180.0  # up to here a sound is at its full volume (half the screen is about 450 on the ground)
@@ -27,6 +32,16 @@ const HOLD := 0.2  # a held loop ends this long after the last call
 const STEP := 88.0  # ground covered with one footstep
 const DOWN := 1.2  # seconds in which the band stops playing when you play dead; the bass and the room stay
 const UP := 0.8  # and in which it is back
+const POORLY := 0.25  # below this share of your health the players leave the band one by one
+const DYING := 0.07  # and from here on only the bones and the bass string are left
+const NEXT := 0.7  # seconds between two of them, however hard you were hit
+const SPEECH_DB := -5.0  # how far the music and everything else but the warnings step back for a voice
+const HUM_DB := -4.0  # and when Gerald hums right beside you
+const LIFT := 0.18  # seconds to lift the needle off a record, and to set it down again somewhere else
+const STOPPED := 0.05  # seconds in which the band falls silent when Gerald walks in on the last fight
+const PICKUP := 0.6  # and how long before the end of it somebody counts them in again
+const SMALL_STEP := 40.0  # ground he covers with one footstep
+const RECORDS := ["duke", "widow", "morell", "count"]
 const PROWL := 520.0  # while you lie there you hear the vermin walk, up to this far away
 const AMBIENCES := ["grotto", "catacombs", "barracks", "heap"]
 const DRUM := 1.7
@@ -44,6 +59,8 @@ const MODES := {
 const GRABS := {"duke": "grab_widow", "widow": "grab_morell", "morell": "grab_count"}
 ## The Count's end: from how many seconds after the last blow, and with what sound.
 const FAREWELL := [["heap", 1.5, "count_sinks"], ["hat", 2.45, "count_hat_pops"], ["lands", 3.1, "count_hat_lands"], ["light", 3.75, "warm_light"]]
+## Gerald and the cross: what each part of it sounds like.
+const RESCUE := {"walk": "band_stops", "hat": "gerald_hat_lifted", "cross": "cross_drawn", "burn": "count_burnt"}
 ## When each hand's sound starts, in seconds after the pull does: so that its hardest beat falls when the fingers close, at about 2.0.
 const REACHES := {"grab_widow": 1.11, "grab_morell": 0.53, "grab_count": 0.8}
 
@@ -59,11 +76,15 @@ static var _last_time := {}
 static var _last_take := {}
 static var _warned := {}
 static var _held := {}  # name -> {at, until}
+static var _humming := false
+static var _from := 0.0  # where the next piece begins
 static var _tracks := {"music": "", "ambience": ""}  # what should be playing on each
 
 var voices: Array[Dictionary] = []  # {id, node, at, db, warning}
 var decks: Array[Dictionary] = []  # {kind, id, key, node, level, layers}: long pieces that fade in and out
 var duck := 0.0  # 0 to 1
+var hush := 0.0  # 0 to 1, while somebody speaks
+var murmur := 0.0  # 0 to 1, how near the humming is
 var ears := Vector2.ZERO  # where the player stands
 var _paused_with_game := Node.new()
 var _states := {}  # what follow() saw last
@@ -74,6 +95,12 @@ var _looked := 0
 var _music_fade: float = FADES.music
 var _vermin := {}  # enemy -> [alert, winding up, whistling], as last seen
 var _lying := false
+var _health := 1.0  # the share you have left
+var _gerald = null  # where he sits; null outside a run
+var _busy := false  # he has something better to do than hum
+var _halted := false  # the band has stopped in the middle of a bar
+var _small_steps := [Vector2.ZERO, 0.0]  # where Gerald was on his way in, and how far he has come since his last footstep
+var _followed := -INF  # when follow() was last called
 var _prowling := {}  # enemy -> [where it was, how far it is from its next footstep], while you lie
 
 
@@ -104,8 +131,66 @@ static func hold(id: String, at = null) -> void:
 	_held[id] = {"at": at, "until": clock + HOLD}
 
 
-static func music(id: String) -> void:
+## `from`: where in the piece it begins, in seconds. Then whatever is on is taken off first: never two bands at once.
+static func music(id: String, from := 0.0) -> void:
+	if id == "title" and Ledger.record in records():
+		id = "record_" + Ledger.record
+	if _tracks.music != "music_" + id:
+		_from = from
 	_put_on("music", "music_" + id if id != "" else "")
+
+
+## How far the music that is on has come, in seconds. -1 while there is none.
+static func needle() -> float:
+	if off or not is_instance_valid(_hub):
+		return -1.0
+	for deck in _hub.decks:
+		if deck.kind == "music" and deck.id == _tracks.music:
+			return deck.skip + (deck.node.get_playback_position() if deck.node.playing else deck.node.stream.get_length())
+	return -1.0
+
+
+## Sets the needle down so many seconds further on, or back. By whole bars it stays in step.
+static func skip(seconds: float) -> void:
+	if off or not is_instance_valid(_hub):
+		return
+	for deck in _hub.decks:
+		if deck.kind == "music" and deck.id == _tracks.music:
+			deck.skip += seconds
+
+
+## A voice, close by, once the noise of the blow is over. Says in how many seconds it will have finished, and is silent where there is no file for it.
+static func say(id: String) -> float:
+	if off:
+		return 0.0
+	_wake()
+	if not list.has(id) or list[id].takes.is_empty():
+		return 0.0
+	play(id, null, 1.0, list[id].wait)
+	return list[id].wait + list[id].seconds
+
+
+static func hum(on: bool) -> void:
+	_humming = on
+
+
+## The bosses you have beaten, each of whom left a record with their own tune.
+static func records() -> Array:
+	return RECORDS.filter(func(boss): return Ledger.count("beat_" + boss) > 0)
+
+
+## Chooses what the title plays from now on. "" is its own tune.
+static func put_on(boss: String) -> void:
+	if boss != "" and boss not in records():
+		return
+	Ledger.record = boss
+	Ledger.save_file()
+	if _at_the_title():
+		play("needle_drop")
+
+
+static func _at_the_title() -> bool:
+	return _tracks.music == "music_title" or _tracks.music.begins_with("music_record_")
 
 
 static func ambience(id: String) -> void:
@@ -226,6 +311,7 @@ func _process(delta: float) -> void:
 		if not voice.node.playing and not voice.node.stream_paused and voice.node.can_process():
 			_end(voice)
 	duck = move_toward(duck, 1.0 if voices.any(func(voice): return voice.warning) else 0.0, delta * 8.0)
+	hush = move_toward(hush, 1.0 if voices.any(func(voice): return voice.speech and not voice.leaving) else 0.0, delta * (5.0 if hush > 0.0 else 8.0))
 	for voice in voices:
 		_place(voice)
 	_run_decks(delta)
@@ -236,7 +322,7 @@ func _start(wish: Dictionary) -> void:
 	var warning: bool = info.get("warning", false)
 	if clock - _last_time.get(wish.id, -INF) < AGAIN and _last_time.has(wish.id):
 		return
-	if wish.at != null and _distance(wish.at) >= FAR or (voices.size() >= CROWD and not warning) or info.takes.is_empty():
+	if wish.at != null and _distance(wish.at) >= FAR or (voices.size() >= CROWD and not warning and info.group != "speech") or info.takes.is_empty():
 		return
 	var same := voices.filter(func(voice): return voice.id == wish.id)
 	if same.size() >= info.max_at_once:
@@ -244,7 +330,7 @@ func _start(wish: Dictionary) -> void:
 	var node := _player("Menus" if info.group == "menu" else "Effects", wish.at != null)
 	node.stream = load(FOLDER + info.takes[_choose(wish.id, info)])
 	node.pitch_scale = wish.pitch * randf_range(info.pitch[0], info.pitch[1])
-	var voice := {"id": wish.id, "node": node, "at": wish.at, "db": float(info.volume_db), "warning": warning, "leaving": false}
+	var voice := {"id": wish.id, "node": node, "at": wish.at, "db": float(info.volume_db), "warning": warning, "speech": info.group == "speech", "leaving": false}
 	(self if info.group == "menu" else _paused_with_game).add_child(node)
 	_place(voice)
 	node.play()
@@ -285,7 +371,7 @@ func _end(voice: Dictionary) -> void:
 
 ## Volume from the distance on the ground, left and right from where it is on the screen, however the view is turned.
 func _place(voice: Dictionary) -> void:
-	var level: float = voice.db + (0.0 if voice.warning else DUCK.Effects * duck)
+	var level: float = voice.db + (0.0 if voice.warning else minf(DUCK.Effects * duck, 0.0 if voice.get("speech", false) else SPEECH_DB * hush))
 	if voice.at != null:
 		var far := FAR_DB * clampf((_distance(voice.at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
 		level += CENTRE_DB + (maxf(far, WARNING_DB) if voice.warning else far)
@@ -302,8 +388,18 @@ func _distance(at: Vector2) -> float:
 ## One deck for each piece that is still to be heard. Pieces that share their files (the boss tune) never start over:
 ## only the volume of their layers changes.
 func _run_decks(delta: float) -> void:
+	if _at_the_title():  # another record may be on by now
+		music("title")
 	for kind: String in _tracks:
 		_want(kind, _tracks[kind])
+	if clock - _followed > 0.5:  # no run
+		_gerald = null
+		_busy = false
+		_halted = false
+	if _humming and not _busy:
+		hold("gerald_hum", _gerald)
+	var hummed := decks.filter(func(deck): return deck.id == "gerald_hum")
+	murmur = 0.0 if hummed.is_empty() else hummed[0].level * (1.0 if hummed[0].at == null else clampf(2.0 - _distance(hummed[0].at) / NEAR, 0.0, 1.0))
 	for id: String in _held.keys():
 		if _held[id].until < clock and not get_tree().paused:
 			_held.erase(id)
@@ -311,8 +407,10 @@ func _run_decks(delta: float) -> void:
 			_want("held", id)
 	for deck in decks.duplicate():
 		var info: Dictionary = list[deck.id]
+		if deck.skip != 0.0 or deck.lifted > 0.0:
+			_lift(deck, delta)
 		var wanted: bool = _held.has(deck.id) if deck.kind == "held" else _tracks[deck.kind] == deck.id
-		deck.level = move_toward(deck.level, 1.0 if wanted else 0.0, delta / (_music_fade if deck.kind == "music" else FADES[deck.kind]))
+		deck.level = move_toward(deck.level, 1.0 if wanted else 0.0, delta / (LIFT * 2.0 if deck.kind == "music" and _from > 0.0 else _music_fade if deck.kind == "music" else FADES[deck.kind]))
 		if (deck.level == 0.0 and not wanted) or not (deck.node.playing or deck.node.stream_paused or not deck.node.can_process()):
 			if not wanted:
 				decks.erase(deck)
@@ -323,35 +421,76 @@ func _run_decks(delta: float) -> void:
 		if deck.kind == "held":
 			_place({"node": deck.node, "at": deck.at, "db": level, "warning": false})
 		else:
-			deck.node.volume_db = level + DUCK[str(deck.node.bus)] * duck
+			if deck.kind == "music":
+				_halt(deck, info, delta)
+				level += linear_to_db(maxf(1.0 - maxf(deck.still, deck.lifted), 0.0001))
+			deck.node.volume_db = level + minf(DUCK[str(deck.node.bus)] * duck, minf(SPEECH_DB * hush, HUM_DB * murmur))
 		deck.node.pitch_scale = move_toward(deck.node.pitch_scale, info.get("speed", 1.0), delta * 0.05)
-		var layers := _layers(info)
-		var time: float = FADES.music if not info.has("lying") else DOWN if _lying else UP
+		if info.has("lying"):
+			deck.left = move_toward(deck.left, _leaving(info), delta / NEXT)
+		var layers := _layers(info, ceili(deck.left))
 		for i in layers.size():
+			var time: float = FADES.music if not info.has("lying") else DOWN if layers[i] < deck.layers[i] else UP
 			deck.layers[i] = move_toward(deck.layers[i], layers[i], delta / time)
 			deck.node.stream.set_sync_stream_volume(i, linear_to_db(maxf(deck.layers[i], 0.0001)))
 
 
-## How loud each layer of a piece should be now, 0 to 1. The world tunes have a second set for while you play dead; the
-## boss tune has none, because there the layers say how the fight stands.
-func _layers(info: Dictionary) -> Array:
+## Up, across, and down again.
+func _lift(deck: Dictionary, delta: float) -> void:
+	if deck.skip == 0.0:
+		deck.lifted = move_toward(deck.lifted, 0.0, delta / LIFT)
+	elif deck.lifted < 1.0 and deck.node.playing:
+		deck.lifted = move_toward(deck.lifted, 1.0, delta / LIFT)
+	else:
+		deck.node.play(maxf((deck.node.get_playback_position() if deck.node.playing else deck.node.stream.get_length()) + deck.skip, 0.0))
+		deck.skip = 0.0
+		deck.lifted = 1.0
+
+
+## In the middle of a bar they stop, all at once; and when they go on, it is with the first beat of the next one.
+func _halt(deck: Dictionary, info: Dictionary, delta: float) -> void:
+	if _halted:
+		deck.still = move_toward(deck.still, 1.0, delta / STOPPED)
+		if deck.still == 1.0:
+			deck.node.stream_paused = true
+	elif deck.still > 0.0:
+		deck.still = 0.0
+		var at: float = deck.node.get_playback_position()
+		var later: Array = info.get("bars", []).filter(func(bar): return bar > at)
+		deck.node.stream_paused = false
+		if info.has("bars"):
+			deck.node.seek(later[0] if later else 0.0)
+
+
+## How many players of a world tune your health has cost. The first two layers, bass and bones, never leave.
+func _leaving(info: Dictionary) -> int:
+	var others: int = info.layers.size() - 2
+	return clampi(ceili((POORLY - _health) / (POORLY - DYING) * (others - 1) + 0.001), 0, others) if _health < POORLY else 0
+
+
+## How loud each layer of a piece should be now, 0 to 1. The world tunes have a second set for while you play dead, and
+## the last `left` of their layers have gone home; the boss tune has neither, because there the layers say how the fight stands.
+func _layers(info: Dictionary, left := 0) -> Array:
 	var levels: Array = info.get("lying", info.get("layers", [])) if _lying else info.get("layers", [])
-	return levels.map(func(level): return db_to_linear(level) if level > -60.0 else 0.0)
+	return range(levels.size()).map(func(i): return db_to_linear(levels[i]) if levels[i] > -60.0 and i < levels.size() - left else 0.0)
 
 
 func _want(kind: String, id: String) -> void:
 	if id == "" or list[id].takes.is_empty():
 		return
 	var info: Dictionary = list[id]
-	var key: String = info.takes[0]
+	var key: String = info.takes[0] if info.group != "record" else id  # another record is put on from its beginning
 	for deck in decks:
 		if deck.kind == kind and deck.key == key:
 			deck.id = id
 			return
+	if kind == "music" and _from > 0.0 and decks.any(func(deck): return deck.kind == "music"):
+		return
 	var node := _player({"music": "Music", "ambience": "Surroundings"}.get(kind, "Effects"), kind == "held" and _held[id].at != null)
 	node.pitch_scale = info.get("speed", 1.0)
 	node.volume_db = -60.0
-	var layers := _layers(info)
+	var left := _leaving(info) if info.has("lying") else 0
+	var layers := _layers(info, left)
 	if not layers.is_empty():
 		node.stream = AudioStreamSynchronized.new()
 		node.stream.stream_count = info.takes.size()
@@ -361,9 +500,11 @@ func _want(kind: String, id: String) -> void:
 	else:
 		node.stream = load(FOLDER + info.takes[_choose(id, info)])  # you die often: not always to the same shrug
 	(_paused_with_game if kind == "held" else self).add_child(node)
-	node.play()
+	node.play(_from if kind == "music" else 0.0)
+	if kind == "music":
+		_from = 0.0
 	# a first piece, or one after silence, comes in at once; the ear only needs a fade between two
-	decks.append({"kind": kind, "id": id, "key": key, "node": node, "level": 0.0 if kind != "music" or decks.any(func(deck): return deck.kind == "music") else 0.7, "layers": layers, "at": _held[id].at if kind == "held" else null})
+	decks.append({"kind": kind, "id": id, "key": key, "node": node, "level": 0.0 if kind != "music" or decks.any(func(deck): return deck.kind == "music") else 0.7, "layers": layers, "left": float(left), "still": 0.0, "skip": 0.0, "lifted": 0.0, "at": _held[id].at if kind == "held" else null})
 
 
 # ---------------------------------------------------------------- the run
@@ -383,6 +524,10 @@ func _follow(world: Node2D) -> void:
 	var boss: Node2D = world.boss
 	var ending := _farewell(world)
 	_lying = world.player.lying and world.over == ""
+	_health = world.player.hp / world.player.max_hp()
+	_followed = clock
+	_gerald = world.gerald.pos if world.gerald != null else null
+	_busy = world.gerald == null or world.gerald.mode != "idle" or world.over != "" or _distance(world.gerald.pos) > FAR
 	_music_fade = 0.35 if ending in ["groan", "heap", "hat", "lands"] else FADES.music
 	if ending in ["groan", "heap", "hat", "lands"]:  # nothing but him, until it gets light
 		music("")
@@ -406,6 +551,8 @@ func _follow(world: Node2D) -> void:
 	if world.is_queued_for_deletion() or get_tree().paused:
 		return
 	_way_down(world)
+	if _interrupted(world.get("rescue")):
+		return
 	if _turned("lost", world.over == "lost", {true: "death"}, null) or world.over != "":
 		return
 	_undertaker(world)
@@ -429,6 +576,33 @@ func _follow(world: Node2D) -> void:
 		return
 	for enemy in world.enemies:
 		_prowl(world, enemy)
+
+
+## Gerald walks in on the last fight. Says whether everybody waits for him; then there is nothing else to hear.
+func _interrupted(rescue: RefCounted) -> bool:
+	if rescue == null:
+		_halted = false
+		return false
+	var stops: bool = rescue.holds() and not _halted
+	_halted = rescue.holds()
+	if stops:
+		for voice in voices:
+			voice.leaving = true
+		_wanted.clear()
+		play("gerald_hums_in", null, 1.0, 0.7)
+		_small_steps = [rescue.pos, 0.0]
+	if _turned("rescue", rescue.stage, RESCUE, null):
+		if rescue.stage == "hat":
+			stop("gerald_hums_in")
+		elif rescue.stage == "after":
+			play("band_back", null, 1.0, maxf(rescue.TIMES.after - PICKUP, 0.0))
+	if rescue.stage in ["walk", "leave"]:
+		_small_steps[1] += rescue.pos.distance_to(_small_steps[0])
+		_small_steps[0] = rescue.pos
+		if _small_steps[1] >= SMALL_STEP:
+			_small_steps[1] = 0.0
+			play("gerald_step", rescue.pos)
+	return _halted
 
 
 ## What the undertaker does and what becomes of them.

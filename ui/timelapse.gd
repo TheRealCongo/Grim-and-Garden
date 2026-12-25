@@ -3,9 +3,12 @@ extends "res://ui/reel.gd"
 ## own words, spelling included (making_of/timeline.md): leave them as they are. The pictures come from ui/source/dug.py.
 
 const Outfit := preload("res://ui/outfit.gd")
+const Ledger := preload("res://ledger.gd")
+const Pages := preload("res://pages.gd")
 
 const START := 3.8  # seconds above ground
-const STAY := 3.35  # at every layer
+const STAY := 3.05  # at every layer
+const LOOK := 1.7  # at every torn page that has been found
 const CUT := 0.8  # with the shovel, down to the next
 const END := 5.0
 const DEEP := 640.0  # pixels to a layer
@@ -36,12 +39,15 @@ const LAYERS := [
 		"quote": "One last idea, I swear it.", "at": Vector2(240, 270), "said": "It was this one. More followed."},
 	{"finds": [["gerald", Vector2(400, 350), 0, 0.0, "Gerald, with tea"]],
 		"quote": "If we name Gerald in the credits we have to incorporate him", "at": Vector2(980, 256), "said": "He is somewhere in the garden. Knock first."},
+	{"finds": [], "pages": true},
 	{"finds": [["now", Vector2(396, 300), 680, -0.012, "the game, as it is now"]], "end": true},
 ]
 
 var layer := -1  # -1: still above ground
 var cut := 1.0  # how far the shovel has got with the way to this layer
+var starts: Array[float] = []  # when the shovel sets out for each layer
 var _finds := {}
+var _torn := {}
 var _outfit: Array[String] = []
 
 
@@ -54,18 +60,24 @@ func _ready() -> void:
 				if ResourceLoader.exists(path):
 					_finds[find[0]] = load(path)
 					break
+	var at := START
+	for one in LAYERS:
+		starts.append(at)
+		at += CUT + STAY + (LOOK * Ledger.pages.size() if one.has("pages") else 0.0)
+	for id: String in Pages.PAGES:
+		_torn[id] = load("res://ui/pages/%s.png" % id)
 	_outfit = Outfit.layers(JSON.parse_string(FileAccess.get_file_as_string("res://art/sprites.json")).characters)
 
 
 func lasts() -> float:
-	return START + LAYERS.size() * (CUT + STAY) - STAY + END
+	return starts[-1] + CUT + END
 
 
 func _process(delta: float) -> void:
 	super(delta)
 	var before := layer
-	layer = mini(floori((clock - START) / (CUT + STAY)), LAYERS.size() - 1) if clock > START else -1
-	cut = clampf((clock - START - layer * (CUT + STAY)) / CUT, 0.0, 1.0)
+	layer = starts.filter(func(at): return clock > at).size() - 1
+	cut = clampf((clock - starts[layer]) / CUT, 0.0, 1.0) if layer >= 0 else 1.0
 	if layer > before:
 		Ink.sound("shovel_earth", randf_range(0.8, 0.95))
 
@@ -145,6 +157,8 @@ func _draw_layer(i: int, at: Vector2, seen: float) -> void:
 	if one.has("walks"):
 		_draw_hollow(at + Vector2(240, 482), Vector2(138, 146), i)
 		Outfit.undertaker(self, _outfit, "walk", clock, 1, at + Vector2(240, 604), 0.95)
+	if one.has("pages"):
+		_draw_pages(at)
 	if one.has("end"):
 		_draw_end(at)
 
@@ -229,6 +243,53 @@ func _draw_waves(at: Vector2) -> void:
 		draw_set_transform(Vector2.ZERO)
 	_write("\"it almost sounds like an 8 bit track?\"", at + Vector2(240, 190), 380, 36, Ink.BONE)
 	_write("\"new soundtrack is amazing\"", at + Vector2(240, 456), 380, 36, Ink.BONE)
+
+
+## All of them on one wall: holes where one is missing. Each of the others comes forward once.
+func _draw_pages(at: Vector2) -> void:
+	var have: int = Ledger.pages.size()
+	var all: int = Pages.PAGES.size()
+	Ink.poster(self, "Torn pages", at + Vector2(640, 92), 50, Ink.BONE, true)
+	var text := "None of %d yet. They lie where the wall only looks solid." % all if have == 0 else "%d of %d. The rest lie where the wall only looks solid." % [have, all]
+	if have == all:
+		text = "All %d. Somebody has looked behind every wall." % all
+	Ink.write_middle(self, text, at + Vector2(640, 132), 24, Color("f2c46c"))
+	var since := clock - starts[LAYERS.size() - 2] - CUT - 1.0
+	var turn := floori(since / LOOK)  # which of the found ones is in front
+	var shown := smoothstep(0.0, 0.22, fposmod(since, LOOK) / LOOK) * smoothstep(1.0, 0.86, fposmod(since, LOOK) / LOOK) if turn >= 0 and turn < have else 0.0
+	var front := []
+	var found := 0
+	for i in all:
+		var id: String = Pages.PAGES.keys()[i]
+		var texture: Texture2D = _torn[id]
+		var middle := at + Vector2(165 + (i % 6) * 190, 274 + (i / 6) * 208)
+		var size := texture.get_size() * minf(172.0 / texture.get_width(), 178.0 / texture.get_height())
+		var crooked := 0.07 * sin(i * 2.4 + 0.8)
+		if id not in Ledger.pages:
+			draw_set_transform(middle, crooked)
+			draw_texture_rect(texture, Rect2(-size / 2.0, size), false, Color(0, 0, 0, 0.42))
+			Ink.write_middle(self, "?", Vector2(0, 13), 38, Color(Ink.BONE, 0.45), Ink.tall)
+			continue
+		if found == turn and shown > 0.0:
+			front = [id, middle, size, crooked]
+		else:
+			_draw_page(texture, middle, size, crooked, lerpf(1.0, 0.55, shown))
+		found += 1
+	if not front.is_empty():
+		var texture: Texture2D = _torn[front[0]]
+		var large := texture.get_size() * minf(860.0 / texture.get_width(), 440.0 / texture.get_height())
+		_draw_page(texture, front[1].lerp(at + Vector2(640, 374), shown), front[2].lerp(large, shown), front[3] * (1.0 - shown), 1.0)
+		if shown > 0.6:
+			draw_set_transform(at + Vector2(640, 616))
+			_label(Pages.PAGES[front[0]], Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_page(texture: Texture2D, middle: Vector2, size: Vector2, crooked: float, light: float) -> void:
+	draw_set_transform(middle + Vector2(5, 7), crooked)
+	draw_texture_rect(texture, Rect2(-size / 2.0, size), false, Color(0, 0, 0, 0.5))
+	draw_set_transform(middle, crooked)
+	draw_texture_rect(texture, Rect2(-size / 2.0, size), false, Color(light, light, light))
 
 
 func _draw_end(at: Vector2) -> void:

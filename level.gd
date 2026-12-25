@@ -21,10 +21,13 @@ const HOLLOWS := {
 	"morell": ["The Missing Regiment", "Officially, they are on leave."],
 	"count": ["The Bottom Drawer", "Things he meant to throw away, and things he meant to keep."],
 }
+## The one spot in the first world that still looks as everything did on the first evening (view.gd draws it so).
+const EVENING := ["The First Evening", "The trees had not been delivered yet."]
 
 enum {WALL, FLOOR, CRACKED, THORNS, SHUT, TREE, FENCE, POOL}
 
 var strata: Dictionary = Content.STRATA[0]
+var dug_from := 0  # the dice this land was made with: world.rng.state = this, then world.start(), makes it again
 static var ROUND := range(8).map(func(i): return Vector2.from_angle(TAU * i / 8.0))
 static var CLOCK := range(12).map(func(i): return Vector2.from_angle(TAU * i / 12.0))
 
@@ -34,8 +37,11 @@ var regions := PackedByteArray()  # index into strata.regions for every tile
 var seen := PackedByteArray()  # 1 where the player has looked
 var banks := PackedFloat32Array()  # how deep each tile lies inside a bank of earth, 0 to 1
 var ponds := PackedFloat32Array()
+var with_portrait := false  # whether a picture is still to be found here
+var portrait := {}  # {door, pos, clues: [{kind, pos, way}]}: its sealed room, and what lies on the way there from the nearest trail
 var hollows := {}  # tile -> the hidden place it belongs to, or SEALED + a number in `vaults`; closed, these look like solid ground
 var vaults: Array[Array] = []  # [the cracked wall or thorns in front, the tiles behind]: rooms that nobody sees until those are gone
+var evening := Rect2i()  # the square room of the first evening; empty where there is none
 var mouths := {}  # hidden place -> [the tile you enter it by, the way out of it]
 var lids := PackedFloat32Array()  # `banks` as they look while every hollow is closed
 var _lies := PackedByteArray()  # what the ground round each tile is like, as far as blocked() has asked, see _look_at()
@@ -50,10 +56,29 @@ var _noise := FastNoiseLite.new()
 
 
 func generate(rng: RandomNumberGenerator) -> void:
-	while not _build(rng):
+	dug_from = rng.state
+	while not _dig_all(rng):
 		pass
-	_dig_hollows()
+	if strata.boss == "duke":
+		if not with_portrait and not portrait.is_empty():  # its wall was only kept free, so that the world is the same without it
+			portrait = {}
+			var room: Array = vaults.pop_back()
+			for tile: Vector2i in room[1] + [room[0]]:
+				_put(tile, WALL)
 	_build_paths()
+
+
+## A whole world with its hidden places. False: begin again, something that belongs in it found no room.
+func _dig_all(rng: RandomNumberGenerator) -> bool:
+	if not _build(rng):
+		return false
+	_dig_hollows()
+	evening = Rect2i()
+	portrait = _hang_portrait() if with_portrait or strata.boss == "duke" else {}
+	if strata.boss != "duke":
+		return true
+	_dig_evening()
+	return evening.has_area()
 
 
 ## One empty cave, for the rule checks.
@@ -509,11 +534,11 @@ func _dig_hollow(rng: RandomNumberGenerator, type: String, reach: float, wide: i
 				clear = clear and open.has(outside + across * side)
 			if not clear:
 				continue
-			var info: Array = HOLLOWS.get(strata.boss, HOLLOWS.duke) if type == "hollow" else ["A Blind Spot", "It only looked solid from the front."]
+			var info: Array = HOLLOWS.get(strata.boss, HOLLOWS.duke) if type == "hollow" else EVENING if type == "evening" else ["A Blind Spot", "It only looked solid from the front."]
 			places.append(_place(type, {"name": info[0], "tip": info[1], "radius": reach}, centre))
 			places[-1].hidden = true
 			mouths[places.size() - 1] = [outside - out, out]
-			var dug := _disc(centre, reach)
+			var dug := _disc(centre, reach) if type != "evening" else _disc(centre, reach * 2.0).filter(func(tile): return maxi(absi(tile.x - centre.x), absi(tile.y - centre.y)) <= int(reach))
 			for depth in range(1, long):
 				for side in range(-wide, wide + 1):
 					dug.append(centre + out * depth + across * side)
@@ -553,6 +578,117 @@ func _fill_hollow(rng: RandomNumberGenerator, index: int, reach: float) -> void:
 		var across := Vector2(mouth[1]).orthogonal() * TILE * 2.0
 		_mark("|", mouth[0], index)
 		marks[-1].ends = [middle(mouth[0]) - across, middle(mouth[0]) + across]
+
+
+## One more hidden place in the first world. It comes after everything else with dice of its own, so the rest stays what it was.
+func _dig_evening() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(tiles) + 3
+	var start := tile_of(places[0].pos)
+	var solid := _solidity()
+	var open := _flood(start)
+	for shape in [[4.5, 4.0], [3.5, 4.0], [4.5, 12.0], [3.5, 12.0]]:
+		if _dig_hollow(rng, "evening", shape[0], 0, shape[1], solid, open, func(tile): return Vector2(tile).distance_to(start) > 16.0):
+			_fill_evening(rng, places.size() - 1, int(shape[0]))
+			return
+
+
+## A square room, trees that are sticks with a circle on top, and one to three turnips. Nothing to take: it is only to be
+## looked at. The way in from its mouth stays clear.
+func _fill_evening(rng: RandomNumberGenerator, index: int, reach: int) -> void:
+	var centre := tile_of(places[index].pos)
+	var out: Vector2i = mouths[index][1]
+	evening = Rect2i(centre - Vector2i(reach, reach), Vector2i(reach, reach) * 2 + Vector2i.ONE)
+	var trees := 0
+	for attempt in 200:
+		var step := Vector2i(rng.randi_range(1 - reach, reach - 1), rng.randi_range(1 - reach, reach - 1))
+		if trees <= reach and step * Vector2i(out.y, out.x) != Vector2i.ZERO and _all_open(centre + step):
+			_stand(centre + step, "tree_evening")
+			trees += 1
+	var far: Array[Vector2i] = []  # from the mouth
+	for x in range(evening.position.x, evening.end.x):
+		for y in range(evening.position.y, evening.end.y):
+			if tile_at(Vector2i(x, y)) == FLOOR and Vector2(Vector2i(x, y) - centre).dot(out) < 0.0:
+				far.append(Vector2i(x, y))
+	for i in rng.randi_range(1, 3):
+		_mark("t", far.pop_at(rng.randi() % far.size()), index)
+
+
+## One more sealed room, for a picture. It comes after everything else with dice of its own, so the rest of a world stays what it
+## was. Best a short walk off the trails: room for a clue where you leave them and for another halfway.
+func _hang_portrait() -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(tiles) + 2
+	var start := tile_of(places[0].pos)
+	var open := _flood(start)
+	var steps := {}  # open tile -> the next one on the way to the nearest trail, and how far that is
+	var queue: Array[Vector2i] = []
+	for tile: Vector2i in trail:
+		if open.has(tile):
+			steps[tile] = [tile, 0]
+			queue.append(tile)
+	var next := 0
+	while next < queue.size():
+		var tile := queue[next]
+		next += 1
+		for side: Vector2i in SIDES:
+			if open.has(tile + side) and not steps.has(tile + side):
+				steps[tile + side] = [tile, steps[tile][1] + 1]
+				queue.append(tile + side)
+	var solid := _solidity()
+	var spots := []  # [how unsuitable, tile, side]
+	for tile: Vector2i in open:
+		if not SIDES.any(func(side): return solid[(tile.y + side.y * 3) * size.x + tile.x + side.x * 3] >= 3 if inside(tile + side * 3) else false):
+			continue
+		if not _is_wild(tile, 1.0) or hollows.has(tile):
+			continue
+		for side: Vector2i in SIDES:
+			if side.x + side.y > 0 or not _is_solid(tile, side):  # a wall whose face you see from the usual side
+				continue
+			var heart := tile + side * 3
+			var apart := 99.0  # from other hidden places: enough that one can be open and the other closed, better more
+			for vault: Array in vaults:
+				apart = minf(apart, Vector2(heart).distance_to(vault[1][4]))
+			for index: int in mouths:
+				apart = minf(apart, Vector2(heart).distance_to(tile_of(places[index].pos)) - places[index].radius + 2.0)
+			if apart < 8.0:
+				continue
+			var far: int = steps[tile][1] if steps.has(tile) else 99
+			if not open.has(tile - Vector2i(side.y, side.x)):
+				continue  # the corner there would turn the pale patch away
+			spots.append([(0 if apart >= 10.0 else 40) + (0 if open.has(tile + Vector2i(side.y, side.x)) else 4) + maxi(5 - far, 0) * 3 + maxi(far - 14, 0) + (20 if Vector2(tile).distance_to(start) < 16.0 else 0), tile, side])
+	if spots.is_empty():
+		return {}
+	var least: int = spots.reduce(func(low, spot): return mini(low, spot[0]), 1000)
+	spots = spots.filter(func(spot): return spot[0] == least)
+	var spot: Array = spots[rng.randi() % spots.size()]
+	var door: Vector2i = spot[1] + spot[2]
+	var across := Vector2i(spot[2].y, spot[2].x)
+	_put(door, CRACKED)
+	var room: Array[Vector2i] = []
+	for depth in range(2, 5):
+		for width in range(-1, 2):
+			room.append(spot[1] + spot[2] * depth + across * width)
+			_put(room[-1], FLOOR)
+	vaults.append([door, room])
+	var route: Array[Vector2i] = [spot[1]]
+	while steps.has(route[-1]) and steps[route[-1]][1] > 0:
+		route.append(steps[route[-1]][0])
+	return {"door": door, "pos": middle(room[4]), "clues": _drop_clues(route)}
+
+
+## Somebody carried it off in a hurry: a corner of the frame where they left the trail, a bent nail halfway.
+func _drop_clues(route: Array[Vector2i]) -> Array[Dictionary]:
+	var clues: Array[Dictionary] = []
+	for clue: Array in [["frame", route.size() - 1], ["nail", route.size() / 2]]:
+		for i in range(clue[1], -1, -1):  # the nearest tile on the way, or right beside it, where nothing else lies
+			var free: Array = ([Vector2i.ZERO] + SIDES + SIDES.map(func(side): return side * 2)).map(func(side): return route[i] + side).filter(func(tile):
+				return tile_at(tile) == FLOOR and not marks.any(func(mark): return mark.pos.distance_to(middle(tile)) < TILE * (2.0 if mark.kind in "CKXY" else 1.0)) \
+						and not clues.any(func(other): return other.pos.distance_to(middle(tile)) < 1.5 * TILE))
+			if not free.is_empty():
+				clues.append({"kind": clue[0], "pos": middle(free[0]), "way": middle(route[i]).direction_to(middle(route[maxi(i - 3, 0)])) if i > 0 else Vector2.RIGHT})
+				break
+	return clues
 
 
 ## How far each tile lies from anything that is not solid ground, up to 9, counted like a king moves.
@@ -733,14 +869,17 @@ func _build_paths() -> void:
 	for i in vaults.size():
 		for tile in vaults[i][1]:
 			hollows[tile] = SEALED + i
+	if not portrait.is_empty():  # no crack: this one looks like any other wall
+		hollows[portrait.door] = SEALED + vaults.size() - 1
 	banks.resize(tiles.size())
 	ponds.resize(tiles.size())
+	var dug := tiles.duplicate()
 	for tile: Vector2i in hollows:
 		_put(tile, WALL)
 	_soften(Vector2i.ZERO, size)
 	lids = banks.duplicate()
 	for tile: Vector2i in hollows:
-		_put(tile, FLOOR)
+		_put(tile, dug[tile.y * size.x + tile.x])
 	for tile: Vector2i in hollows:
 		_soften(tile - Vector2i.ONE, tile + Vector2i(2, 2))
 	paths.region = Rect2i(Vector2i.ZERO, size)
@@ -847,6 +986,10 @@ func _soften(from: Vector2i, to: Vector2i) -> void:
 						bank += weight if kind == WALL else 0.0
 						pond += weight if kind == POOL else 0.0
 			var rough := _noise.get_noise_2d(x * 11.0, y * 11.0) * 0.35
+			if evening.grow(1).has_point(Vector2i(x, y)):  # nobody had softened anything yet: straight along the tiles
+				banks[at] = 1.0 if here == WALL else 0.0
+				ponds[at] = 0.0
+				continue
 			banks[at] = clampf(bank + rough, 0.62, 1.0) if here == WALL else clampf(bank + rough, 0.0, 0.2)
 			ponds[at] = clampf(pond + rough, 0.62, 1.0) if here == POOL else clampf(pond + rough, 0.0, 0.2)
 

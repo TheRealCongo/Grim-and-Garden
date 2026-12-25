@@ -102,11 +102,55 @@ def _(r, L):
     return y, None, 0
 
 
+# ---------- Gerald hums the tune of the Loam Grotto, two octaves down, to himself. He knows most of it.
+WRONG = 2 ** (-55 / 1200)                                                            # a little flat, until he notices
+HUMMED = [  # start, then (note, seconds): "!" starts flat and slides up to it, "~" is reached without a new breath, "?" is only tried
+    (1.0, "D3:1.95 F3~:.75 E3:1.35 C3~:.7 D3~:1.5"),
+    (8.2, "F3!:1.4 D3?:.5 Db3:1.0 D3~:1.9"),                                          # not that one. That one
+    (14.4, "Bb2:.62 C3~:.7 D3:1.5 A2~:1.2 G2:1.7"),
+    (22.6, "D3:1.7 F3~:.7 E3:1.2 C3~:.8 E3?:1.0"),                                    # and how did it go on
+    (29.4, "D3!:.6 D3:2.0"),
+]
+
+
+def hummed(r, text):
+    """One breath of it: the sound and its length."""
+    notes = [t.split(":") for t in text.split()]; d = sum(float(q) for _, q in notes) + .45; n = int(d * SR); t = np.arange(n) / SR
+    pts = []; loud = np.zeros(n); at = .06
+    for i, (nm, q) in enumerate(notes):
+        q = float(q) * r.uniform(.95, 1.06); f = hz(nm.rstrip("!~?")) * 2 ** (r.normal(0, 9) / 1200); near = q * .3
+        g = .16 if "~" in nm else .07                                            # how long it takes him to get there
+        pts += [(at + g * .6, f * (WRONG if "!" in nm else 1)), (at + q * (.62 if "!" in nm else .5), f), (at + q - .1, f * 2 ** (-(28 if i == len(notes) - 1 else 6) / 1200))]
+        up = .11 if "~" in nm else .16; a = np.clip((t - at) / up, 0, 1); z = np.clip((at + q + .06 - t) / (.3 if i == len(notes) - 1 else .14), 0, 1)
+        size = r.uniform(.85, 1.05) * (.55 if "?" in nm else 1) * (.93 if "~" in nm else 1)
+        loud = np.maximum(loud, size * (a * a * (3 - 2 * a)) * (z * z * (3 - 2 * z)) * (1 - .22 * np.clip((t - at) / q, 0, 1)) * (.78 + .22 * np.clip(1 - np.abs(t - at - near) / near, 0, 1)))
+        at += q
+    path = [(0, pts[0][1] * .93)] + [(p / d, f) for p, f in pts] + [(1, pts[-1][1] * .96)]
+    late = np.clip((loud / loud.max() - .55) * 2, 0, 1)                          # a long note begins to swing a little
+    f0 = glide(r, n, path, .0035, .0015) * (1 + .0045 * late * sway(4.8, n, r)); src = folds(r, n, f0, .16, .02, 24, .35)
+    shut, half = (mode_filter(src, F, [.024, .017, .011, .007], [1, a, a * .5, a * .2], .03) for F, a in (([255, 1000, 2200, 3300], .3), ([330, 1150, 2350, 3300], .6)))
+    soft = np.clip(.5 + .5 * slow_noise(r, n, 1.2), 0, 1) * .6; x = shut * (1 - soft) + half * soft + .3 * mode_filter(src, [135, 240], [.05, .035], [1, .8])      # the lips are closed, the jaw is not
+    x = np.tanh(.7 * x / np.abs(x).max())
+    x = x / np.abs(x).max() * loud[:len(x)]
+    x += .05 * np.pad(tf_noise(r, d, lambda u, f: bump(f, 900, .5) + .4 * bump(f, 2300, .4))[:len(x)], (0, max(0, len(x) - int(d * SR)))) * loud[:len(x)] * .3    # air through the nose
+    return x
+
+
+@loop("gerald_hum", 35.0, -33.0, "Gerald hums the tune of the Loam Grotto to himself, not quite right; Sound.hum() switches it on and off", vol=5.0, stereo=False)
+def _(r, L):
+    y = np.zeros((2, int((L + 4) * SR)))
+    for start, text in HUMMED:
+        x = hummed(r, text)
+        put2(y, x * db(-20 - loudest(x)), start)
+        b = env(tf_noise(r, .42, lambda u, f: bump(f, 1300 + 500 * u, .5) + .3 * bump(f, 3200, .4)), (0, 0), (.6, 1), (.9, .7), (1, 0)); put2(y, b * db(-41 - loudest(b)), start - .5)      # he breathes in
+    return y, None, 0
+
+
 def build_loop(name):
     e = BOOK[name]; r = np.random.default_rng(seed_of(name, 0)); L = e["L"]; n = int(L * SR)
     y, bed, bed_db = e["fn"](r, L)
     ir = [room(r, 1.6, 2400, .012), room(r, 1.6, 2400, .014)]
-    y = y + .55 * np.array([signal.fftconvolve(c, i)[:y.shape[1]] for c, i in zip(y, ir)])
+    y = y + (.14 if name == "gerald_hum" else .55) * np.array([signal.fftconvolve(c, i)[:y.shape[1]] for c, i in zip(y, ir)])
     y = y[:, :n] + np.pad(y[:, n:], ((0, 0), (0, 2 * n - y.shape[1])))
     if bed is not None: y = y + bed * db(bed_db - lufs(bed))
     F = np.fft.rfftfreq(n, 1 / SR); y = np.fft.irfft(np.fft.rfft(y) * (F / 45) ** 2 / (1 + (F / 45) ** 2) / np.sqrt(1 + (F / 9000) ** 4), n)
@@ -118,5 +162,5 @@ def build_loop(name):
         z = np.roll(y, -at, 1); save_wav(tmp, z if e["stereo"] else z[0])
         ffmpeg("-i", tmp, "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "5", p)
         x = load(p); x = np.concatenate([x[:, -400:], x[:, :400]], 1); return np.abs(np.diff(x, 2)).max(0)[385:415].max()
-    spots = [0] if name == "widow_weeping" else [int(n * q / 14) for q in range(14)]
+    spots = [0] if name in ("widow_weeping", "gerald_hum") else [int(n * q / 14) for q in range(14)]
     encode(min(spots, key=encode)); os.remove(tmp)

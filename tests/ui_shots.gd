@@ -25,9 +25,11 @@ var SETTINGS := "user://test_ui_settings_%d.json" % OS.get_process_id()
 var folder := ""
 var passed := 0
 var failures := 0
+var errors: Logger
 
 
 func _initialize() -> void:
+	errors = load("res://tests/errors.gd").listen()
 	_run()
 
 
@@ -51,6 +53,7 @@ func _run() -> void:
 	_epitaphs()
 	_headlines()
 	_sweep()
+	failures += errors.report()
 	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d UI CHECKS PASSED" % passed)
 	quit(1 if failures else 0)
 
@@ -80,7 +83,7 @@ func _gallery(which: Array) -> void:
 			"hook": "3 more seeds buy the Whetted Shovel at the potting bench.", "family": ["rotten", "bloom", "burrow"][which.find(id) % 3], "spend": false}
 		if id.begins_with("after_"):
 			var at: int = range(Content.STRATA.size()).filter(func(i): return Content.STRATA[i].boss == killer)[0]
-			run.merge({"boss": killer, "key": Content.STRATA[at].key, "next": Content.STRATA[at + 1], "headline": Content.STRATA[at].won, "hook": "Keep going, and growths, relics and mulch fall with you."}, true)
+			run.merge({"boss": killer, "key": Content.STRATA[at].key, "next": Content.STRATA[at + 1], "headline": Content.STRATA[at].won, "hook": "Your 28 seeds would buy any of 3 upgrades at the potting bench."}, true)
 		if id == "crow":
 			run.headline = "Undertaker takes nap"
 		if id == "won":
@@ -415,7 +418,7 @@ func _title_and_bench() -> void:
 	var planks: Dictionary = title.planks
 	check(focus() == planks.dig, "the title starts on Dig a Grave")
 	await key(KEY_S)
-	check(focus() == planks.bench, "S goes down")
+	check(focus() == planks.greenhouse, "S goes down")
 	await key(KEY_UP)
 	await key(KEY_W)
 	check(focus() == planks.quit, "and up goes round to the last one")
@@ -483,7 +486,9 @@ func _title_and_bench() -> void:
 	# the bench
 	await key(KEY_UP)
 	await pad(JOY_BUTTON_X)
-	var bench: Bench = title.screen
+	await key(KEY_F)
+	var room: Control = title.screen
+	var bench: Bench = room.get_child(-1)
 	check(bench != null and focus() == bench.wares[1], "the bench opens on the first thing you can pay")
 	await wait(0.4)
 	await picture("bench")
@@ -511,23 +516,18 @@ func _title_and_bench() -> void:
 	await click(Bench.BUY.get_center())
 	check(progress.level("satchel") == 2 and progress.level("map") == 0 and progress.seeds == 28, "so does the Buy button, whatever the mouse crossed")
 	await key(KEY_D)
-	check(focus() == bench.digger, "right of the shelves is the way down")
-	await key(KEY_D)
-	await key(KEY_D)
-	await wait(0.4)
-	await picture("bench_locked")
-	check(progress.strata == 1 and bench.digger.shown == 2, "with the same choice of strata")
+	check(focus() in [bench.ledger, bench.wardrobe, bench.back], "right of the shelves is the side")
 	await key(KEY_A)
-	await key(KEY_A)
-	await key(KEY_A)
-	check(progress.strata == 0 and focus() in bench.wares, "and left of the first strata are the shelves again")
+	check(focus() in bench.wares, "and left of it are the shelves again")
 	var saved = load("res://progress.gd").new()
 	saved.path = SAVE
 	saved.hardcore_path = HARDCORE
 	saved.load_file()
 	check(saved.seeds == 28 and saved.level("blade") == 3 and saved.level("satchel") == 2, "everything bought is saved")
 	await key(KEY_ESCAPE)
-	check(title.screen == null and focus() == planks.bench, "Escape leaves the bench")
+	check(title.screen == room and focus() == room.things.bench, "Escape leaves the bench")
+	await pad(JOY_BUTTON_B)
+	check(title.screen == null and focus() == planks.greenhouse, "and B the greenhouse")
 	await key(KEY_UP)
 	await key(KEY_ENTER)
 	await wait(0.3)
@@ -576,10 +576,12 @@ func _run_and_pause() -> void:
 	await picture("title_waiting")
 	await key(KEY_DOWN)
 	await key(KEY_ENTER)
+	await key(KEY_ENTER)
 	var had: int = world.progress.seeds
-	title.screen.wares[1].grab_focus()
+	title.screen.get_child(-1).wares[1].grab_focus()
 	await key(KEY_F)
 	check(world.progress.seeds == had, "nothing can be bought while it does")
+	await key(KEY_ESCAPE)
 	await key(KEY_ESCAPE)
 	await key(KEY_UP)
 	await key(KEY_ENTER)

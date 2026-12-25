@@ -41,3 +41,11 @@ def _(r, k):
 @sound("seed_count", 4, db=-25, pitch=.03, voices=4, when="seeds are counted one by one; use the takes in order, they climb", room_=DRY)
 def _(r, k):
     return mix(.34, (0, ticks(r, .05, [0], 2100, 2600, .014), -1), (0, pluck(r, ("G4", "Bb4", "C5", "D5")[k], .28, .5, .75), 0))
+
+
+@sound("needle_drop", 1, db=-24, pitch=.03, voices=1, when="Sound.put_on(): the needle comes down on another record; the tune fades in under it", room_=DRY)
+def _(r, k):
+    n = int(1.3 * SR); dust = np.zeros(n)
+    for t in np.sort(r.uniform(.12, 1.25, 26)): put(dust, ticks(r, .02, [0], 1100, 3200, .004), t, r.uniform(.1, 1) ** 2)
+    groove = env(band(r.standard_normal(n), 300, 2600, 1) * np.clip(1 + .5 * slow_noise(r, n, 3), .2, 2), (0, 0), (.1, 0), (.14, 1), (.6, .7), (1, 0))
+    return mix(1.5, (0, creak(r, .1, [60, 34], .5), -13), (.1, plank(r, 210, .05, .4), 0), (.1, thud(120, 70, .07, 30, 20), -3), (.1, dust, -6), (.1, groove, -17))

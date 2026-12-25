@@ -5,7 +5,7 @@ extends RefCounted
 
 const DEFAULTS := {
 	"keys": {"up": "W", "down": "S", "left": "A", "right": "D", "shovel": "mouse 1", "spray": "mouse 2", "dash": "Space", "scoop": "E", "play_dead": "Shift",
-		"use": "F", "throw": "Q", "turn": "Ctrl", "turn_back": "C", "pause": "P"},
+		"use": "F", "throw": "Q", "turn": "Ctrl", "turn_back": "Alt", "pause": "P"},
 	"pad": {"walk": "left stick", "aim": "right stick", "shovel": "axis 5", "spray": "pad 10", "dash": "pad 0", "scoop": "pad 9", "play_dead": "axis 4",
 		"use": "pad 2", "throw": "pad 3", "turn": "pad 14", "turn_back": "pad 13", "pause": "pad 6"},
 }
@@ -16,7 +16,7 @@ const FIXED := {"pause": ["Escape"], "restart": ["R", "Enter", "pad 6"], "spin":
 const STICKS := {"walk": ["left", "right", "up", "down"], "aim": ["aim_left", "aim_right", "aim_up", "aim_down"]}
 const DEADZONE := 0.25
 ## What menus answer to: [keyboard, pad].
-const IN_MENUS := {"back": ["Esc", "B"], "restart": ["R", "Start"], "take": ["F", "X"], "spin": ["Q", "Y"]}
+const IN_MENUS := {"back": ["Esc", "B"], "restart": ["R", "Start"], "take": ["F", "X"], "spin": ["Q", "Y"], "scroll": ["↑ ↓", "D-pad"]}
 const SHORT := {"Escape": "Esc", "Enter": "Enter", "Kp Enter": "Num Enter", "PageUp": "PgUp", "PageDown": "PgDn", "CapsLock": "Caps", "Backspace": "Back", "QuoteLeft": "`", "Minus": "-",
 	"Equal": "=", "BracketLeft": "[", "BracketRight": "]", "Semicolon": ";", "Apostrophe": "'", "Comma": ",", "Period": ".", "Slash": "/", "BackSlash": "\\", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}
 const PAD_NAMES := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB", "D-pad ↑", "D-pad ↓", "D-pad ←", "D-pad →"]

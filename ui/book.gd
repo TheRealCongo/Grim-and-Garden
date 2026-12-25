@@ -13,6 +13,8 @@ const Binding := preload("res://ui/binding.gd")
 const Tag := preload("res://ui/tag.gd")
 const Cell := preload("res://ui/cell.gd")
 const Settings := preload("res://ui/settings.gd")
+const NameCard := preload("res://ui/name_card.gd")
+const Ledger := preload("res://ledger.gd")
 const Keys := preload("res://keys.gd")
 const Content := preload("res://content.gd")
 
@@ -25,6 +27,7 @@ const MOVES := {"up": "Walk up", "down": "Walk down", "left": "Walk left", "righ
 const TABS := {"settings": {"picture": "Picture", "screen": "Screen", "sound": "Sound", "playing": "Playing"}, "controls": {"keys": "Keyboard and mouse", "pad": "Controller"}}
 const TOP := 224.0  # where the first line of a page stands
 const STEP := 50.0
+const CLOSE := 45.0  # where there are eight of them
 const PATIENCE := 8.0  # seconds a line waits for its new button
 const CELL := 46.0  # a place in the table of what you carry
 const HEADINGS := {"carry": "What you carry", "controls": "Controls", "settings": "Settings", "abandon": "Give up this grave?"}
@@ -53,7 +56,7 @@ func _init(heading: String, choices: Dictionary, first_page: String, whose: Node
 	first = first_page
 	for what: String in choices:
 		var i := planks.size()
-		var plank := Plank.new(choices[what], Rect2([128, 146, 122, 140][i % 4], 170 + i * 74, 246, 62), [-0.03, 0.025, -0.015, 0.03][i % 4])
+		var plank := Plank.new(choices[what], Rect2([128, 146, 122, 140][i % 4], 170 + i * minf(74.0, 536.0 / choices.size()), 246, 62 if choices.size() < 8 else 58), [-0.03, 0.025, -0.015, 0.03][i % 4])
 		plank.pressed.connect(_choose.bind(what))
 		add_child(plank)
 		planks[what] = plank
@@ -129,7 +132,7 @@ func _put(tab: String, line: Control) -> void:
 
 
 func _next_box(tab: String) -> Rect2:
-	return Rect2(600, TOP + lines[tab].size() * STEP, 540, 44)
+	return Rect2(600, TOP + lines[tab].size() * (CLOSE if tab == "playing" else STEP), 540, 44)
 
 
 func _add_choice(tab: String, label: String, now: Callable, turned: Callable) -> void:
@@ -189,7 +192,13 @@ func _fill_settings() -> void:
 	_add_slider("playing", "Shake when things hit", "shake")
 	for line in [["To play dead", "play_dead"], ["To scoop", "scoop"], ["To spray", "spray"]]:
 		_add_pick("playing", line[0], line[1])
+	_add_pick("playing", "Shovel swings", "swing")
 	_add_tick("playing", "Pause when you click away", "pause_away")
+	var called := Entry.new("Name on the headstone", _next_box("playing"))
+	called.written = Ledger.name_or_not
+	called.pressed.connect(func(): Ink.lay_over(self, NameCard.new()))
+	_put("playing", called)
+	_add_tick("playing", "Look for updates", "updates")
 
 
 static func _monitor(number: int) -> String:
@@ -279,6 +288,8 @@ func _step_back() -> bool:
 
 func _input(event: InputEvent) -> void:
 	Ink.notice(event)
+	if get_child(-1).is_in_group("over"):  # something lies on top, and people write in it
+		return
 	if _asking != null:
 		_hear(event)
 		return

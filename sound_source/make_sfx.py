@@ -1,8 +1,8 @@
-"""python make_sfx.py player|vermin|world|boss|heap|descent|gerald|menu|loops   makes that group
+"""python make_sfx.py player|vermin|world|boss|heap|descent|gerald|menu|loops|rescue   makes that group
 python make_sfx.py json   writes sound/sounds.json from all of them"""
 import sys
 from sfx_core import *
-GROUPS = ("player", "vermin", "world", "boss", "heap", "descent", "gerald", "menu", "loops")
+GROUPS = ("player", "vermin", "world", "boss", "heap", "descent", "gerald", "menu", "loops", "rescue")
 
 
 ORDER = {"clock_tick": "alternate", "seed_count": "climb"}
@@ -11,23 +11,30 @@ is_warning = lambda n: n.endswith("_windup") or n in WARNINGS
 
 PROWL_DB = 3.0                                                       # loud enough to be heard over the bass from half a screen away
 LAYERS = json.load(open(os.path.join(HERE, "boss_layers.json")))     # from band.py: the bosses share one tune, in layers
+PLAYERS = {"b2": "room bones banjo bow saw", "world_2": "room bones banjo fiddle bow glass", "world_3": "room bones banjo tuba drum horns saw", "world_4": "room bones piano bow fiddle saw glass"}      # from band.py, in the order they stay
+players = lambda n, when: dict(takes=[f"music_{n}_{k}.ogg" for k in PLAYERS[n].split()], layers=[0] * len(PLAYERS[n].split()), lying=[0] + [-80] * (len(PLAYERS[n].split()) - 1), when=when)
 MUSIC = {
     "title": dict(takes=["music_title.ogg"], when="the title screen, the bench and the settings"),
-    "world_1": dict(takes=["music_b2_room.ogg", "music_b2_band.ogg"], layers=[0, 0], lying=[0, -80], when="The Loam Grotto"),
-    "world_2": dict(takes=["music_world_2_room.ogg", "music_world_2_band.ogg"], layers=[0, 0], lying=[0, -80], when="The Bramble Catacombs"),
-    "world_3": dict(takes=["music_world_3_room.ogg", "music_world_3_band.ogg"], layers=[0, 0], lying=[0, -80], when="The Spore Barracks"),
-    "world_4": dict(takes=["music_world_4_room.ogg", "music_world_4_band.ogg"], layers=[0, 0], lying=[0, -80], when="The Heap"),
+    "world_1": players("b2", "The Loam Grotto"),
+    "world_2": players("world_2", "The Bramble Catacombs"),
+    "world_3": players("world_3", "The Spore Barracks"),
+    "world_4": players("world_4", "The Heap"),
     "victory": dict(takes=["music_victory.ogg"], loop=False, when="the golden victory scene; it stops on the chord that the credits begin after"),
     "credits": dict(takes=["music_credits.ogg"], loop=False, when="the credits; the band falls over when the last line comes to rest"),
     "encore": dict(takes=["music_encore.ogg"], loop=False, when="after the credits, for whoever did not hurry them: one more bar, badly; two beats of silence first"),
     "death": dict(takes=[f"music_death_{k}.ogg" for k in (1, 2, 3)], loop=False, when="the obituary: one of three"),
     "between": dict(takes=["music_between.ogg"], when="the in-between screen, over the ambience of the same name"),
-} | {f"boss_{b}{h}": dict(takes=[f"music_boss_{k}.ogg" for k in LAYERS["stems"]], layers=LAYERS["table"][b + h]["layers"], speed=LAYERS["table"][b + h]["speed"], when=f"{w}{', from half health on' if h else ''}") for b, w in dict(duke="Duke Rutabaga", widow="the Widow", morell="General Morell", count="Count Compost").items() for h in ("", "_half")}
+} | {f"boss_{b}{h}": dict(takes=[f"music_boss_{k}.ogg" for k in LAYERS["stems"]], layers=LAYERS["table"][b + h]["layers"], speed=LAYERS["table"][b + h]["speed"], **({"bars": LAYERS["bars"]} if b == "count" else {}), when=f"{w}{', from half health on' if h else ''}") for b, w in dict(duke="Duke Rutabaga", widow="the Widow", morell="General Morell", count="Count Compost").items() for h in ("", "_half")}
+for b, w in dict(duke="Duke Rutabaga", widow="the Widow", morell="General Morell", count="Count Compost").items():       # the first half of their fight, without the players who only wait there
+    e = LAYERS["table"][b]; on = [(k, v) for k, v in zip(LAYERS["stems"], e["layers"]) if v > -60]
+    MUSIC["record_" + b] = dict(group="record", takes=[f"music_boss_{k}.ogg" for k, _ in on], layers=[v for _, v in on], speed=e["speed"], when=f"the title, with the record of {w} on")
+WAIT = {"duke": 1.75, "widow": 2.15, "morell": 1.4, "count": 1.25}    # seconds after the last blow: first they die, then they talk
+SPOKEN = {"duke": "You can't bury me. I'm a root vegetable.", "widow": "Don't send flowers.", "morell": "This is not a retreat. I am advancing downward.", "count": "I was only resting."}
 
 
 def members(group):
     """Imports a group and says which sounds it brought; groups it leans on come first and are not counted."""
-    for first in {"heap": ("world", "boss"), "descent": ("world", "boss", "heap"), "gerald": ("world", "boss", "heap"), "loops": ("boss",)}.get(group, ()): __import__("sfx_" + first)
+    for first in {"heap": ("world", "boss"), "descent": ("world", "boss", "heap"), "gerald": ("world", "boss", "heap"), "loops": ("boss",), "rescue": ("world", "boss", "heap", "loops")}.get(group, ()): __import__("sfx_" + first)
     before = set(BOOK); __import__("sfx_" + group); return [n for n in BOOK if n not in before]
 
 
@@ -68,6 +75,9 @@ if __name__ == "__main__":
             out["prowl_" + n[5:]] = out[n] | dict(group="vermin", volume_db=PROWL_DB, max_at_once=6, when="vermin walking near you while you play dead, on the same ground as " + n)
         for n, e in MUSIC.items():
             out["music_" + n] = dict(group="music", takes=[], volume_db=0.0, loop=True, when="") | e
+        for b, line in SPOKEN.items():                                # from last_words.py
+            fs = [f"last_words_{b}.ogg"]
+            out["last_words_" + b] = dict(group="speech", takes=fs, volume_db=0.0, pitch=[1.0, 1.0], max_at_once=1, loop=False, wait=WAIT[b], seconds=round(max(load(os.path.join(OUT, f)).shape[1] / SR for f in fs), 2), when=f"the end of {b}: {line}")
         for f in {f for v in out.values() for f in v["takes"]}: assert os.path.exists(os.path.join(OUT, f)), f
         json.dump(out, open(os.path.join(OUT, "sounds.json"), "w", encoding="utf8", newline="\n"), indent="\t", ensure_ascii=False)
         print(len(out), "names,", len({f for v in out.values() for f in v["takes"]}), "files,", round(sum(os.path.getsize(os.path.join(OUT, f)) for f in {f for v in out.values() for f in v["takes"]}) / 1e6, 2), "MB")

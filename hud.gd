@@ -13,6 +13,7 @@ const Credits := preload("res://ui/credits.gd")
 const Difficulty := preload("res://ui/difficulty.gd")
 const Epitaphs := preload("res://ui/epitaphs.gd")
 const HowTo := preload("res://ui/how_to.gd")
+const Report := preload("res://ui/report.gd")
 const Settings := preload("res://ui/settings.gd")
 const Sound := preload("res://sound.gd")
 const Ledger := preload("res://ledger.gd")
@@ -51,6 +52,7 @@ var _played_dead := false
 var _lay := 9.0  # seconds since you last lay down
 var _threw := false  # the gourd grenade
 var _tag: Control
+var _caption: Node2D
 var _shown := 1.0  # 0: gone, because a hand has you and that wants the screen to itself
 var _lesson := ""
 var _lesson_left := 0.0
@@ -74,6 +76,9 @@ func _ready() -> void:
 		part.draw.connect(draws.bind(part))
 		add_child(part)
 		_parts.append(part)
+	_caption = Node2D.new()
+	_caption.draw.connect(_draw_caption)
+	add_child(_caption)
 	_tag = TreatTag.new(self)
 	add_child(_tag)  # "New in the wardrobe"
 
@@ -97,7 +102,11 @@ func _can_pause() -> bool:
 
 
 func _pause() -> void:
-	var choices := {"close": "Keep digging", "carry": "What you carry", "controls": "Controls", "how_to": "How to Play", "settings": "Settings", "abandon": "Give up", "title": "To the title"}
+	var choices := {"close": "Keep digging", "carry": "What you carry", "controls": "Controls", "how_to": "How to Play", "settings": "Settings", "report": "Bugs and ideas", "abandon": "Give up", "title": "To the title"}
+	if not Report.is_open():
+		choices.erase("report")
+	if world.daily != "":  # it does not wait for anybody
+		choices.erase("title")
 	_open(Book.new("Paused", choices, "carry", world.player))
 	screen.chose.connect(_paused_chose)
 	get_tree().paused = true
@@ -133,6 +142,9 @@ func _paused_chose(what: String) -> void:
 	if what == "title":
 		_to_title(true)
 		return
+	if what == "report":
+		Ink.lay_over(screen, Report.new(world))
+		return
 	if what == "how_to":
 		HowTo.show_over(screen, func(): pass)
 		return
@@ -147,7 +159,9 @@ func _paused_chose(what: String) -> void:
 
 func _book() -> void:
 	var result: String = "won" if world.over != "lost" else "gave_up" if _gave_up and world.progress.difficulty != "hardcore" else "lost"
-	Ledger.run_over(result, Content.STRATA.find(world.strata) + 1, world.time)
+	Ledger.run_over(result, Content.STRATA.find(world.strata) + 1, world.time, world.strata.boss if result == "won" else "" if _gave_up else world.player.killer, world.gerald_hit)
+	if world.daily != "":
+		Ledger.dug_daily(world.daily, result, Content.STRATA.find(world.strata) + 1, world.seals, world.time_above + world.time)
 
 
 func _show_ending() -> void:
@@ -160,7 +174,9 @@ func _show_ending() -> void:
 	if world.boss != null and world.boss.awake:
 		run.boss_left = world.boss.hp / world.boss.stats.hp
 	if not _gave_up:
-		run.same_killer = Ledger.killed_by(player.killer)
+		run.same_killer = Ledger.killed_by(player.killer, world.strata.boss, Content.ENEMIES.has(player.killer) and player.killer not in Ledger.BOSSES)
+	if world.daily != "":
+		run.merge({"daily": world.daily, "seeds": 0, "hook": "That was today's.\nTomorrow there is another."}, true)
 	run.line = Epitaphs.choose(run)
 	run.headline = _headline(run)
 	run.facts = _facts([["Wax seals", world.seals], ["Growths", player.growths()], ["Relics", player.relics.size()], ["Secrets", world.secrets_found]])
@@ -173,9 +189,10 @@ func _show_ending() -> void:
 			screen.leave.connect(_to_title.bind(false)))
 	else:
 		_open(Ending.new(run))
-	screen.again.connect(func(): Difficulty.ask(screen, progress, _dig))
-	screen.bench.connect(_show_bench)
-	screen.dig.connect(_dig)
+	if world.daily == "":  # that one is dug once
+		screen.again.connect(func(): Difficulty.ask(screen, progress, _dig))
+		screen.bench.connect(_show_bench)
+		screen.dig.connect(_dig)
 	screen.leave.connect(_to_title.bind(false))
 
 
@@ -185,7 +202,7 @@ func _show_between() -> void:
 	var below: int = Content.STRATA.find(world.strata) + 1
 	_open(Between.new({"number": world.progress.runs + 1, "seeds": world.earned, "headline": world.strata.won, "boss": world.strata.boss, "key": world.strata.key, "next": Content.STRATA[below],
 		"facts": _facts([["Secrets", world.secrets_found], ["Growths", player.growths()], ["Relics", player.relics.size()]]),
-		"hook": "Keep going, and growths, relics and mulch fall with you."}))
+		"daily": world.daily, "hook": _hook() if world.daily == "" else "Today's grave goes deeper."}))
 	screen.down.connect(func(): Digging.first(self, Content.STRATA[below], func():
 		world.go_down()
 		_new_grave()))
@@ -210,14 +227,14 @@ func _facts(list: Array) -> Array:
 
 func _headline(run: Dictionary) -> String:
 	if _gave_up:
-		return "Undertaker takes nap"
+		return ("%s takes nap" % Ledger.called) if Ledger.called != "" else "Undertaker takes nap"
 	if run.deaths == 1:
-		return "Local digs own grave"
+		return ("%s digs own grave" % Ledger.called) if Ledger.called != "" else "Local digs own grave"
 	if run.killer == world.strata.boss:
 		return at_large(world.strata.boss_name)
 	if run.seeds >= 20:
 		return "Rich pickings at funeral"
-	return ["Undertaker undertaken", "Business is dead", "Funeral director attends own", "Hole filled at last"][run.number % 4]
+	return [("%s undertaken" % Ledger.called) if Ledger.called != "" else "Undertaker undertaken", "Business is dead", "Funeral director attends own", "Hole filled at last"][run.number % 4]
 
 
 ## The paper leaves out the title: "Duke Rutabaga, the Overgrown Sovereign" would need four lines.
@@ -268,14 +285,16 @@ func _show_bench() -> void:
 
 
 func _time() -> String:
-	return "%d:%02d" % [int(world.time) / 60, int(world.time) % 60]
+	var whole: int = int(world.time if world.daily == "" else world.time_above + world.time)
+	return "%d:%02d" % [whole / 60, whole % 60]
 
 
 ## A run you keep waits in the title, paused as it is, and comes back from there.
 func _to_title(keep: bool) -> void:
 	var tree := get_tree()
 	var title: Control = load("res://ui/title.tscn").instantiate()
-	title.progress = world.progress
+	if world.daily == "":
+		title.progress = world.progress  # otherwise the title gets its own from the shelf
 	world.progress.save_file()
 	tree.paused = false
 	if keep:
@@ -290,7 +309,12 @@ func _to_title(keep: bool) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
 		close()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.now.pause_away and is_inside_tree() and is_node_ready() and _can_pause():
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.now.pause_away and is_inside_tree() and is_node_ready():
+		_pause_away.call_deferred()  # nothing can be added to the tree while it is being told: the page would be missing, and the game stand still
+
+
+func _pause_away() -> void:
+	if is_inside_tree() and _can_pause():
 		_pause()
 
 
@@ -306,7 +330,7 @@ func close() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if world.over != "" and world.over != "won" and screen == null and _over_for > 0.6 and Input.is_action_just_pressed("restart"):
+	if world.over != "" and world.over != "won" and screen == null and world.daily == "" and _over_for > 0.6 and Input.is_action_just_pressed("restart"):
 		world.start()
 
 
@@ -353,6 +377,11 @@ func _process(delta: float) -> void:
 	if world.farewell > 0.0:  # and gone again before the picture is all sun
 		scene = minf(scene, world.farewell)
 	self_modulate.a = _shown if _shown > 0.0 else clampf((scene - world.GRAB_SKIP) / 0.3, 0.0, 0.8)
+	var said: float = world.caption.left if screen == null and not world.caption.is_empty() and (world.banner_left <= 0.0 or world.over != "") else 0.0
+	_caption.visible = said > 0.0
+	if said > 0.0:  # slides in from the top edge and out again
+		_caption.position.y = -90.0 * (1.0 - ease(clampf(minf(said, world.CAPTION_TIME - said) * 4.0, 0.0, 1.0), 0.4))
+		_caption.queue_redraw()
 	_redraw_changes()
 
 
@@ -608,7 +637,7 @@ func _places() -> Array:
 		if (not known and place.type != "boss") or place.type == "arena":
 			continue
 		var done: bool = place.state == "done"
-		var mark: String = "secret" if place.type == "nook" else place.type if place.type in ["start", "boss", "secret"] else "done" if done else "seal" if world.holds_seal(place) else "place"
+		var mark: String = "secret" if place.type in ["nook", "evening"] else place.type if place.type in ["start", "boss", "secret"] else "done" if done else "seal" if world.holds_seal(place) else "place"
 		marks.append([mark, place.pos / Level.TILE])
 	if _player.tier("worm") >= 2:
 		var shut: int = world.level.tiles.count(Level.CRACKED) + world.level.tiles.count(Level.THORNS)
@@ -754,6 +783,19 @@ func _draw_state(bottom: float) -> float:
 	if _player.lying:
 		bottom = _pill("They think you are dead" if _player.looks_dead() else "Lie still...", bottom, Ink.GROWN.rotten if _player.looks_dead() else Ink.PALE, "mold" if _player.looks_dead() else "")
 	return bottom
+
+
+## What a boss says to you: a slip of paper at the top edge, between the jar and the map, where nobody fights.
+func _draw_caption() -> void:
+	if world.caption.is_empty():
+		return
+	var most := size.x - 2.0 * 300.0
+	var letters := Ink.fitting(world.caption.text, most - 60.0, 25)
+	var wide := maxf(Ink.width(world.caption.text, letters), 150.0) + 60.0
+	var box := Rect2((size.x - wide) / 2.0, 6, wide, 70)
+	Ink.strip(_caption, "slip", box, 24)
+	Ink.write_middle(_caption, world.caption.who, box.position + Vector2(wide / 2.0, 24), 18, Ink.BLOOD, Ink.tall)
+	Ink.write_middle(_caption, world.caption.text, box.position + Vector2(wide / 2.0, 50), letters)
 
 
 func _draw_news(bottom: float) -> void:

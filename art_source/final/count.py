@@ -4,8 +4,9 @@ import grabs
 from grabs import *
 mat("jelly","#8fae5c","#5f8043",var=.6,ns=3,hatch=.25,gloss=.55,edge=.7); mat("csoil","#6b4f59","#46323f",var=.6,ns=5,hatch=.4); mat("mush","#a27a4e","#6b4c39",var=.7,ns=6,hatch=.35,spots=("#c79a4e",7,.64)); mat("cface","#adb07c","#7d8456",var=.5,ns=4,hatch=.25,gloss=.2); mat("ftan","#b9925e","#80603f",var=.6,ns=5,hatch=.25); mat("moss","#5f8a48","#3f6236",var=.7,ns=9,hatch=.3); mat("potato","#c9a66e","#96744a",var=.5,ns=7,hatch=.2,spots=("#8a6a45",13,.66)); mat("eyed","#6d5038",hatch=0,edge=0); gauze("gasv","#a9c06a","#7f9a4c",.40,1.,.0)
 mat("capeo","#6b5a8c","#453a62",var=.5,ns=4,hatch=.35,spots=("#8a8f5a",5,.70)); mat("capei","#b0454e","#772c3e",var=.5,ns=4,hatch=.3); mat("dick","#eee2c4","#c2ad88",var=.5,ns=5,hatch=.2,spots=("#b08f58",6,.64)); mat("tieb","#3c3148","#2a2134",var=.4,gloss=.3)
-mat("silkh","#5a4e70","#392f4c",var=.45,ns=4,hatch=.3,gloss=.5); mat("silkb","#b24a66","#73304a",var=.4); mat("cgold","#dcae4a","#a0742f",var=.45,gloss=.6,hatch=.1)
+mat("silkh","#5a4e70","#392f4c",var=.45,ns=4,hatch=.3,gloss=.5); mat("silks","#54496a","#352b49",var=.6,ns=5,hatch=.4); mat("silkb","#b24a66","#73304a",var=.4); mat("cgold","#dcae4a","#a0742f",var=.45,gloss=.6,hatch=.1)
 mat("eye","#f7f0d4",hatch=0,edge=.3,flatlit=.6); mat("rimb","#7f97b0","#5d7390",hatch=0,gloss=.4); mat("pupil","#241820",hatch=0,edge=0); mat("lid","#7d6a86","#574761",var=.4); mat("mouthc","#4a2233","#331827",hatch=0,edge=0,flatlit=.5); mat("deepc","#241521",hatch=0,edge=0,flatlit=.9); mat("glw","#8fae58",hatch=0,edge=0,emit=.35,flatlit=1.); mat("china","#f0e8d6","#c9bda6",hatch=0,flatlit=.5,gloss=.4); mat("carpet","#c04a4e","#8a3240",var=.4,ns=6); mat("star","#f2d469","#d9a13f",hatch=0,emit=.3); mat("green","#a9c06a","#7f9a4c",hatch=0,edge=.6); mat("sprout","#8fae4f","#5f8038",var=.5); mat("tdc","#d07a4c","#93492f",var=.5); mat("tds","#efe2be","#bfa982",var=.4)
+mat("emb","#e8863a","#b3482c",hatch=0,edge=0,emit=.45,flatlit=1.); mat("embh","#f4c860","#e89a3c",hatch=0,edge=0,emit=.5,flatlit=1.); mat("embr","#c4683a","#8a3a2b",hatch=0,edge=0,emit=.32,flatlit=1.); mat("singe","#7d5b41","#56402f",var=.6,ns=6,hatch=.2,edge=0); mat("char_","#463840","#2b2229",var=.6,ns=7,hatch=.3)
 I=np.eye(4); FZ=1.66
 # ------------------------------------------------------------------ the heap itself, unbent; `ph` turns the swirl
 PR=[(1.02,-.03),(1.06,.05),(1.00,.20),(.88,.42),(.78,.70),(.735,.98),(.745,1.22),(.700,1.46),(.640,1.70),(.585,1.92),(.50,2.10),(.34,2.22),(0,2.27)]
@@ -73,9 +74,14 @@ def dress(p):
     def cape(U,V):          # from the shoulders down behind him; the front edges stay at his sides
         a=lerp(1.12,2*math.pi-1.12,V); z=lerp(1.34,.10+.07*np.sin(V*31)+.05*np.sin(V*17+1),U); R=np.array([[float(rad(x,max(y,.0),p["ph"],p)) for x,y in zip(r1,r2)] for r1,r2 in zip(a+0*U,z+0*V)]); e=np.minimum(V,1-V)*2; k=.045+U**1.4*(.10+f*(.55+.45*e))+.030*np.sin(V*26+W_*2)*U+.045*np.sin(W_+U*4+V*5)*U; r=R+k; back=.16*U*f; return r*np.cos(a)-back,r*np.sin(a),z+.10*f*U*U
     g.append(sheet(cape,"capei",15,53,.022,1.1,back="capeo") if False else flip(sheet(cape,"capeo",15,53,.022,1.1,back="capei"),cape))
+    bc=ease((p["burn"]-.04)/.26) if p["burn"]>=0 else 0.
     def coll(U,V):          # the collar: two tall points beside the face, lower at the back
-        a=lerp(.80,2*math.pi-.80,V); e=np.abs(V-.5)*2; h=.30+.40*e**2.2-.16*np.clip((e-.93)/.07,0,1); z=1.30+U*h; R=np.array([[float(rad(x,min(y,1.62),p["ph"],p)) for x,y in zip(r1,r2)] for r1,r2 in zip(a+0*U,z+0*V)]); r=np.maximum(R,.60)+.05+.20*U**1.3+.02*np.sin(V*19)*U; return r*np.cos(a),r*np.sin(a),z
-    g.append(flip(sheet(coll,"capeo",9,41,.028,1.1,back="capei"),coll)); g+=[tube([on(s*1.10,1.335,p,.075),on(s*.75,1.27,p,.055),on(s*.42,1.235,p,.05)],.016,"cgold",7,4,.8) for s in (1,-1)]+[ball((.055,.055,.055),"cgold",11,8,0,ink=.9).x(on(s*1.10,1.335,p,.085)) for s in (1,-1)]
+        a=lerp(.80,2*math.pi-.80,V); e=np.abs(V-.5)*2; h=.30+.40*e**2.2-.16*np.clip((e-.93)/.07,0,1); h=h*(1-bc*np.clip((.235-V)/.05,0,1)*(.60+.13*np.sin(V*95)+.08*np.sin(V*47+1))); z=1.30+U*h; R=np.array([[float(rad(x,min(y,1.62),p["ph"],p)) for x,y in zip(r1,r2)] for r1,r2 in zip(a+0*U,z+0*V)]); r=np.maximum(R,.60)+.05+.20*U**1.3+.02*np.sin(V*19)*U; return r*np.cos(a),r*np.sin(a),z
+    c_=flip(sheet(coll,"capeo",9,41 if bc==0 else 73,.028,1.1,back="capei"),coll)
+    if bc>0:          # blackened down from the bite, glowing along it
+        e_=[arr(coll(arr([[1.]]),arr([[v]]))).reshape(3) for v in np.linspace(.0,.235,26)]; q_=c_.v[c_.f[:,:3]].mean(1) if not isinstance(c_.f,list) else np.array([c_.v[list(t)].mean(0) for t in c_.f]); d_=np.min(np.linalg.norm(q_[:,None]-arr(e_)[None],axis=2),1); c_.m=["char_" if x<.02+.12*bc else y for x,y in zip(d_,c_.m)]
+        g.append(tube(e_,.006+.020*bc,"embr",6,1,.8))
+    g.append(c_); g+=[tube([on(s*1.10,1.335,p,.075),on(s*.75,1.27,p,.055),on(s*.42,1.235,p,.05)],.016,"cgold",7,4,.8) for s in (1,-1)]+[ball((.055,.055,.055),"cgold",11,8,0,ink=.9).x(on(s*1.10,1.335,p,.085)) for s in (1,-1)]
     return g
 def flip(g,fn):
     """make sure the first material faces outwards"""
@@ -86,13 +92,13 @@ def flip(g,fn):
 def face(p):
     k=p["face"]; mo=p["mouth"]; g=[]; fp=lambda y,z,l=0.: on(math.asin(max(-.95,min(.95,y/float(R0_(z))))),z,p,l); up=.10*max(0,mo-.6)
     for s,R in ((1,.158),(-1,.122)):          # two saucers that do not match
-        c=fp(s*.215,FZ+.105+up,-.035); d=(1,s*.26+p["look"][0],.18+p["look"][1]); F=frame_z(c,d); R_=R*(1.12 if k in ("choke","roar") else 1.)
+        c=fp(s*.215,FZ+.105+up,-.035); d=(1,s*.26+p["look"][0],.18+p["look"][1]); F=frame_z(c,d); R_=R*(1.12 if k in ("choke","roar","shock") else 1.)
         g+=[lathe([(R_*.6,-.02),(R_*1.10,-.004),(R_*1.24,.032),(R_*1.20,.044),(R_*1.0,.030)],"china",24,.015,2,ink=.9).x(m=F),lathe([(R_*1.10,.038),(R_*1.155,.044),(R_*1.17,.042)],"rimb",24,0,ink=0).x(m=F),ball((R_,R_,R_*.52),"eye",18,11,0,ink=.7).x(m=F)]
-        pu={"choke":.20,"roar":.24,"suck":.42}.get(k,.33)*R_; E=F@M((0,0,R_*.47))
+        pu={"shock":.24,"choke":.20,"roar":.24,"suck":.42}.get(k,.33)*R_; E=F@M((0,0,R_*.47))
         if k=="choke": g.append(tube([xf(F,[(R_*.70*t*math.cos(t*13+p["ph"]),R_*.70*t*math.sin(t*13+p["ph"]),R_*(.55-.22*t*t))])[0] for t in np.linspace(.08,1,17)],.012,"pupil",5,2,0.))
         else: g+=[ball((pu,pu,R_*.12),"pupil",14,8,0,ink=0).x(m=E),ball((pu*.3,pu*.3,R_*.08),"eye",8,6,0,ink=0).x(m=E@M((-pu*.35,-pu*.3,R_*.09)))]
-        if k!="choke": dr={"calm":.52,"smug":.66,"shut":.97,"roar":.24,"suck":.36,"hurt":.80,"belch":.86}.get(k,.5); g.append(lidcap(c,d,R_*1.03,s*{"calm":8,"smug":2,"roar":26,"suck":20,"hurt":-14,"belch":-8,"shut":0}.get(k,8),dr,"lid",1.,.56))
-        bh={"roar":-.05,"suck":-.02,"choke":.07,"smug":.04}.get(k,0.); bt={"roar":.10,"suck":.07,"choke":-.10,"hurt":-.09,"belch":-.07}.get(k,.02)
+        if k!="choke": dr={"calm":.52,"shock":.08,"smug":.66,"shut":.97,"roar":.24,"suck":.36,"hurt":.80,"belch":.86}.get(k,.5); g.append(lidcap(c,d,R_*1.03,s*{"calm":8,"smug":2,"roar":26,"suck":20,"hurt":-14,"belch":-8,"shut":0}.get(k,8),dr,"lid",1.,.56))
+        bh={"shock":.07,"roar":-.05,"suck":-.02,"choke":.07,"smug":.04}.get(k,0.); bt={"roar":.10,"suck":.07,"choke":-.10,"hurt":-.09,"belch":-.07}.get(k,.02)
         for j in range(3): q=j/2.; b=fp(s*lerp(.07,.36,q),FZ+.27+up+bh+bt*(q-.4)+.03*math.sin(q*3),.03); g.append(tube([b,b+arr([.05,s*.05,.045]),b+arr([.04,s*.12,.10])],[.036,.028,.003],"csoil",7,3,.9,flat=.7))          # brows of loose earth
     # a potato for a nose, wider than high, sprouting; under it a moustache of moss with a fish bone lost in it
     nz=FZ-.035+up; N=fp(.03,nz,.055); g+=[ball((.105,.150,.098),"potato",18,12,.10,5,fn=lambda c:np.stack([c[:,0],c[:,1],c[:,2]*(1+.22*c[:,1])],-1)).x(N,(9,0,0))]+[ball((.010,.017,.011),"eyed",7,5,0,ink=0).x(N+arr(q_)) for q_ in ((.098,.045,.030),(.100,-.050,.012),(.090,.085,-.030),(.092,-.02,-.046))]+[tube([N+arr((.05,-.10,.055)),N+arr((.075,-.135,.10)),N+arr((.07,-.13,.15))],[.013,.013,.004],"sprout",6,3,.8),tube([N+arr((.06,-.085,.065)),N+arr((.09,-.095,.105))],[.010,.004],"sprout",6,2,.8)]
@@ -119,7 +125,7 @@ def face(p):
             g.append(sheet(lambda U,V:tuple(np.moveaxis(np.array([[fp((v-.5)*w*1.0,lerp(zt-H*.55,zt-H*1.18,u),.075+.16*math.sin(u*2.4)) for u,v in zip(r1,r2)] for r1,r2 in zip(U,V)]),-1,0)),"carpet",8,9,.03,1.)); g+=[tube([fp((v-.5)*w*1.0,lerp(zt-H*.55,zt-H*1.18,u),.095+.16*math.sin(u*2.4)) for u in np.linspace(0,1,7)],.010,"cgold",6,2,.5) for v in (.14,.86)]
     return [x for x in g if x is not None]
 # ------------------------------------------------------------------ hat, origin at the middle of the brim
-def hatg():
+def hatg(b=0.):
     q=[(.455,.0),(.425,.14),(.405,.42),(.430,.74),(.500,1.02),(.530,1.12),(.518,1.145),(.25,1.135),(0,1.14)]
     def dent(v): z=v[:,2]; v[:,0]*=1-.13*np.exp(-((z-.62)/.10)**2)*(v[:,0]>0); v[:,1]*=1-.10*np.exp(-((z-.34)/.09)**2)*(v[:,1]<0); v[:,1]+=.10*np.clip(z,0,2)**1.7; v[:,0]-=.08*np.clip(z,0,2)**1.5; return v
     g=[lathe(q,"silkh",44,.012,3,3),lathe([(.448,.03),(.468,.045),(.452,.22),(.430,.228)],"silkb",40,.01),lathe([(0,.0),(.45,.0)],"csoil",24,0,ink=0)]
@@ -128,15 +134,44 @@ def hatg():
     for a,h,R in ((2.2,.30,.13),(2.65,.22,.10),(1.85,.20,.09),(-2.3,.24,.11)): g.append(stool(h,R).x((.40*math.cos(a),.40*math.sin(a),.02),(-14*math.sin(a),14*math.cos(a),0)))
     g=[x.d(dent) for x in g]
     def brim(U,V): a=V*6.2832; r=lerp(.42,.80,U)*(1+.02*np.sin(a*5)); return r*np.cos(a)*.97,r*np.sin(a),.004+.21*U*U*np.abs(np.sin(a))**1.7-.07*U*np.abs(np.cos(a))
-    g+=[sheet(brim,"silkh",8,73,.032,1.1)]+[ball((.075,.06,.028),"csoil",10,7,.15,k,.8).x((.62*math.cos(a),.62*math.sin(a),.12*abs(math.sin(a))),(0,0,k*40)) for k,a in enumerate((.6,2.9,4.2))]+[leaf(.24,.075,"sprout",-.5,.3,.012,nu=9,nv=5).x((.55*math.cos(a),.55*math.sin(a),.08),(0,-35,math.degrees(a)+q)) for a,q in ((2.75,30),(3.0,-40),(.75,20))]
+    if b>0:          # singed: the brim is bitten off and curls up over his right eye
+        w=lambda a: np.clip((.95-np.abs((a+.62+math.pi)%(2*math.pi)-math.pi))/.45,0,1); b0=brim
+        def brim(U,V):
+            a=V*6.2832; k=b*w(a); x,y,z=b0(U*(1-k*(.26+.12*np.sin(a*17)+.08*np.sin(a*31+1))),V); q=k*U**1.6; return x*(1-.24*q),y*(1-.24*q),z+q*(.34+.05*np.sin(a*13))
+        B=sheet(brim,"silkh",10,121,.032,1.1); q=np.array([B.v[list(t)].mean(0) for t in B.f]); a=np.arctan2(q[:,1]/.8,q[:,0]/.8); r=np.hypot(q[:,0],q[:,1]); B.m=["char_" if x>.50+.03*math.sin(y*23) and z>.12 else o for x,y,z,o in zip(r,a,b*w(a),B.m)]
+        g+=[B,tube([arr(brim(arr([[1.]]),arr([[t/6.2832]]))).reshape(3)+arr((0,0,.012)) for t in np.linspace(-1.42+6.2832,.18+6.2832,40)],[.006+.026*b*min(1.,4*t*(1-t)*2) for t in np.linspace(0,1,40)],"embr",6,1,.8)]
+    else: g+=[sheet(brim,"silkh",8,73,.032,1.1)]
+    g+=[ball((.075,.06,.028),"csoil",10,7,.15,k,.8).x((.62*math.cos(a),.62*math.sin(a),.12*abs(math.sin(a))),(0,0,k*40)) for k,a in enumerate((.6,2.9,4.2))]+[leaf(.24,.075,"sprout",-.5,.3,.012,nu=9,nv=5).x((.55*math.cos(a),.55*math.sin(a),.08),(0,-35,math.degrees(a)+q)) for a,q in ((2.75,30),(3.0,-40),(.75,20))]
     return gsum(g)
-HATG=hatg()
+HATG=hatg(); HATB=[hatg(b) for b in (.35,.7,1.)]
+for h_ in HATB: h_.m=["silks" if x=="silkh" else x for x in h_.m]
 STAR=gsum([ball(.050,"star",10,7,0,ink=.9)]+[tube([arr(d)*.03,arr(d)*.12],[.034,.002],"star",6,1,.8) for d in [(math.sqrt(1-z*z)*math.cos(k*2.4),math.sqrt(1-z*z)*math.sin(k*2.4),z) for k,z in [(k,1-2*(k+.5)/12) for k in range(12)]]])
 GAS=[ball(1.,"gasv",16,10,.14,k,0.) for k in range(3)]; CLOD=[ball(1.,"csoil",10,7,.2,k,.9) for k in range(3)]
 THROWN=[teacup(),JG[1].x((0,0,-.1),sc=1.3),JG[3].x((0,0,-.08)),boot(),JG[0].x((0,0,-.1),sc=1.4),JG[4]]
 mat("wine","#b03a4e","#7a2438",hatch=0,gloss=.6,edge=.3,emit=.12); mat("vitr","#d6e4da","#a4bcb4",hatch=.05,gloss=.8,var=.3)
 CUP_=gsum([lathe([(0,0),(.17,0),(.175,.015),(.05,.045),(.032,.10),(.030,.30),(.055,.33)],"vitr",22,.01,2,2),lathe([(.03,.32),(.13,.36),(.205,.46),(.232,.58)],"wine",26,.01,3,2),lathe([(.232,.575),(.243,.68),(.250,.76),(.236,.765),(.225,.66),(.215,.60),(0,.595)],"vitr",26,.01,2,2),ball((.205,.205,.012),"wine",20,6,0,ink=0).x((0,0,.602))])
-REST=dict(ph=0.,sq=1.,bend=(0.,0.),z=0.,x=0.,face="calm",mouth=0.,look=(0.,0.),gulp=-2.,puff=0.,flare=.12,wave=0.,hat=(0.,0.,0.),hatr=(0.,0.,0.),hL=(.42,1.02,.92),hR=(.42,-1.02,.92),fL=(.55,.10,-.85),fR=(.55,-.10,-.85),nL=(.1,-1.,-.1),nR=(.1,1.,-.1),cL=26.,cR=26.,sp=10.,stars=-1.,gas=-1.,rub=-1.,dust=-1.,pull=-1.,hatfree=None,cup=None)
+REST=dict(ph=0.,sq=1.,bend=(0.,0.),z=0.,x=0.,face="calm",mouth=0.,look=(0.,0.),gulp=-2.,puff=0.,flare=.12,wave=0.,hat=(0.,0.,0.),hatr=(0.,0.,0.),hL=(.42,1.02,.92),hR=(.42,-1.02,.92),fL=(.55,.10,-.85),fR=(.55,-.10,-.85),nL=(.1,-1.,-.1),nR=(.1,1.,-.1),cL=26.,cR=26.,sp=10.,stars=-1.,gas=-1.,rub=-1.,dust=-1.,pull=-1.,hatfree=None,cup=None,burn=-1.)
+def flame(k):
+    r=np.random.RandomState(k); g=[tube([(0,0,-.02),(.01*r.uniform(-1,1),.02*r.uniform(-1,1),.09),(.03*r.uniform(-1,1),.05*r.uniform(-1,1),.20),(.02,.06*r.uniform(-1,1),.31)],[.060,.066,.034,.003],"emb",9,4,.75),tube([(.030,0,-.02),(.036,.0,.07),(.034,.02*r.uniform(-1,1),.16)],[.034,.036,.003],"embh",8,3,0.)]
+    return gsum(g)
+FLAME=[flame(k) for k in range(4)]
+SCORCH=[lathe([(0,.012),(.55,.012),(.80,.006),(1.,-.010)][::-1],"char_",12,.22,k,ink=0) for k in range(3)]
+def smoulder(p,t,pt):
+    """t 0..1: where it meets him he goes black, glows at the edges. The smoke is the game's own. Nothing comes off him that a cook would mind."""
+    out=[]; r=np.random.RandomState(31); grow=ease(t/.35)
+    def burnt(l,sc,m,j):          # one large hole-that-was, right across the shirt front
+        def fn(U,V): b=V*6.2832; e=1+.10*np.sin(b*5+1)+.07*np.sin(b*9+j)+.05*np.sin(b*14); q=np.array([[on(.06+.60*sc*u*c_,.80+.40*sc*u*s_,p,l) for u,c_,s_ in zip(r1,r2,r3)] for r1,r2,r3 in zip(U*e,np.cos(b),np.sin(b))]); return q[...,0],q[...,1],q[...,2]
+        return (flip(sheet(fn,m,9,49,.010,0.),fn),I)
+    G=max(.05,grow); gl=.05+.03*math.sin(t*22)
+    for (g,_),w_ in ((burnt(.048,G*1.24,"singe",2.),0),(burnt(.060,G*(1.06+gl*.6),"embr",0.),0),(burnt(.074,G*.97,"char_",0.),1)): out.append((Geo(np.array([pt(v) for v in g.v]),g.f,g.m,g.st,g.ink,g.tc),I))
+    for k,(a,z,L) in enumerate(((-.22,.86,.20),(.20,.98,.16),(.05,.66,.24),(.34,.72,.13))): out.append((tube([pt(tuple(on(a+.045*math.sin(i_*1.1+k*2),z+(i_/4.-.5)*L*G,p,.088))) for i_ in range(5)],[.004,.011*G,.013*G,.010*G,.003],"embr",5,3,0.),I))
+    for k in (0,1,2,3,5,6):          # and burnt spots with a glowing rim, on the front mostly
+        a=(-1.25,1.2,-.62,.70,-.25,.95,-1.0,.15,.45)[k]; z=(.62,.75,1.62,1.45,.42,1.86,1.20,.86,.28)[k]; b=max(0.,min(1.,grow*1.5-.06*k)); R=(.19,.17,.12,.15,.16,.10,.17,.13,.15)[k]*b
+        if R<.01: continue
+        c=pt(tuple(on(a,z,p,.006))); o=pt(tuple(on(a,z,p,.10)))-c; F=frame_z(c,o); glow=.5+.5*math.sin(t*22+k*2.1); out+=[(EMBR[k%3],F@M(sc=(R*(1.12+.10*glow),R*(1.12+.10*glow),1.))),(SCORCH[k%3],F@M((0,0,.004),sc=(R,R,1.2)))]
+        if k in (1,2,4,5,7) and .10<t<.80: f=(.75+.35*math.sin(t*38+k*1.9))*min(1.,(t-.10)*8)*min(1.,(.80-t)*6); out.append((FLAME[k%4],M(tuple(c+o*.25+arr((0,0,.02))),(0,0,k*40),max(.02,f*(.95 if k!=5 else .7)))))
+    return out
+EMBR=[lathe([(0,.010),(.55,.010),(.86,.004),(1.,-.012)][::-1],"embr",12,.24,k,ink=0) for k in range(3)]
 def build(**d):
     p={**REST,**d}; sq=p["sq"]; w=1/math.sqrt(sq); bx,by=p["bend"]
     def D(v):          # he is jelly: squash, then lean, more the higher up
@@ -144,7 +179,7 @@ def build(**d):
     pt=lambda q: D(arr([q],))[0]
     G=body(p)+treasures(p)+dress(p)+face(p); out=[(gsum(G).d(D),I)]
     if p["hatfree"] is None:
-        c=pt((-.05,0,2.10)); u=pt((-.05,0,2.20))-c; e=pt((.05,0,2.10))-c; H=frame_z(c+arr(p["hat"]),u,e); out.append((HATG,H@M(rot=(p["hatr"][0]+5,p["hatr"][1]-9,p["hatr"][2]))))
+        c=pt((-.05,0,2.10)); u=pt((-.05,0,2.20))-c; e=pt((.05,0,2.10))-c; H=frame_z(c+arr(p["hat"]),u,e); hb=p["burn"]; out.append((HATG if hb<.03 else HATB[0 if hb<.12 else 1 if hb<.22 else 2],H@M(rot=(p["hatr"][0]+5,p["hatr"][1]-9,p["hatr"][2]))))
     else: out.append((HATG,M(*p["hatfree"])))
     for s,h,f,n,cu in ((1,p["hL"],p["fL"],p["nL"],p["cL"]),(-1,p["hR"],p["fR"],p["nR"],p["cR"])):          # arms of refuse in evening gloves
         sh=pt((-.02,s*.60,1.16)); W=arr(h)+arr((p["x"],0,p["z"])); f=arr(f)/np.linalg.norm(f); k=.70; wr=W-f*.20*k; E=ik(sh,wr,.56,.56,(-.55,s*.9,-.35)); P=np.asarray(spline([tuple(sh),tuple(lerp(sh,E,.55)),tuple(E),tuple(lerp(E,wr,.55)),tuple(wr)],6)); T_=np.linspace(0,1,len(P)); R_=np.interp(T_,[0,.5,1],[.235,.185,.150])*(1+.09*np.sin(T_*19+s)+.05*np.sin(T_*41)); out.append((tube([tuple(q) for q in P],list(R_),"mush",16,1,1.1),I))
@@ -155,6 +190,7 @@ def build(**d):
         W=arr(p["hL"])+arr((p["x"],0,p["z"])); C=M(tuple(W+arr((.10,-.17,-.16))),(p["cup"][0],p["cup"][1],0)); out.append((CUP_,C)); t=p["cup"][2]
         if t>0:
             for k in range(4): a=k*1.7+.4; q=xf(C,[(0,0,.74)])[0]; out.append((ball((.034,.034,.042),"wine",8,6,.05,k,.8),M((q[0]+.34*t*math.cos(a),q[1]+.34*t*math.sin(a),q[2]+.05+.62*t-.85*t*t+.05*(k%2)),(0,0,0),max(.05,1.2-t))))
+    if p["burn"]>=0: out+=smoulder(p,p["burn"],pt)
     if p["stars"]>=0:
         for k in range(6): a=p["stars"]+k*1.0472; c=pt((0,0,2.35)); out.append((STAR,M((c[0]+.92*math.cos(a),c[1]+.92*math.sin(a),c[2]+.08*math.sin(a*2)),(0,0,k*30),1.15)))
     if p["gas"]>=0:          # breath one could lean on
@@ -215,6 +251,13 @@ def frames(an,n):
         D=[]
         for i,w in enumerate(T): j=max(0.,math.sin(2*w)); g=(2*i/n)%1; D.append(K(ph=w,sq=.93+.05*math.cos(2*w),bend=(-.08+.10*math.cos(2*w),.13*math.sin(w)),face="choke",mouth=.50+.10*math.sin(2*w),gulp=lerp(.95,1.32,.5-.5*math.cos(2*math.pi*g)),wave=2*w,flare=.3,hat=(0.,0.,.42*j**1.0),hatr=(14*math.sin(w),-8*math.cos(2*w),0.),hL=(.94,.36,.98+.03*math.cos(2*w)),hR=(.94,-.36,.98+.03*math.cos(2*w)),fL=(.20,-1.,.30),fR=(.20,1.,.30),nL=(-1.,-.2,0.),nR=(-1.,.2,0.),cL=32.,cR=32.,sp=16.,stars=2*math.pi/6*i/n))
         return D
+    if an=="burn":          # recoils, beats at himself, steams like a wet dog, ends up as a sorry heap under a crooked hat
+        SH=dict(hL=(.70,.40,1.34),hR=(.62,-.26,1.70),fL=(-.05,-.90,.35),fR=(-.10,.95,.02),nL=(1.,.1,.2),nR=(.62,-.05,.78),cL=26.,cR=14.,sp=24.)          # both hands before his face, against the light
+        PAT=dict(hL=(1.02,.40,.92),hR=(.90,-.62,1.36),fL=(.15,-1.,-.15),fR=(.15,.95,-.2),nL=(-1.,-.1,0.),nR=(-1.,.1,0.),cL=14.,cR=14.,sp=10.); PAT2={**PAT,"hL":(.90,.62,1.40),"hR":(1.02,-.40,.88)}
+        END=dict(hL=(.92,.62,.52),hR=(.92,-.62,.52),fL=(.75,.05,-.55),fR=(.75,-.05,-.55),nL=(-.2,-.6,-.6),nR=(-.2,.6,-.6),cL=30.,cR=30.,sp=12.)
+        D=shots([(0.,K()),(.09,K(ph=.5,sq=1.10,x=-.16,bend=(-.62,.06),face="hurt",mouth=.75,flare=.7,wave=.6,hat=(0.,0.,.50),hatr=(12.,-14.,0.),**SH)),(.18,K(ph=1.,sq=.88,x=-.26,bend=(-.70,-.05),face="hurt",mouth=.6,flare=.6,wave=1.2,hat=(0.,0.,.10),hatr=(-6.,8.,0.),**SH)),(.30,K(ph=1.7,sq=1.0,x=-.22,bend=(-.55,.12),face="hurt",mouth=.5,flare=.5,wave=2.,**SH)),(.42,K(ph=2.4,sq=.94,bend=(-.10,.20),face="hurt",mouth=.65,flare=.5,wave=2.8,hatr=(9.,0.,0.),**PAT)),(.52,K(ph=3.,sq=1.0,bend=(-.10,-.20),face="hurt",mouth=.45,flare=.5,wave=3.5,hatr=(-9.,0.,0.),**PAT2)),(.62,K(ph=3.6,sq=.94,bend=(-.06,.18),face="hurt",mouth=.65,flare=.45,wave=4.1,hatr=(9.,0.,0.),**PAT)),(.76,K(ph=4.6,sq=.92,bend=(.06,-.06),face="choke",mouth=.30,flare=.30,wave=5.,hatr=(-10.,4.,0.),**PAT2)),(.90,K(ph=5.7,sq=.80,bend=(.30,.05),face="choke",mouth=.18,flare=.22,wave=5.8,hatr=(16.,14.,0.),hat=(.04,.03,-.02),**END)),(1.,K(ph=2*math.pi,sq=.83,bend=(.26,.06),face="choke",mouth=.20,flare=.20,wave=2*math.pi,hatr=(18.,13.,0.),hat=(.04,.03,-.02),**END))],n)
+        for i,d in enumerate(D): q=(i+1)/n; d["burn"]=q; d["face"]="shock" if q<.36 else "hurt" if q<.68 else "choke"; j=shiver(i,n,.12,.020) if q<.70 else 0.; d["bend"]=(d["bend"][0],d["bend"][1]+j); d["dust"]=-1.
+        return D
     if an=="rise":          # up through the floor like a cork
         D=shots([(0.,K(z=-3.1,sq=1.2,**UP)),(.22,K(ph=1.,z=-1.0,sq=1.24,face="roar",mouth=.5,flare=.0,**UP)),(.42,K(ph=2.,z=.34,sq=1.22,face="roar",mouth=.8,flare=.3,wave=2.,**UP)),(.60,K(ph=3.,z=.0,sq=.80,face="roar",mouth=.6,flare=.8,wave=3.5,hL=(.55,1.32,1.25),hR=(.55,-1.32,1.25),fL=(.5,.7,.1),fR=(.5,-.7,.1),nL=(0,0,-1.),nR=(0,0,-1.),sp=22.)),(.80,K(ph=4.6,sq=1.06,flare=.3,wave=5.,hL=(.50,1.12,.98),hR=(.50,-1.12,.98))),(1.,K(ph=2*math.pi,wave=2*math.pi))],n)
         for i,d in enumerate(D): d["dust"]=(.05,.16,.28,.42,.55,.68,.80,.92,-1.,-1.)[i]; d["face"]="roar" if i<8 else "calm"
@@ -233,7 +276,7 @@ def frames(an,n):
     return [K(ph=.6*i,sq=.90+.05*math.cos(w),bend=(-.24-.06*math.cos(w),.07*math.sin(w)),face="hurt",mouth=.34,flare=.5,wave=w,hat=(0.,0.,.05+.04*math.cos(w)),hatr=(5*math.sin(w),-6,0.),hL=(.80,.40,.86+.03*math.cos(w)),fL=(.25,-1.,.2),nL=(-1.,-.2,.1),cL=24.,hR=(.34,-1.04,2.16+.04*math.cos(w)),fR=(-.45,.62,.45),nR=(-.35,.85,-.2),cR=30.,sp=16.) for i,w in enumerate(T)]
 _p=animator(build,frames,chain=("windup","slam"),spring=spring,dts={"walk":1/18,"windup":.08,"slam":.04,"throw":.04}); _h=animator(build,frames)
 def pose(an,i,n):
-    P=(_h if an in ("hurt","dazed","inhale","belch","bow","rise","toast") else _p)(an,i,n)
+    P=(_h if an in ("hurt","burn","dazed","inhale","belch","bow","rise","toast") else _p)(an,i,n)
     return P+[(FLOOR,I)] if an in ("bow","rise") else P
 def floor_():          # below the ground nothing shows: an invisible floor with the hole he comes through
     V_=[];F=[]; m=48
@@ -243,7 +286,7 @@ def floor_():          # below the ground nothing shows: an invisible floor with
     for k in range(m//2+1): pass
     return Geo(arr(V_)+arr((0,0,-.03)),F,"holdout",ink=0)
 FLOOR=floor_()
-ANIMS=[("idle",18,15),("walk",16,20),("bow",36,15),("windup",10,15),("slam",10,25),("throw",10,25),("belch",16,15),("inhale",16,15),("dazed",16,15),("toast",16,15),("rise",10,25),("hurt",4,20)]
+ANIMS=[("idle",18,15),("walk",16,20),("bow",36,15),("windup",10,15),("slam",10,25),("throw",10,25),("belch",16,15),("inhale",16,15),("dazed",16,15),("toast",16,15),("rise",10,25),("hurt",4,20),("burn",22,15)]
 if __name__=="__main__":
     a=args(); B={an:[(0.,0.,1.10)]*n for an,n,_ in ANIMS}; zq=lambda z: max(0.,min(1.,1+z/2.2))
     for an in ("rise","bow"): B[an]=[(0.,0.,1.10*zq(d["z"])) for d in frames(an,dict((x,y) for x,y,_ in ANIMS)[an])]

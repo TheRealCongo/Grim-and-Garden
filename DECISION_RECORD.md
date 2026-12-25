@@ -209,3 +209,12 @@ that list is started before Congo says so.
   (`_learned` in enemy.gd): lungers rush twice, slams crack the ground again, needles come in threes, clouds, shells and tea land where you
   dodge to. From the second step one in five is overgrown. Bosses only get tougher, and never in the middle of their fight. It lasts for the run.
 - "We need the boss fights to be challenging and dynamic." No fixed order of moves, and walking away is not an answer.
+
+# The title, tidied up (Congo, Dec 24)
+
+- "Our main menu is getting bloated, we're gonna have to think about how to shuffle it and keep it cleaner." On the title: Dig a Grave, The Greenhouse,
+  Settings, Extras, Quit, the Daily Grave, the version, Bugs and ideas ("keep bugs and ideas on the main menu").
+- The Greenhouse (`ui/greenhouse.gd`) holds the Potting Bench, the Wardrobe, the Ledger and the gramophone. Keys and seeds hang and stand there for real.
+  No way down in the room: "Players can go back to the main menu for that." No greenhouse in the title's picture either.
+- Extras (`ui/extras.gd`): How to Play, How it was dug, Credits.
+- The Daily Grave changes at the player's own midnight, not at Greenwich's. In the evening the leaf used to show tomorrow.

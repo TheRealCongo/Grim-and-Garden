@@ -91,6 +91,9 @@ func _physics_process(delta: float) -> void:
 	_sated -= delta
 	if _said_left <= 0.0:
 		order = ""
+	for guest in world.enemies:  # his heaplings know their manners, and what comes after a toast
+		if guest.kind == "heapling" and guest.title == "" and (guest.flat or guest.position.distance_to(position) < stats.radius + KNIVES_TIME * KNIVES_SPEED):
+			guest.lie_flat(mode in ["toast", "knives"])
 	match mode:
 		"enter":
 			if clock <= 0.0:
@@ -279,7 +282,7 @@ func knives_out() -> float:
 func _throw_knives() -> void:
 	var out := knives_out()
 	for body: Node2D in world.enemies.duplicate() + [world.player]:
-		if body == self or absf(body.position.distance_to(position) - out) > KNIVES_WIDE:
+		if body == self or body.get("flat") or absf(body.position.distance_to(position) - out) > KNIVES_WIDE:
 			continue
 		if body != world.player:
 			body.hurt(100.0, position.direction_to(body.position) * 200.0)
@@ -360,6 +363,22 @@ func daze(time: float) -> void:
 		_choke()
 	elif bulk > 0:
 		_crumble()
+
+
+## Whatever he was about to do, he does not: somebody has walked in on him.
+func interrupt() -> void:
+	buried = false
+	dazed = false
+	windup_left = 0.0
+	act_left = 0.0
+	_digs = 0
+	_switch("rest", 1.4)
+
+
+## By silver, whatever he has eaten. It is a share of his full health, and never the end of him.
+func burn(share: float) -> void:
+	hp = maxf(hp - stats.hp * share, minf(hp, 1.0))
+	flash_left = 0.1
 
 
 func hurt(amount: float, knock: Vector2, shovel := false) -> void:

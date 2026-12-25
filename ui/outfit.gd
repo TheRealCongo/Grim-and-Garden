@@ -11,6 +11,7 @@ const BAREHEADED := ["halo", "gerald_bowler"]  # these show his hair
 const ORDERS := [[0, 1, 2, 3], [0, 1, 3, 2], [0, 2, 3, 1], [0, 3, 1, 2]]  # of bare, coat, hat, shovel: which comes first, furthest back
 
 static var _places := {}  # picture -> [x, y, width, height] on that sheet
+static var _lying := {}  # picture -> [x, y] on the picture "lying"
 
 
 ## The sheets to draw one over the other, from the back to the front. Whatever is not drawn yet: he looks as always.
@@ -67,6 +68,30 @@ static func doll(canvas: CanvasItem, wearing: Dictionary, feet: Vector2, size: f
 			piece(canvas, "doll_tuft")
 		piece(canvas, hat + back)
 	canvas.draw_set_transform(Vector2.ZERO)
+
+
+## In his grave, in what he had on. `awake`: he gave up, and is still looking.
+static func lying(canvas: CanvasItem, wearing: Dictionary, awake: bool, at: Vector2, size: float) -> void:
+	if _lying.is_empty():
+		_lying = JSON.parse_string(FileAccess.get_file_as_string("res://ui/pictures/z_places.json"))
+	for id: String in lying_layers(wearing, awake):
+		var from: Array = _lying.get(id.trim_prefix("z_"), [0, 0])
+		Ink.draw(canvas, id, at + Vector2(from[0], from[1]) * size, size)
+
+
+## His pictures from the back to the front. In his own clothes he is one picture; no tool lies with him.
+static func lying_layers(wearing: Dictionary, awake: bool) -> Array[String]:
+	if not wearing.has("hat") and not wearing.has("coat"):
+		return ["lying_awake" if awake else "lying"]
+	var hat: String = wearing.get("hat", "hat")
+	var all: Array[String] = ["z_body"]
+	if hat in BAREHEADED + ["hat", "nest"]:  # his own hat stands on his boots
+		all.append("z_tuft")
+	all.append_array(["z_" + wearing.get("coat", "coat"), "z_head"])
+	if awake:
+		all.append("z_awake")
+	all.append_array(["z_hands", "z_" + hat])
+	return all
 
 
 static func piece(canvas: CanvasItem, id: String) -> void:

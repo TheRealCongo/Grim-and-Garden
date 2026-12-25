@@ -74,24 +74,64 @@ def HAND(kind,curl,spread,wig=0.):
     return _h[k]
 def hold(W,f,n,back):          # palm frame placed so that the WRIST is at W
     m=frame(W,f,n); return m@M((back,0,0))
-CUFFW=None
-def lacecuff(W,d,wob_=0.):
-    d=arr(d)/np.linalg.norm(d); F=frame_z(W,d)
-    def fn(U,V): a=V*6.2832; r=.050+.165*U*(1+.10*np.sin(a*9)); t=np.where(np.sin(a*2+1.)>.72,.55,1.); return r*np.cos(a),r*np.sin(a),-.16*U*t-.02*np.cos(a*9)*U-.02+.03*U*np.sin(a+wob_)
-    return gsum([sheet(fn,"lacew",7,73,.012,.8),sheet(lambda U,V:(lambda a,r:(r*np.cos(a),r*np.sin(a),.03-.09*U))(V*6.2832,.045+.085*U*(1+.08*np.sin(V*50))),"lacew",5,61,.010,.8),lathe([(.044,-.01),(.060,.0),(.062,.03),(.046,.04)],"wbd",14,.02,ink=.8)]).x(m=F)
 lay=lambda k: track([(0.,0.),(38.,1.)],k)
 def keys(K_,k): return track([(a,tuple(b)) for a,b in K_],min(max(k,0.),K_[-1][0]))
 AN=lambda k: cleft.ankle(k-12.)          # k runs over all three moves
 def ctrl(k): return ease((k-14.)/3.)     # 0 free, 1 fastened to the ankle
+# the Rose Queen's things: glove, black lace, roses (as in widow_rose.py)
+_t=dict(tn=.08); mat("glove","#5d1932","#371223",var=.5,ns=5,hatch=.30,**_t); mat("trimw","#7b4a62","#573349",var=.4,hatch=.1,**_t); mat("rimg","#c9788f",hatch=0,edge=0,flatlit=.45,**_t); mat("leg","#57294f","#361a34",var=.55,ns=5,hatch=.30,**_t); mat("thornw","#f0cf9f","#c79a78",var=.4,hatch=.08,**_t)
+mat("red","#d3233f","#9c1433",var=.45,ns=4,hatch=.16,**_t); mat("redl","#d9606f",hatch=0,edge=0,**_t); mat("redd","#6d0d25",hatch=0,edge=0,**_t); mat("rleaf","#6d7a50","#4a5539",var=.5,hatch=.2,**_t); mat("beadw","#3a2236",hatch=0,gloss=.4,**_t); gauze("lacek","#44304c","#312139",.55,1.,.97)
+import grab_hand
+HZ=np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),"grab_hands.npz")); _r={}
+def rhand(k,sc=.0062):
+    q=grab_hand.key(*wpose(k))
+    if q not in _r:
+        v,f=HZ[q+"|v"].astype(float),HZ[q+"|f"]; vol=np.einsum("ij,ij->i",v[f[:,0]],np.cross(v[f[:,1]],v[f[:,2]])).sum(); g=[Geo(v*sc,f if vol>0 else f[:,::-1],"glove",None,np.clip(.80-(v[:,0]-2)/60,.5,.8))]
+        for l in [HZ[x].astype(float) for x in HZ.files if x.startswith(q+"|l")]: g.append(tube(l*sc,list(sc*1.05*np.sin(np.pi*np.linspace(.08,.96,len(l))**.8)**.7),"rimg",6,2,0.))
+        _r[q]=gsum(g)
+    return _r[q]
+def frill(k):
+    """black lace round the open end of the glove, +z up the arm"""
+    def fn(U,V,z0=0.,L=.20,R=.13,o=0.): a=V*6.2832; w=np.sin(a*8+o); r=.080+R*U**.8*(1+.13*w)+.010*U*np.sin(a*2+k*.8); return r*np.cos(a),r*np.sin(a),z0+L*U*(1+.10*np.cos(a*8+o))-.03*U*U+.02*U*np.sin(a+k*.8)
+    g=[]
+    for z0,L,R,o in ((.0,.20,.13,0.),(-.025,.12,.105,1.6)):
+        q=sheet(lambda U,V:fn(U,V,z0,L,R,o),"lacek",9,129,.004,.0); q.st=q.st*arr([4.,34.]); g.append(q)
+        for u,w in ((1.,.0085),(.80,.0045)): g.append(tube([tuple(float(c) for c in fn(arr(u),arr(v),z0,L,R,o)) for v in np.linspace(0,1,97)[:-1]],w,"beadw",5,1,.35,closed=True))
+        for v in np.linspace(0,1,17)[:-1]: g.append(tube([tuple(float(c) for c in fn(arr(u),arr(v),z0,L,R,o)) for u in np.linspace(.05,1.,6)],.0036,"beadw",4,1,0.))
+    g.append(tube([(.091*math.cos(t),.091*math.sin(t),-.005) for t in np.linspace(0,2*math.pi,19)[:-1]],.017,"trimw",7,1,.8,closed=True)); return gsum(g+[ball(.021,"trimw",8,6,0,ink=.7).x((.094*math.cos(t),.094*math.sin(t),.012)) for t in np.linspace(0,2*math.pi,13)[:-1]])
+def _bloom(r):
+    """an open rose: a spiral heart in seven folded petals, +z out of the stem"""
+    b=r*.80; f=.86; on=lambda q,t,o=1.02: (b*o*math.sin(q)*math.cos(t),b*o*math.sin(q)*math.sin(t),b*f*o*math.cos(q)); us=np.linspace(0,1,26)
+    h=[ball((b,b,b*f),"red",22,13,0,ink=.8),tube([on(lerp(.10,1.02,u),u*4.1*math.pi+.6) for u in us],[b*lerp(.045,.075,math.sin(u*math.pi)) for u in us],"redd",5,2,0.),tube([on(1.13,t,1.) for t in np.linspace(1.9,3.9,8)],[b*x for x in (.02,.05,.065,.07,.07,.06,.05,.02)],"redl",5,2,0.)]
+    g=[gsum(h).x((0,0,r*.30),(0,24,0)),ball(r*.8,"red",16,10,0,ink=0).x((0,0,-r*.12))]
+    for k,(a,w,h_,q) in enumerate(((-10,150,.46,.98),(105,140,.52,.96),(215,150,.50,.97),(-75,120,.16,1.10),(45,130,.10,1.12),(165,140,.14,1.10),(275,110,.12,1.10))):
+        def fn(U,V,a=a,w=w,h_=h_,q=q): t=np.radians(a+(V-.5)*w); e=1-np.abs(V*2-1)**3*.45; el=-1.35+U*(1.35+h_*1.15)*e; R=r*q*(1+.42*np.clip(U-.72,0,1)); return R*np.cos(el)*np.cos(t),R*np.cos(el)*np.sin(t),R*.92*np.sin(el)
+        g.append(sheet(fn,"red",10,15,r*.093,.85)); g.append(tube([tuple(float(c) for c in fn(arr(1.),arr(v))) for v in np.linspace(.12,.88,7)],[r*x for x in (.014,.039,.054,.054,.05,.036,.014)],"redl" if k<3 else "redd",5,2,0.))
+    return gsum(g)
+def _rose(n):
+    r=(.155,.120)[n]; g=[_bloom(r).x((0,0,r*.55),(0,0,(0,70)[n]))]
+    for a,l in (((35,1.75),(160,1.5),(285,1.6)),((80,1.7),(230,1.6)))[n]: g.append((leaf(l*r,r*.52,"rleaf",-.25,.35,.014,[.15,.7,1,.95,.7,.35,.03],ink=.9)+stroke([(l*r*u,0,-.25*u*u*l*r+.012) for u in np.linspace(.05,.85,5)],.006)).x((r*.35*math.cos(math.radians(a)),r*.35*math.sin(math.radians(a)),r*.05),(0,-14,a)))
+    return gsum(g)
+_ro={}
+def rose(n):
+    if n not in _ro: _ro[n]=_rose(n)
+    return _ro[n]
+def wpose(k):
+    """curl, spread, play of her fingers"""
+    c=keys([(0,(60,)),(2,(38,)),(4,(22,)),(8,(26,)),(10,(32,)),(12,(22,)),(14.5,(12,)),(16.5,(46,)),(40,(46,))],k)[0]; s=keys([(0,(4,)),(4,(24,)),(12,(20,)),(16.5,(8,)),(40,(8,))],k)[0]; return c,s,1.*(3<k<13)*math.sin(k*1.5)
 def widow(k):
-    a=AN(k); W=keys([(0,(.02,.15,-.50)),(2,(.02,.18,.10)),(5,(.0,.45,1.30)),(8,(.05,.62,1.95)),(10,(.25,.66,1.80)),(12,(.45,.62,1.72)),(14,(1.05,.58,1.10)),(16.2,(1.36,.36,.22)),(40,(1.36,.36,.22))],k); g=ease((k-15.)/2.2); W=lerp(arr(W),a+arr((.06,.20,.05)),g)
+    a=AN(k); W=keys([(0,(.02,.15,-.50)),(2,(.02,.18,.10)),(5,(.0,.45,1.30)),(8,(.05,.62,1.95)),(10,(.25,.66,1.80)),(12,(.45,.62,1.72)),(14,(1.05,.58,1.10)),(16.2,(1.36,.36,.22)),(40,(1.36,.36,.22))],k); g=ease((k-15.)/2.2); W=lerp(arr(W),a+arr((.06,.245,.05)),g)
     f=lerp(arr(keys([(0,(0,.1,1.)),(4,(.1,.1,1.)),(8,(.55,-.1,.75)),(10,(1.,-.1,-.35)),(12,(.9,-.2,-.45)),(14,(.7,-.4,-.8)),(40,(.7,-.4,-.8))],k)),arr((.10,-1.,-.12)),g); n=lerp(arr(keys([(0,(1,0,0)),(8,(1,0,-.3)),(11,(.2,0,-1)),(40,(0,0,-1))],k)),arr((-1.,-.1,-.1)),g)
-    curl=keys([(0,(60,)),(2,(30,)),(4,(4,)),(8,(16,)),(10,(26,)),(12,(12,)),(14.5,(0,)),(16.5,(46,)),(40,(46,))],k)[0]; sp=keys([(0,(4,)),(4,(24,)),(12,(20,)),(16.5,(8,)),(40,(8,))],k)[0]; wig=1.*(3<k<13)*math.sin(k*1.5)
+    if 14.5<k<21: W[2]+=max(0.,.10-(W+.50*arr(f)/np.linalg.norm(f))[2])          # her fingertips stay above the floor
     dn=ease((k-20)/14.); S_=arr((-.06,.22,-.75-2.6*dn)); E=ik(S_,W,1.62,1.62,(-.55,.42,1.)); 
     if k<7: E=lerp(lerp(S_,W,.5)+arr((-.08,.12,0)),E,ease(k/7.))
     E[0]=max(E[0],-.26)          # never behind the back edge, the ground would cut the arm in two
-    ff=arr(f)/np.linalg.norm(f); out=[(gsum(cane([S_,lerp(S_,E,.5)+arr((-.07,.05,0)),E,lerp(E,W,.5)+arr((.02,.05,.07)),W-ff*.02],.062,3,17,"wb",2.5,.62,"wth",7)),np.eye(4)),(ball((.085,.085,.085),"wbd",12,9,.10,4).x(E),np.eye(4)),(lacecuff(W-ff*.03,W-lerp(E,W,.55),k*.8),np.eye(4)),(HAND("widow",curl,sp,wig),hold(W,f,n,.03))]
-    return out
+    ff=arr(f)/np.linalg.norm(f); path=[S_,lerp(S_,E,.5)+arr((-.07,.05,0)),E,lerp(E,W,.5)+arr((.02,.05,.07)),W-ff*.02]; P=np.asarray(spline([tuple(p) for p in path],6)); ro=E+arr((.055,-.03,.03)),P[7]+arr((.06,-.02,.0)); g=cane(path,.066,3,17,"leg",2.5,.48,"thornw",7)
+    g=g[:1]+[t for t in g[1:] if np.linalg.norm(P-t.v.mean(0),axis=1).argmin()<14 and min(np.linalg.norm(t.v.mean(0)-c) for c in ro)>.19]          # no thorn through the glove or a rose
+    # her long glove over the end of the branch, a frill of black lace where it stops
+    q=P[16:]; R=np.interp(np.linspace(0,1,len(q)),[0,.12,.45,.8,.93,1.],[.088,.090,.080,.056,.041,.039]); g+=[tube([tuple(p) for p in q]+[tuple(W+ff*.03)],list(R)+[.030],"glove",18,4,1.)]; F=frame_z(P[16],P[14]-P[16]); g.append(frill(k).x(m=F))
+    g+=[rose(0).x(m=frame_z(ro[0],(.80,-.18,.62))),rose(1).x(m=frame_z(ro[1],(.86,-.42,.40)))]
+    return [(gsum(g),np.eye(4)),(rhand(k),hold(W,f,n,.03))]
 # Morell's five recruits. NEVER a straight arm with a flat hand, let alone a row of them (it reads as the Nazi salute): every elbow is bent, every hand
 # claws, each has its own height, time and idea. W wrist, E elbow, f fingers, n palm, c curl; the middle of the crack is y 0
 Z_=(0,0,1.); X_=(1.,0,0); D_=(.1,0,-1.)

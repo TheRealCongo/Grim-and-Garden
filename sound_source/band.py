@@ -1,7 +1,7 @@
 """The other tunes, by the band of music_b2.py and a few guests.
 python band.py <piece> <player> ...   one or more players of that piece ("all" for every one)
 python band.py <piece> mix            pieces: title world_2 world_3 world_4 boss credits victory between encore death_1 death_2 death_3
-python band.py split          the four world tunes, from their finished mixes, into room and band"""
+python band.py split          the four world tunes, from their finished mixes, player by player"""
 import sys, wave as wave_
 import music_b2 as b
 from music_b2 import *
@@ -418,22 +418,32 @@ def encore():
     ), dict(bones=-25, banjo=-23, fiddle=-24, horn=-25, piano=-26, saw=-30, bass=-25), dict(bones=.3, banjo=.26, fiddle=.36, horn=.38, piano=.32, saw=.6, bass=.12), .7, -21
 
 
-# ================================================================ the tunes of the four worlds in two layers: the room, and the band in it
-WORLDS = ("b2", "world_2", "world_3", "world_4")
+# ================================================================ the tunes of the four worlds, player by player
+# The first layer is what is left while you play dead. The others leave from the last to the second as your health runs out, so the
+# bones and the bass string are what is left of the band.
+PLAYERS = {
+    "b2": dict(room=("bass", "air"), bones=("bones", "bonebar"), banjo=("banjo",), bow=("bow",), saw=("saw",)),
+    "world_2": dict(room=("bass", "air"), bones=("bones",), banjo=("banjo",), fiddle=("fiddle",), bow=("bow",), glass=("glass",)),
+    "world_3": dict(room=("bass", "air"), bones=("bones",), banjo=("banjo",), tuba=("tuba",), drum=("drum",), horns=("horn", "second"), saw=("saw",)),
+    "world_4": dict(room=("bass", "air"), bones=("bones",), piano=("piano", "left"), bow=("bow",), fiddle=("fiddle", "under"), saw=("saw",), glass=("glass",)),
+}
 
 
 def split(name):
-    """While you play dead only bass and room are left. The band is whatever is missing from the finished tune, so that both together are that tune again."""
+    """A layer is what its players add to the finished mix of those who stay longer than they do, and the last one is whatever is still
+    missing from the finished tune. So everybody together are that tune, and those who are left sound as if only they had been recorded."""
     setups = {"b2": lambda: b.setup("music_b2", [4, 4, 4, 4, 4, 4, 4, 6, 4, 4, 4, 4] * 2, 86)}
-    setups.get(name, lambda: PIECES[name]())(); f = b.NAME
+    setups.get(name, lambda: PIECES[name]())(); f = b.NAME; g = json.load(open(os.path.join(WORK, f + ".json")))["gain"]
     with wave_.open(os.path.join(WORK, f + ".wav")) as w: tune = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2).T / 32767
-    line = sum(np.load(os.path.join(WORK, f"line_{f}_{k}.npy")).astype(float) for k in ("bass", "air")); g = json.load(open(os.path.join(WORK, f + ".json")))["gain"]
-    low = b.warm(b.tape(b.fold(line)) * g); low -= low.mean(1, keepdims=True)
     if os.path.exists(whole := os.path.join(OUT, f + ".ogg")):        # what mix() has just made: kept to compare with
         os.makedirs(os.path.join(HERE, "single"), exist_ok=True); os.replace(whole, os.path.join(HERE, "single", f + ".ogg"))
-    for k, y in (("room", low), ("band", tune - low)):
-        tmp = os.path.join(WORK, f"{f}_{k}.wav"); save_wav(tmp, y)
-        ffmpeg("-i", tmp, "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "6", os.path.join(OUT, f"{f}_{k}.ogg")); print(f, k, y.shape[1], "samples, LUFS", round(lufs(y), 1), "peak", round(20 * np.log10(np.abs(y).max()), 1))
+    line = before = 0; layers = list(PLAYERS[name].items())
+    for i, (k, who) in enumerate(layers):
+        line = line + sum(np.load(os.path.join(WORK, f"line_{f}_{p}.npy")).astype(float) for p in who)
+        so_far = b.warm(b.tape(b.fold(line)) * g); so_far = tune if i == len(layers) - 1 else so_far - so_far.mean(1, keepdims=True)
+        y = so_far - before; before = so_far; tmp = os.path.join(WORK, f"{f}_{k}.wav"); save_wav(tmp, y)
+        ffmpeg("-i", tmp, "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "6" if i == 0 else "5", os.path.join(OUT, f"{f}_{k}.ogg"))
+        print(f, k, y.shape[1], "samples, LUFS", round(lufs(y), 1), "peak", round(20 * np.log10(np.abs(y).max()), 1), "size", round(os.path.getsize(os.path.join(OUT, f"{f}_{k}.ogg")) / 1e6, 2))
 
 
 def fold_level(x, want):
@@ -480,7 +490,7 @@ PIECES = dict(title=title, world_2=world_2, world_3=world_3, world_4=world_4, bo
 def main():
     what, who = sys.argv[1], sys.argv[2:]
     if what == "split":
-        for name in who or WORLDS: split(name)
+        for name in who or PLAYERS: split(name)
         return
     parts, level, send, *end = PIECES[what]()
     if who == ["mix"] and what != "boss":
@@ -490,7 +500,7 @@ def main():
         for k, y in out.items():
             y = y * db(-3) / top; tmp = os.path.join(WORK, f"{b.NAME}_{k}.wav"); save_wav(tmp, y - y.mean(1, keepdims=True))
             ffmpeg("-i", tmp, "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "5", os.path.join(OUT, f"{b.NAME}_{k}.ogg"))
-        json.dump(dict(stems=list(out), table=table, length=b.L, samples=b.N), open(os.path.join(HERE, "boss_layers.json"), "w"), indent="\t")
+        json.dump(dict(stems=list(out), table=table, length=b.L, samples=b.N, bars=[round(b.at(s), 3) for s in b.START[:-1]]), open(os.path.join(HERE, "boss_layers.json"), "w"), indent="\t")
         print(json.dumps(table)); return
     for k in parts if who == ["all"] else who:
         b.save_stem(k, parts[k]())

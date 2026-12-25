@@ -7,6 +7,7 @@ signal leave
 const Ink := preload("res://ui/ink.gd")
 const Plank := preload("res://ui/plank.gd")
 const Ledger := preload("res://ledger.gd")
+const Settings := preload("res://ui/settings.gd")
 
 const PHOTO := Rect2(32, 32, 340, 230)  # where a photograph lies in its frame
 const FRAME := Vector2(404, 474)
@@ -21,7 +22,7 @@ const LIES := [
 ## [heading, [picture, name, what to press or "", what it does] ...]
 const SLIDES := [
 	["Fighting vermin", [
-		["shovel", "Shovel", "shovel", "He swings the way he is facing, not where the mouse points. Walk at them, then hit."],
+		["shovel", "Shovel", "shovel", ""],
 		["dash", "Dash", "dash", "A quick jump out of trouble. Nothing can hurt you in the middle of a dash."],
 		["dead", "Play dead", "play_dead", "Hold it and most vermin lose interest. It takes a moment to look dead, so get out of reach first."]]],
 	["What mulch is for", [
@@ -40,6 +41,13 @@ const SLIDES := [
 		["thorns", "Thorns", "use", "Feed them mulch and they let you through. If you are short of mulch, they take blood instead."],
 		["turn", "Look around", "turn", "Smoke over solid ground? Footprints that end at a wall? Turn the view. Some places only show from another side."]]],
 ]
+
+## What the card for the shovel says: how he swings is a setting.
+const SWINGS := {
+	"mouse": "He turns to the mouse and hits there, wherever he walks. The Settings can change that.",
+	"walk": "He hits the way he walks, not where the mouse points. The Settings can change that.",
+	"pad": "He hits the way he faces. The right stick turns him, or just walk at them.",
+}
 
 var slide := 0
 var age := 0.0  # of this slide, in seconds
@@ -162,4 +170,5 @@ func _draw_card(card: Array, middle: Vector2, lean: float, grown: float, frame: 
 		Ink.hint(self, card[2], Vector2(PHOTO.end.x - wide, 294), 32)
 		room -= wide + 12.0
 	Ink.poster(self, card[1], Vector2(PHOTO.position.x, 304), Ink.fitting(card[1].to_upper(), room, 30, Ink.tall), Ink.BLOOD, false, base)
-	draw_multiline_string(Ink.plain, Vector2(PHOTO.position.x, 338), card[3], HORIZONTAL_ALIGNMENT_LEFT, PHOTO.size.x, 22, -1, Ink.INK)
+	var text: String = card[3] if card[0] != "shovel" else SWINGS["pad" if Ink.on_pad else Settings.now.swing]
+	draw_multiline_string(Ink.plain, Vector2(PHOTO.position.x, 338), text, HORIZONTAL_ALIGNMENT_LEFT, PHOTO.size.x, 22, -1, Ink.INK)

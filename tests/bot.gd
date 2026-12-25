@@ -230,8 +230,9 @@ func _hide(world: Node2D) -> bool:
 	return false
 
 
+## Every other tick, like "use": a key pressed anew on each tick only counts as "just pressed" once that stops.
 func _dash() -> void:
-	if dashes:
+	if dashes and _tap:
 		Input.action_press("dash")
 
 
@@ -389,7 +390,7 @@ func _fight(world: Node2D, threats: Array) -> bool:
 	var in_sight: bool = world.level.in_sight(player.position, nearest.position)
 	if gap < reach and in_sight:
 		Input.action_press("shovel")
-	if "gourd" in player.relics and gap > 120.0 and gap < 330.0:
+	if _tap and "gourd" in player.relics and gap > 120.0 and gap < 330.0:
 		Input.action_press("throw")
 	if gap < 190.0 and player.pack_total() > (player.pack_max() * 0.55 if plays_dead else 5.0):
 		Input.action_press("spray")
@@ -551,7 +552,7 @@ func _beside(world: Node2D, tile: Vector2i) -> Vector2:
 
 ## Cracked walls that have been seen.
 func _cracks(world: Node2D) -> Array:
-	return world.view.walls.keys().filter(func(tile): return world.level.tile_at(tile) == Level.CRACKED and world.level.is_seen(tile))
+	return world.view.walls.keys().filter(func(tile): return world.level.tile_at(tile) == Level.CRACKED and world.level.is_seen(tile) and tile != world.level.portrait.get("door"))
 
 
 func _strike_at(world: Node2D, at: Vector2) -> void:

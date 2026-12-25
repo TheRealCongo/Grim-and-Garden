@@ -20,6 +20,7 @@ const WORDS := {
 	"nest": "The tenant pays in eggs.", "duke_crown": "Heavy. Mostly the crown.", "widow_veil": "She had eight. She will not miss one.", "iron_cap": "Drains well.",
 	"count_topper": "Smells of old lunch.", "gerald_bowler": "He has others.", "pumpkin_husk": "Seasonal. Once.", "merchant": "The pockets are full. The wallet is not.",
 	"patchwork": "Every square was somebody's Sunday best.", "shroud": "Slightly used.", "dress_uniform": "For conduct. It does not say which.", "skeleton_suit": "Saves time later.",
+	"gardener_smock": "The knees went first.", "groom_tails": "Never been to the altar.", "cook_apron": "Do not ask what the stains were called.", "old_livery": "It still expects a tip.",
 	"rib_shovel": "There were some to spare.", "soup_ladle": "Serves one.", "dinner_fork": "The small one is for dessert.", "gilded_spade": "Digs exactly as well.",
 	"plain_truth": "It is a plank.", "parasol": "In case of weather. Or moles.",
 }

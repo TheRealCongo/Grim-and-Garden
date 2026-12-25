@@ -49,6 +49,7 @@ const POSE_TIME := 0.13  # a new pose springs into shape this long
 const JUMP := 90.0  # further than this in one step is not a step
 
 var art := {"characters": {}, "props": {}, "textures": {}}
+var _shrunk := {}  # see _draw_small()
 var textures := {}
 const PAINT := Vector2i(1024, 512)  # a sheet of ground
 var _paints_of := ""  # the strata whose ground is in the shader
@@ -91,7 +92,9 @@ var _discs := PackedVector2Array()  # round marks on their way to the graphics c
 var _disc_colors := PackedColorArray()
 var _cuts := {}  # prop -> the room its picture takes round its foot
 static var _round := PackedVector2Array()  # a circle in triangles
+static var _brews := {}  # what _draw_brewing() has worked out
 var _trodden: Node2D  # the footprints, painted once
+var _squares: Node2D  # the ground of the first evening, painted once
 static var _decals := {}  # all litter in one picture, see _decal_sheet()
 var _to_build := 0  # how many meshes may still be built in this frame
 var _ahead := 0  # which tile near him is looked after next, see _look_ahead()
@@ -111,6 +114,7 @@ var _heights: Array[Dictionary] = []  # the same, smoothed
 var walls := {}  # tile -> [middle, sprite, kind, tile], for every wall that can be seen
 var veils := {}  # tile -> how far what stands there has faded, because it hides you or a danger
 var _minded: Array[Vector2] = []  # you, and the vermin around: nothing may hide these
+var _sight := 1.0  # the camera on its way to sight()
 var _screen := Rect2()  # what the camera sees, and some room around it for what is tall or wide
 var near := 0.0  # 1 while the camera is close to him, for the way down
 var abyss := PointLight2D.new()  # what shines out of the crack
@@ -122,11 +126,13 @@ static var _kept := {}  # file -> what fetch() has loaded, null while it is load
 static var _kept_for := ""  # the boss of the strata it is for, and what he wears
 static var _missing := []  # what it has not begun with
 var page_dead := 0.0
+var _aside := 0.0  # how far the camera has gone over to an interruption
 var draw_time := 0.0  # milliseconds the last frame took to draw
 
 const Outfit := preload("res://ui/outfit.gd")
 const Picture := preload("res://picture.gd")
 const Settings := preload("res://ui/settings.gd")
+const TORN_PAGE := preload("res://ui/pages/found.png")
 const GROWN := ["roots", "comfy_rot", "mold", "spore_burst", "tunnel", "claw", "thorns", "sap", "pumpkin", "festering", "paws", "worm"]  # which lies over which
 var _sprouting: Array[String] = []  # files being loaded while you pick
 var outfit: Array[String] = ["undertaker"]  # the sheets he is drawn from, one over the other: see ui/outfit.gd
@@ -245,6 +251,7 @@ func _lay(eighths: float) -> void:
 		painted.transform = laid * GROUND.affine_inverse()
 	if _trodden != null:
 		_trodden.transform = laid
+		_squares.transform = laid
 	for i in glows.size():
 		glows[i].position = iso(glow_spots[i]) + Vector2(0, -16)
 
@@ -473,6 +480,12 @@ func reset() -> void:
 	_trodden.show_behind_parent = true
 	_trodden.draw.connect(_paint_prints.bind(_trodden))
 	add_child(_trodden)
+	if _squares != null:
+		_squares.queue_free()
+	_squares = Node2D.new()
+	_squares.show_behind_parent = true
+	_squares.draw.connect(_paint_squares.bind(_squares))
+	add_child(_squares)
 	_close.clear()
 	_beams.clear()
 	_strips.clear()
@@ -1240,7 +1253,10 @@ func _hide_places() -> void:
 	for index: int in world.level.mouths:
 		shut[index] = 1.0
 		var place: Dictionary = world.level.places[index]
-		_add_glow(place.pos, Color("ffb468"), 0.75 if place.type == "hollow" else 0.5, 0.8 if place.type == "hollow" else 0.45)
+		if place.type == "evening":  # wide and white: there was no light and shade then
+			_add_glow(place.pos, Color("c8d0ff"), 0.12, 2.4)
+		else:
+			_add_glow(place.pos, Color("ffb468"), 0.75 if place.type == "hollow" else 0.5, 0.8 if place.type == "hollow" else 0.45)
 		_lead_prints(world.level.mouths[index][0], open)
 
 
@@ -1325,6 +1341,18 @@ func _paint_prints(canvas: Node2D) -> void:
 					order.append_array([first, first + i, first + i + 1])
 	if not points.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, colors)
+
+
+## The first evening had brown squares in a dark frame. Here one square is one tile, and nothing is softened at the edge.
+func _paint_squares(canvas: Node2D) -> void:
+	const FRAME := 14.0  # as far as a bank may draw back from its tile
+	var room: Rect2i = world.level.evening
+	if not room.has_area():
+		return
+	canvas.draw_rect(Rect2(Vector2(room.position) * TILE, Vector2(room.size) * TILE).grow(FRAME), Color("251914"))
+	for y in range(room.position.y, room.end.y):
+		for x in range(room.position.x, room.end.x):
+			canvas.draw_rect(Rect2(Vector2(x, y) * TILE, Vector2(TILE, TILE)), Color("5e4d45") if (x + y) % 2 == 0 else Color("4f4039"))
 
 
 ## A thread of smoke over a mini dungeon, a glint over a nook. They stand above the ground that hides them.
@@ -1595,11 +1623,11 @@ func _follow(body: Node, delta: float) -> void:
 func _draw() -> void:
 	var began := Time.get_ticks_usec()
 	var standing := []  # [depth, function, argument], drawn back to front
-	var wide := get_viewport_rect().size
+	var wide := _seen()
 	_screen = Rect2(world.camera.position - wide / 2.0, wide).grow_individual(200, 160, 200, 320)
 	_to_build = 12
 	_frame += 1
-	var still_for := [step, shut.values()]
+	var still_for := [step, shut.values(), wide]
 	if way != 0 or still_for != _still_for or _still_at.distance_to(world.camera.position) > STILL_ROOM:
 		_still.clear()
 		_close.clear()
@@ -1678,8 +1706,19 @@ func _draw() -> void:
 	if world.boss != null and world.boss.kind == "duke":
 		for spot in world.boss.spots:
 			standing.append([_depth(spot.pos), _draw_tremor, spot])
+	if not world.scouts.mole.is_empty():
+		standing.append([_depth(world.scouts.mole.pos), _draw_mole, world.scouts.mole])
+	for clue in world.level.portrait.get("clues", []):
+		if _shows(clue.pos):
+			standing.append([_depth(clue.pos), _draw_clue, clue])
+	for thing in world.left_over:
+		standing.append([_depth(thing.pos), _draw_left_over, thing])
 	if world.gerald != null and world.gerald.mode != "gone":
 		standing.append([_depth(world.gerald.pos), _draw_gerald, world.gerald])
+	if world.rescue != null and world.rescue.is_here() and world.over == "":
+		standing.append([_depth(world.rescue.pos), _draw_rescue, world.rescue])
+	if world.held() and world.rescue.stage in ["burn", "after"]:
+		standing.append([_depth(world.boss.position) + 400.0, _draw_burn, world.rescue])
 	standing.append([_depth(_shown(world.player)), _draw_player, world.player])
 	_part_strips(standing)
 	var next := 0  # what never moves is in order already: it goes in between
@@ -1754,12 +1793,12 @@ static func _depth(at: Vector2) -> float:
 func _gather_walls(standing: Array) -> void:
 	_strip_rows.clear()
 	var middle: Vector2 = world.camera.position + Vector2(0, 50)  # things below the screen reach up into it
-	var half := get_viewport_rect().size / 2.0 + Vector2(80, 110)
+	var half := _seen() / 2.0 + Vector2(80, 110)
 	if way == 0:  # while it turns, this is made anew in every frame
 		half += Vector2(STILL_ROOM, STILL_ROOM)
 	var window := Rect2(middle - half, half * 2.0)
 	for wall: Array in walls.values():
-		if window.has_point(laid * wall[0]):
+		if window.has_point(laid * wall[0]) and not (wall[2] == Level.TREE and _is_covered(wall[0])):
 			# The clue to a sealed room stands in front of the earth around it, but not in front of whoever stands before it.
 			var out: float = 0.0 if wall[4] == Vector2.ZERO else 60.0 if wall[4].dot(_nearer) > -0.3 else 24.0
 			standing.append([_depth(wall[0]) + out, _draw_wall, wall])
@@ -1891,6 +1930,9 @@ func _draw_wall(wall: Array) -> void:
 	if wall[2] == Level.TREE:
 		_draw_prop(wall[1], wall[0], Color(1, 1, 1, 1.0 - 0.6 * veils.get(wall[3], 0.0)))
 		return
+	if wall[3] == world.level.portrait.get("door"):
+		_draw_pale_patch(wall[3], wall[4])
+		return
 	_draw_prop(wall[1], wall[0], Color(1.35, 1.25, 0.8) if wall[2] == Level.CRACKED and world.player.grew("worm") else Color.WHITE)
 
 
@@ -1925,6 +1967,7 @@ func _draw_ground_marks() -> void:
 			draw_circle(geyser.pos, 13.0, Color("1a120e"))
 		if world.geyser_state(geyser) == "warn" and _shows(geyser.pos):
 			_draw_brewing(geyser)
+	_lay_discs()
 	if world.here >= 0 and world.level.places[world.here].type == "loom" and world.level.places[world.here].state != "done":
 		for loom in world.looms:
 			if loom.quiet:
@@ -1999,12 +2042,7 @@ func _disc(at: Vector2, radius: float, color: Color) -> void:
 		for i in range(1, CORNERS - 1):
 			for corner: int in [0, i, i + 1]:
 				_round.append(Vector2.from_angle(corner * TAU / CORNERS))
-	var from := _discs.size()
-	_discs.append_array(Transform2D(Vector2(radius, 0), Vector2(0, radius), at) * _round)
-	var shade := PackedColorArray()
-	shade.resize(_discs.size() - from)
-	shade.fill(color)
-	_disc_colors.append_array(shade)
+	_shape(_round, Transform2D(Vector2(radius, 0), Vector2(0, radius), at), color)
 
 
 func _lay_discs() -> void:
@@ -2015,33 +2053,73 @@ func _lay_discs() -> void:
 	_disc_colors.clear()
 
 
-## A geyser about to go off: the ground round it swells and cracks, and what is below shines through.
+## A line in triangles, as draw_polyline() would have it. If it ends where it began, it is closed.
+static func _ribbon(points: PackedVector2Array, width: float) -> PackedVector2Array:
+	var last := points.size() - 1
+	var closed := points[0].is_equal_approx(points[last])
+	var sides := PackedVector2Array()
+	for i in points.size():
+		var before := points[i].direction_to(points[i + 1]) if i == 0 else points[i - 1].direction_to(points[i])
+		var after := before if i == last else points[i].direction_to(points[i + 1])
+		if closed and i == 0:
+			before = points[last - 1].direction_to(points[last])
+		elif closed and i == last:
+			after = points[0].direction_to(points[1])
+		var out := (before + after).normalized().orthogonal()
+		sides.append(out * width / 2.0 / maxf(out.dot(before.orthogonal()), 0.5))
+	var ribbon := PackedVector2Array()
+	for i in last:
+		for corner in [points[i] + sides[i], points[i] - sides[i], points[i + 1] + sides[i + 1], points[i + 1] + sides[i + 1], points[i] - sides[i], points[i + 1] - sides[i + 1]]:
+			ribbon.append(corner)
+	return ribbon
+
+
+## Triangles for _lay_discs(), in one colour.
+func _shape(shape: PackedVector2Array, at: Transform2D, color: Color) -> void:
+	_discs.append_array(at * shape)
+	var shade := PackedColorArray()
+	shade.resize(shape.size())
+	shade.fill(color)
+	_disc_colors.append_array(shade)
+
+
+## A geyser about to go off: the ground round it swells and cracks, and what is below shines through. Dozens do so at once:
+## they go to the graphics card in one piece, and every shape is worked out once.
 func _draw_brewing(geyser: Dictionary) -> void:
 	var until: float = world.GEYSER_CYCLE - world.GEYSER_ON - fmod(world.time + geyser.phase, world.GEYSER_CYCLE)
 	var ripe := 1.0 - clampf(until / world.GEYSER_WARN, 0.0, 1.0)
 	var seed_of := _scatter(Level.tile_of(geyser.pos))
-	var jitter := int(world.time * 15.0)
-	var edge := PackedVector2Array()
-	var hot := PackedVector2Array()
-	for i in 18:
-		var out := Vector2.from_angle(TAU * i / 18.0)
-		var ragged := 21.0 + (seed_of * (i + 3) * 7 % 11) * 0.6 + (jitter + i * 5) % 3 * 0.7
-		edge.append(geyser.pos + out * ragged)
-		hot.append(geyser.pos + out * ragged * (0.3 + 0.55 * ripe))
-	draw_colored_polygon(edge, Color(0.3, 0.17, 0.09, 0.6))
-	draw_colored_polygon(hot, Color(0.96, 0.62, 0.22, 0.35 + 0.45 * ripe))
-	edge.append(edge[0])
-	draw_polyline(edge, Color(0.07, 0.04, 0.05, 0.85), 2.5)
-	for i in 6:  # cracks
-		var turned := TAU * i / 6.0 + seed_of
-		var knee: Vector2 = geyser.pos + Vector2.from_angle(turned) * 13.0
-		var tip: Vector2 = geyser.pos + Vector2.from_angle(turned + 0.35 * (1 if i % 2 == 0 else -1)) * (20.0 + 12.0 * ripe)
-		draw_polyline([geyser.pos + Vector2.from_angle(turned) * 5.0, knee, tip], Color(0.07, 0.04, 0.05, 0.9), 2.4)
+	var jitter := int(world.time * 15.0) % 3
+	var here := Transform2D(0.0, geyser.pos)
+	var rim := Vector3i(0, seed_of, jitter)
+	if not _brews.has(rim):
+		var edge := PackedVector2Array()
+		var fan := PackedVector2Array()
+		for i in 19:
+			var n := i % 18
+			edge.append(Vector2.from_angle(TAU * n / 18.0) * (21.0 + (seed_of * (n + 3) * 7 % 11) * 0.6 + (jitter + n * 5) % 3 * 0.7))
+		for i in 18:
+			fan.append_array([Vector2.ZERO, edge[i], edge[i + 1]])
+		_brews[rim] = [fan, _ribbon(edge, 2.5)]
+	_shape(_brews[rim][0], here, Color(0.3, 0.17, 0.09, 0.6))
+	_shape(_brews[rim][0], here.scaled_local(Vector2.ONE * (0.3 + 0.55 * ripe)), Color(0.96, 0.62, 0.22, 0.35 + 0.45 * ripe))
+	_shape(_brews[rim][1], here, Color(0.07, 0.04, 0.05, 0.85))
+	var open := Vector3i(1, seed_of, roundi(ripe * 24.0))
+	if not _brews.has(open):
+		var cracks := PackedVector2Array()
+		for i in 6:
+			var turned := TAU * i / 6.0 + seed_of
+			cracks.append_array(_ribbon([Vector2.from_angle(turned) * 5.0, Vector2.from_angle(turned) * 13.0, Vector2.from_angle(turned + 0.35 * (1 if i % 2 == 0 else -1)) * (20.0 + open.z / 2.0)], 2.4))
+		_brews[open] = cracks
+	_shape(_brews[open], here, Color(0.07, 0.04, 0.05, 0.9))
 	for i in 4:  # and it bubbles
 		var beat := fmod(world.time * 3.0 + i * 0.29 + seed_of * 0.1, 1.0)
 		var at: Vector2 = geyser.pos + Vector2.from_angle(seed_of + i * 2.4) * 11.0
-		draw_circle(at, 1.5 + 4.5 * beat, Color(1.0, 0.86, 0.5, 0.9 * (1.0 - beat)))
-		draw_arc(at, 1.5 + 4.5 * beat, 0, TAU, 10, Color(0.07, 0.04, 0.05, 0.8 * (1.0 - beat)), 1.4)
+		_disc(at, 1.5 + 4.5 * beat, Color(1.0, 0.86, 0.5, 0.9 * (1.0 - beat)))
+		var ring := Vector3i(2, 0, roundi(beat * 18.0))
+		if not _brews.has(ring):
+			_brews[ring] = _ribbon(range(10).map(func(n): return Vector2.from_angle(TAU * (n % 9) / 9.0) * (1.5 + ring.z / 4.0)), 1.4)
+		_shape(_brews[ring], Transform2D(0.0, at), Color(0.07, 0.04, 0.05, 0.8 * (1.0 - beat)))
 
 
 func _danger_circle(at: Vector2, radius: float, filled: float) -> void:
@@ -2070,7 +2148,13 @@ func _draw_cone(way: Vector2, reach: float, arc: float, color: Color) -> void:
 
 
 func _draw_pile(pile: Dictionary) -> void:
-	var size := clampf(0.55 + pile.amount * 0.018, 0.6, 1.5)
+	var size := clampf(0.55 + pile.amount * 0.018, 0.6, 1.5) * minf(0.5 + pile.amount / 16.0, 1.0)
+	if world.level.evening.has_point(Level.tile_of(_dug_at(pile))):
+		var middle := iso(_dug_at(pile)) - Vector2(0, 7)
+		var color: Color = Content.FAMILY_COLORS[pile.family].darkened(0.2)
+		draw_circle(middle, 16.0 * size, color)
+		draw_circle(middle + Vector2(-4, -4) * size, 7.0 * size, color.lightened(0.3))
+		return
 	if world.heap != null and world.heap.is_wriggling(pile):
 		_draw_wriggle(pile, size)
 		return
@@ -2100,8 +2184,92 @@ func _draw_thing(thing: Dictionary) -> void:
 	if thing.kind == "jar":
 		_draw_prop("jar", thing.pos)
 		return
+	if thing.kind == "page":  # it stirs, although there is no wind down here
+		draw_set_transform(iso(thing.pos), 0.16 + 0.05 * sin(world.time * 2.3), Vector2(0.56, 0.4))
+		draw_texture(TORN_PAGE, Vector2(-38, -56), Color(0.1, 0.07, 0.1, 0.5))
+		draw_set_transform(iso(thing.pos) - Vector2(0, 13.0 + 2.5 * sin(world.time * 2.3)), 0.16 + 0.05 * sin(world.time * 2.3), Vector2(0.56, 0.41))
+		draw_texture(TORN_PAGE, Vector2(-42, -56), Color(0.74, 0.7, 0.68))  # the lamp in there is bright
+		draw_set_transform(Vector2.ZERO)
+		return
+	if thing.kind == "portrait":
+		_draw_portrait(thing)
+		return
 	_draw_prop("pedestal", thing.pos, Color(1.0, 0.7, 0.75) if thing.cursed else Color.WHITE)
 	_draw_prop("relic_" + thing.id, thing.pos, Color.WHITE, 1.0, 30.0 + sin(world.time * 3.0) * 3.0)
+
+
+## Where the pale patch lies: [the spot at the foot of the earth, along it, how high that is], or nothing if it looks away.
+func patch_spot(door: Vector2i, into: Vector2) -> Array:
+	var edge: Vector2 = Level.middle(door) - into * TILE * 0.5
+	var nearest := TILE as float
+	var found := []
+	for y in range(-2, 2):
+		for x in range(-2, 2):
+			var bank: Bank = lids.get(door + Vector2i(x, y), [null])[0]
+			for k in bank.faces.size() if bank != null else 0:
+				var ends := bank.faces[k]
+				var spot := Geometry2D.get_closest_point_to_segment(edge, bank.flats[ends[0]], bank.flats[ends[1]])
+				if spot.distance_to(edge) < nearest:
+					nearest = spot.distance_to(edge)
+					var heights := _bank_heights(bank, step)
+					found = [spot, bank.flats[ends[0]].direction_to(bank.flats[ends[1]]), minf(heights[ends[0]], heights[ends[1]])] if bank.outs[k].dot(_nearer) > 0.02 else []
+	return found
+
+
+## Where a picture has hung for long the wall stays pale. The nail is still there, bent. It lies flat on the face of the
+## earth, wherever you look from; from behind there is nothing to see.
+func _draw_pale_patch(door: Vector2i, into: Vector2) -> void:
+	var spot := patch_spot(door, into)
+	if spot.is_empty():
+		return
+	var right := laid.basis_xform(spot[1])
+	right *= signf(right.x)
+	draw_set_transform_matrix(Transform2D(right, Vector2(-0.05, 1.0), laid * spot[0] - Vector2(0, spot[2] * 0.5)))
+	var clear := 1.6 if world.player.grew("worm") else 1.0
+	if art.props.has("portrait_patch"):
+		draw_texture_rect(_texture("portrait_patch", Color.WHITE), Rect2(-22, -24, 44, 48), false, Color(clear, clear, clear))
+	else:
+		draw_rect(Rect2(-17, -19, 34, 40), Color(0.06, 0.04, 0.05, 0.45), false, 2.5)
+		draw_rect(Rect2(-16, -18, 32, 38), Color(0.93, 0.84, 0.68, 0.3 * clear))
+		draw_rect(Rect2(-12, -14, 24, 30), Color(0.96, 0.9, 0.76, 0.16 * clear))
+		_draw_nail(Vector2(-3, -26), 0.5)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _draw_nail(at: Vector2, lean: float) -> void:
+	var tip := at + Vector2(0, 11).rotated(lean)
+	for pen: Array in [[Color("1c1518"), 5.0], [Color("a9a39a"), 2.4]]:
+		draw_line(at, tip, pen[0], pen[1], true)
+		draw_line(at + Vector2(-4, 0).rotated(lean), at + Vector2(4, 0).rotated(lean), pen[0], pen[1], true)
+
+
+## A broken corner of a gilded frame, its long side the way it went; or a nail that has been trodden on.
+func _draw_clue(clue: Dictionary) -> void:
+	if art.props.has("portrait_" + clue.kind):
+		_draw_prop("portrait_" + clue.kind, clue.pos)
+		return
+	var long: Vector2 = clue.way
+	var parts := [[-long * 11.0, long * 12.0], [-long * 11.0, -long * 11.0 + long.orthogonal() * 13.0]]
+	var pens := [[Color(0, 0, 0, 0.35), 10.0, 3.0], [Color("231a17"), 8.0, 0.0], [Color("7d6032"), 5.0, 0.0], [Color("a8864a"), 1.4, -1.5]]
+	if clue.kind == "nail":
+		parts = [[-long * 11.0, long * 3.0], [long * 3.0, long * 9.0 + long.orthogonal() * 5.0], [-long * 11.0 - long.orthogonal() * 5.0, -long * 11.0 + long.orthogonal() * 5.0]]
+		pens = [[Color(0, 0, 0, 0.35), 6.0, 2.5], [Color("1c1518"), 5.5, 0.0], [Color("8f8a84"), 2.6, 0.0]]
+	for pen: Array in pens:
+		for part: Array in parts:
+			draw_line(iso(clue.pos + part[0]) + Vector2(0, pen[2]), iso(clue.pos + part[1]) + Vector2(0, pen[2]), pen[0], pen[1], true)
+
+
+func _draw_portrait(thing: Dictionary) -> void:
+	if art.props.has("portrait_" + thing.id):
+		_draw_prop("portrait_" + thing.id, thing.pos)
+		return
+	var who := Rect2(-25, -34, 50, 66)
+	draw_set_transform(iso(thing.pos) - Vector2(0, 36), -0.07)
+	for frame: Array in [[11.0, Color("1c1518")], [8.0, Color("b98d3e")], [2.0, Color("1c1518")], [0.0, Color("4a3b52")]]:
+		draw_rect(who.grow(frame[0]), frame[1])
+	draw_circle(Vector2(0, -9), 12.0, Color("d8cbb2"))
+	draw_colored_polygon(PackedVector2Array([Vector2(-20, 32), Vector2(-12, 6), Vector2(12, 6), Vector2(20, 32)]), {"duke": Color("7a8a4e"), "widow": Color("2c2633"), "morell": Color("d9d2c0"), "count": Color("6d4a6a")}[thing.id])
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_cocoon(cocoon: Dictionary) -> void:
@@ -2739,7 +2907,8 @@ func close_in(delta: float) -> float:
 	var f := _farewell_time()
 	if f >= 0.0:
 		_light_farewell(f)
-		return 1.0 + minf(0.55, 0.66 / world.remains.size) * smoothstep(0.0, 1.0, f) + 0.2 * smoothstep(SUNBEAM - 0.3, world.FAREWELL_TIME, f)
+		return lerpf(_sight, 1.0, smoothstep(0.0, 1.0, f)) + minf(0.55, 0.66 / world.remains.size) * smoothstep(0.0, 1.0, f) + 0.2 * smoothstep(SUNBEAM - 0.3, world.FAREWELL_TIME, f)
+	_aside = move_toward(_aside, 1.0 if world.held() else 0.0, delta / 0.7)
 	var t := _pull_time()
 	near = smoothstep(0.0, 0.9, t) if t >= 0.0 else move_toward(near, 0.0, delta / 1.2)
 	get_node("../Darkness").color = _daylight.lerp(Color(0.13, 0.11, 0.2), near)
@@ -2752,7 +2921,18 @@ func close_in(delta: float) -> float:
 		abyss.position = iso(_crack_at()) + Vector2(0, 26)
 		abyss.scale = Vector2(1.7, 1.0) * (0.4 + 0.6 * open)
 		abyss.energy = 0.62 * open + 0.05 * sin(world.time * 9.0) + 0.03 * sin(world.time * 23.0)
-	return lerpf(1.0, 2.2, smoothstep(0.0, 1.0, near))
+	_sight = move_toward(_sight, sight(), delta * 0.5)
+	return lerpf(_sight, 2.2, smoothstep(0.0, 1.0, near))
+
+
+## How close the camera is by the light you carry: the further it reaches, the more of the land you see.
+func sight() -> float:
+	return (0.8 if "wick" in world.player.relics else 1.0) * (1.25 if "candle" in world.player.relics else 1.0)
+
+
+## How much of the land has to be drawn. As soon as the light grows, not only once the camera has got there.
+func _seen() -> Vector2:
+	return get_viewport_rect().size / minf(sight(), minf(_sight, 1.0))
 
 
 ## Where on the screen's plane the camera looks: at you, and at the very end also at who is going.
@@ -2760,6 +2940,8 @@ func looks_at() -> Vector2:
 	var you := iso(_shown(world.player))
 	var f := _farewell_time()
 	if f < 0.0:
+		if _aside > 0.0 and world.rescue != null and is_instance_valid(world.boss):
+			you = you.lerp((iso(world.boss.position) + iso(world.rescue.stand)) / 2.0 + Vector2(0, -60), 0.55 * smoothstep(0.0, 1.0, _aside))
 		return you
 	var him := iso(world.remains.pos)
 	var apart := maxf((him - you).length(), 1.0)
@@ -2913,6 +3095,10 @@ func _draw_player(player: Node2D) -> void:
 	if player.seed_left > 0.0:
 		_draw_seed(player)
 		return
+	if world.held() and not player.lying:  # he looks at who comes in, and then at what it does
+		var at: Vector2 = world.boss.position if world.rescue.stage == "burn" else world.rescue.pos
+		_draw_undertaker(_shown(player), {"facing": rad_to_deg((at - _shown(player)).angle()), "walked": 0.0, "moving": false}, "idle", fmod(world.rescue.age / 1.2, 1.0), Color.WHITE, -_start_up())
+		return
 	var swing: float = player.shovel_time() - player.shovel_cooldown
 	var pose := "idle"
 	var progress := -1.0  # 0..1 for one-off moves, -1 for loops
@@ -2999,7 +3185,14 @@ func _draw_gerald(gerald: RefCounted) -> void:
 	var tint := Color.WHITE
 	match gerald.mode:
 		"idle":
-			if fmod(gerald.clock, 7.0) > 5.6:
+			if gerald.eyed >= 0.0 and gerald.eyed < gerald.LOOK_TIME:  # that is his bowler
+				pose = "offended"
+				progress = 0.0
+			elif gerald.glances():
+				seen.facing = rad_to_deg((world.level.portrait.pos - gerald.pos).angle())
+			elif gerald.eyed >= 0.0 and to_player.length() < 220.0:  # and he will not look again
+				seen.facing += 125.0
+			if fmod(gerald.clock, 7.0) > 5.6 and pose == "idle" and not gerald.glances():
 				pose = "sip"
 				progress = (fmod(gerald.clock, 7.0) - 5.6) / 1.4
 		"lie": progress = minf(gerald.clock / 0.4, 1.0)
@@ -3009,11 +3202,113 @@ func _draw_gerald(gerald: RefCounted) -> void:
 			tint.a = clampf((1.0 - progress) * 4.0, 0.0, 1.0)
 	if art.characters.has("gerald"):
 		_draw_character("gerald", gerald.pos, seen, pose, progress, tint, Color("a07a9a"), 40.0)
+		if gerald.humming:
+			_draw_humming(iso(gerald.pos))
 		return
 	_draw_character("turnip", gerald.pos, seen, "hurt" if gerald.mode == "lie" else "idle", -1.0, tint, Color("a07a9a"), 40.0)
 	var hat := iso(gerald.pos) + Vector2(0, -44.0 - (30.0 * sin(PI * progress) if gerald.mode == "offended" else 0.0))
 	draw_circle(hat, 12.0, Color(Color("1c1518"), tint.a))
 	draw_rect(Rect2(hat + Vector2(-19, 1), Vector2(38, 5)), Color(Color("1c1518"), tint.a))
+
+
+## How far above the ground he is, startled: when somebody walks in, and when it begins to burn.
+func _start_up() -> float:
+	var since: float = world.rescue.age if world.rescue.stage == "walk" else world.rescue.clock if world.rescue.stage == "burn" else 9.0
+	return 22.0 * sin(PI * since / 0.35) if since < 0.35 else 0.0
+
+
+## Where the beams of his cross meet once he holds it out, from his feet, for each of the 8 ways he may face.
+const CROSS := [Vector2(1, -56), Vector2(-73, -71), Vector2(-105, -108), Vector2(-75, -145), Vector2(-1, -161), Vector2(73, -146), Vector2(105, -109), Vector2(75, -72)]
+const CROSS_SEEN := 0.4  # so much of his movement goes before the cross shows
+
+
+## Gerald in the last fight: he walks in, lifts his hat, and has something under it.
+func _draw_rescue(rescue: RefCounted) -> void:
+	var part: float = rescue.clock / rescue.TIMES.get(rescue.stage, 1.0)
+	var seen := {"facing": rad_to_deg(rescue.facing.angle()), "walked": rescue.age, "moving": true}
+	var tint := Color(1, 1, 1, rescue.there())
+	if not rescue.holds() or rescue.stage == "walk":
+		_draw_character("gerald", rescue.pos, seen, "walk", -1.0, tint, Color("a07a9a"), 40.0)
+		return
+	var out: float = {"hat": CROSS_SEEN * part, "cross": lerpf(CROSS_SEEN, 1.0, minf(part * 1.8, 1.0)), "after": 1.0 - part}.get(rescue.stage, 1.0)
+	# its light lies behind him, or nobody would see what he holds
+	var glow := (1.0 if rescue.stage == "burn" else 0.35) * smoothstep(0.75, 1.0, out) * (1.0 + 0.08 * sin(rescue.age * 17.0))
+	for ring: Array in [[330.0, 0.5], [170.0, 0.9]]:
+		var wide: float = ring[0] * glow
+		draw_texture_rect(puff, Rect2(_cross_of(rescue) - Vector2(wide, wide) / 2.0, Vector2(wide, wide)), false, Color(1.0, 0.9, 0.55, minf(ring[1] * glow, 1.0)))
+	_draw_character("gerald", rescue.pos, seen, "lift", out, tint, Color("a07a9a"), 40.0)
+
+
+func _cross_of(rescue: RefCounted) -> Vector2:
+	return iso(rescue.pos) + CROSS[posmod(roundi(rad_to_deg(rescue.facing.angle() + turn) / 45.0), 8)] * ART_SCALE
+
+
+## In front of everybody: its light on the Count, and what that does to him.
+func _draw_burn(rescue: RefCounted) -> void:
+	var count: Node2D = world.boss
+	var from := _cross_of(rescue)
+	var at := iso(_shown(count)) + Vector2(0, -105.0 * count.size())
+	var part: float = clampf(rescue.clock / rescue.TIMES.burn, 0.0, 1.0) if rescue.stage == "burn" else 1.0
+	var glow := minf(part * 8.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, part))
+	if glow > 0.0:
+		var across := from.direction_to(at).orthogonal()
+		for i in 5:  # rays that waver, each on its own
+			var wide: float = (13.0 + 7.0 * sin(rescue.age * (9.0 + i) + i * 2.0)) * count.size()
+			var end: Vector2 = at + across * (i - 2) * 38.0 * count.size()
+			var light := Color(1.0, 0.86, 0.45, 0.5 * glow)
+			draw_polygon(PackedVector2Array([from, end + across * wide, end - across * wide]), PackedColorArray([light, Color(light, 0.0), Color(light, 0.0)]))
+	for i in 16:  # he smokes where it meets him, and long after that
+		var life := fposmod(rescue.age * 0.9 + i * 0.618, 1.0)
+		var size: float = (30.0 + 62.0 * life) * count.size()
+		var spot: Vector2 = at + Vector2((fposmod(i * 0.37, 1.0) - 0.5) * 150.0 + 14.0 * sin(rescue.age * 2.0 + i), 80.0 - 190.0 * life) * count.size()
+		var fire := i % 2 == 0 and life < 0.55 and glow > 0.0
+		var tint := Color(1.0, 0.55 - 0.35 * life, 0.12, 0.85 * glow * (1.0 - life / 0.55)) if fire else Color(0.42, 0.36, 0.42, 0.5 * sin(life * PI) * minf(part * 5.0, 1.0) * (1.0 if rescue.stage == "burn" else 1.0 - rescue.clock / rescue.TIMES.after))
+		size *= 0.6 if fire else 1.0
+		draw_texture_rect(puff, Rect2(spot - Vector2(size, size * 1.3) / 2.0, Vector2(size, size * 1.3)), false, tint)
+
+
+## Small notes, for whoever plays without sound.
+func _draw_humming(foot: Vector2) -> void:
+	for i in 2:
+		var up := fmod(world.time * 0.4 + i * 0.5, 1.0)
+		var at := foot + Vector2(34.0 + 9.0 * sin(up * 6.0 + i * 2.0), -84.0 - 34.0 * up)
+		var ink := Color(Ink.BONE, 0.8 * sin(PI * up))
+		draw_set_transform(at, -0.35, Vector2(1.0, 0.75))
+		draw_circle(Vector2.ZERO, 4.5, ink)
+		draw_set_transform(Vector2.ZERO)
+		draw_line(at + Vector2(4, -1), at + Vector2(4, -15), ink, 2.0, true)
+		draw_line(at + Vector2(4, -15), at + Vector2(10, -11), ink, 2.5, true)
+
+
+## A picture of the paper screens, much smaller than it was painted: made smaller once, or it would flicker.
+func _draw_small(id: String, at: Vector2, size: float, more := 1.0) -> void:
+	var wide := Ink.picture(id).get_size() / 2.0 * size
+	if not _shrunk.has(id):
+		var image := Ink.picture(id).get_image()
+		image.resize(roundi(wide.x * more * 1.5), roundi(wide.y * more * 1.5), Image.INTERPOLATE_LANCZOS)
+		_shrunk[id] = ImageTexture.create_from_image(image)
+	draw_texture_rect(_shrunk[id], Rect2(at, wide), false)
+
+
+## The Duke's heap on its way to you, as when he digs himself.
+func _draw_mole(mole: Dictionary) -> void:
+	_draw_prop("mulch_bloom", _dug_at(mole) + Vector2(sin(world.time * 30.0) * 4.0, 0), Color(0.8, 0.65, 0.5), 1.7)
+
+
+## What the last run left beside the shaft.
+func _draw_left_over(thing: Dictionary) -> void:
+	var foot := iso(thing.pos)
+	if thing.what == "count_hat":
+		_draw_sprite("heap_count_hat", foot, Color.WHITE, 0.36)
+	elif thing.what == "trophy":
+		_draw_character(thing.kind, thing.pos, {"facing": 45.0 - rad_to_deg(turn), "walked": 0.0, "moving": false}, "idle", -1.0, Color.WHITE, Content.FAMILY_COLORS[Content.ENEMIES[thing.kind].family], 40.0)
+		var beside := foot + Vector2(62, 14)
+		_draw_sprite("pedestal", beside, Color.WHITE, 0.6)
+		_draw_small("x_hat", beside + Vector2(-23, -61), 0.3)
+	else:
+		draw_set_transform(foot, 0.05 * sin(world.time * 1.3 + thing.pos.x), Vector2.ONE * 0.55)
+		_draw_small(thing.what, Vector2(-45, -108), 1.0, 0.55)
+		draw_set_transform(Vector2.ZERO)
 
 
 func _draw_seed(player: Node2D) -> void:
@@ -3050,6 +3345,9 @@ func _draw_enemy(enemy: Node2D) -> void:
 		pose = "walk"
 	if enemy.kind == "morell" and enemy.mode == "honours":
 		pose = "salute"
+	if enemy.flat:  # a heap again, as before it got up
+		pose = "rise"
+		progress = 0.0
 	if enemy.windup_left > 0.0 or enemy.rush_left > 0.0:
 		seen.facing = rad_to_deg(enemy.rush_direction.angle())
 	if enemy.kind == "widow" and enemy.buried:  # high in the air
@@ -3065,6 +3363,10 @@ func _draw_enemy(enemy: Node2D) -> void:
 		elif enemy.mode in ["belch", "inhale", "toast"]:
 			pose = enemy.mode
 			progress = -1.0
+	if enemy.kind == "count" and world.held():
+		seen.facing = rad_to_deg((world.rescue.pos - enemy.position).angle())
+		pose = {"burn": "burn", "after": "dazed"}.get(world.rescue.stage, "idle")
+		progress = clampf(world.rescue.clock / world.rescue.TIMES.burn, 0.0, 1.0) if pose == "burn" else fmod(world.rescue.age / 1.2, 1.0)
 	if enemy.kind in ["pallbearer", "butler"]:
 		seen.facing = rad_to_deg(enemy.guard.angle())
 	if enemy.kind == "duke" and enemy.mode == "hush":
@@ -3073,7 +3375,9 @@ func _draw_enemy(enemy: Node2D) -> void:
 		_draw_prop("mulch_bloom", _shown(enemy) + Vector2(sin(world.time * 30.0) * 4.0, 0), Color(0.8, 0.65, 0.5), 2.4 if enemy == world.boss else 1.3)
 		return
 	var tint := Color.WHITE
-	if enemy.flash_left > 0.0:
+	if enemy.kind == "count" and world.held() and world.rescue.stage == "burn":
+		tint = Color(1.9, 1.25, 0.8).lerp(Color(1.12, 1.0, 0.92), minf(world.rescue.clock / 0.45, 1.0))  # it flares up, and then one sees what it did
+	elif enemy.flash_left > 0.0:
 		tint = Color(1.8, 1.6, 1.5) if enemy.kind != "count" else Color(1.3, 1.22, 1.18)  # so much of him, hit so often
 	if enemy.slow_left > 0.0 or enemy.poison_left > 0.0:
 		tint *= Color(0.7, 1.0, 0.6) if enemy.kind != "count" else Color(0.92, 1.0, 0.86)  # he is poisoned most of the time, and has colours of his own
@@ -3086,13 +3390,44 @@ func _draw_enemy(enemy: Node2D) -> void:
 		var swing: float = world.time * 2.6 + enemy.get_instance_id() % 7
 		lift = 9.0 + 5.0 * sin(swing * 2.0)
 		at += flat(Vector2(7.0 * sin(swing), 0))
-	_draw_character(id, at, seen, pose, progress, tint, Content.FAMILY_COLORS[enemy.stats.family], enemy.stats.radius * 2.2, lift, 0.0, enemy.size() * _breath(enemy) if enemy.kind == "count" else enemy.grown)
+	if _is_round(enemy):
+		_draw_round_turnip(enemy, at, seen, tint)
+	else:
+		_draw_character(id, at, seen, pose, progress, tint, Content.FAMILY_COLORS[enemy.stats.family], enemy.stats.radius * 2.2, lift, 0.0, enemy.size() * _breath(enemy) if enemy.kind == "count" else enemy.grown)
 	if enemy.seal:
 		_draw_carried_seal(enemy)
 	if enemy.dazed:
-		var head := iso(_shown(enemy)) + Vector2(0, -enemy.stats.radius * 2.6)
+		var high: float = 192.0 if enemy.kind == "widow" else enemy.stats.radius * 2.6  # she stands taller than she is wide
+		var head := iso(_shown(enemy)) - Vector2(0, high)
 		for i in 3:
 			draw_circle(head + Vector2.from_angle(world.time * 5.0 + TAU * i / 3.0) * Vector2(26, 9), 4.0, Color("ffe08a"))
+
+
+## A turnip that lives in the first evening, or has run into it.
+func _is_round(enemy: Node2D) -> bool:
+	return enemy.kind == "turnip" and enemy.title == "" and (world.level.evening.has_point(Level.tile_of(enemy.position)) \
+			or enemy.home_place >= 0 and world.level.places[enemy.home_place].type == "evening")
+
+
+## What a turnip was at 19:56: a circle with two eyes and a knife, its health below and a mark above once it has seen you.
+## The numbers are measured on the pictures in making_of/.
+func _draw_round_turnip(enemy: Node2D, at: Vector2, seen: Dictionary, tint: Color) -> void:
+	var ahead := laid.basis_xform(Vector2.from_angle(deg_to_rad(seen.facing))).normalized()
+	draw_set_transform(iso(at) - Vector2(0, 19) * enemy.grown, 0.0, Vector2.ONE * enemy.grown)
+	for lean: float in [-0.42, 0.0, 0.42]:
+		draw_line(Vector2(0, -14), Vector2(0, -14) + Vector2.UP.rotated(lean) * 17.0, Color("6fae35") * tint, 6.0)
+	draw_circle(Vector2.ZERO, 17.0, Color("8a5fa8") * tint)
+	for side: float in [-6.0, 6.0]:
+		var eye := Vector2(side, -3.5) + ahead * 3.0
+		draw_circle(eye, 4.7, Color("fff3d6"))
+		draw_circle(eye + ahead * 1.6, 2.1, Color("120b0c"))
+	draw_line(Vector2(0, 3), Vector2(0, 3) + ahead * 28.0, Color("c4c2c4"), 4.0)
+	draw_rect(Rect2(-17, 26, 34, 4), Color("251914"))
+	draw_rect(Rect2(-17, 26, 34.0 * clampf(enemy.hp / enemy.stats.hp, 0.0, 1.0), 4), Color("d0523a"))
+	if enemy.alert:
+		draw_rect(Rect2(-2, -62, 4, 15), Color("e8604f"))
+		draw_rect(Rect2(-2, -45, 4, 4), Color("e8604f"))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## The wax seal a mini-boss carries, over its head, and its snoring while it sleeps.

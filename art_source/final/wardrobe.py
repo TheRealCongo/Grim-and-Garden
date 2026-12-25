@@ -115,10 +115,22 @@ SHOVELS = dict(rib_shovel=rib_shovel)
 COATS = dict(pumpkin_husk=c_pumpkin, coat=c_coat)
 import importlib.util as _iu
 if _iu.find_spec("wardrobe2"): from wardrobe2 import more; more(globals())
+if _iu.find_spec("wardrobe3"): from wardrobe3 import more; more(globals())
+CLOSED = dict(gardener_smock=(.085,-.36),cook_apron=(.095,-.40),groom_tails=(9.,-9.),old_livery=(9.,-9.))          # how far forward his legs may cut the cloth, and down to where; none of the four shows his own tie
+PLAIN = lathe(slim(.92),"shirt",26,.012,8,sm=2,ell=EL)
+def holes_in(D, lim):
+    out = []; T = D["T"]; Ti = np.linalg.inv(T)
+    for g,m in bare(D):
+        if g is SHIRT: g = PLAIN
+        if "trous" in g.m and lim[0]<1:
+            v = xf(Ti@m,g.v); k = np.clip((v[:,2]-lim[1])/.05,0,1); v[:,0] += (np.minimum(v[:,0],lim[0])-v[:,0])*k; out.append((Geo(v,g.f,"holdout",g.st,g.ink*.5,g.tc),T))
+        else: out.append((hold(g),m))
+    return out
 _made = {}
 def piece(nm, D):
     """parts of one layer in one frame"""
     if nm=="bare": return bare(D)
+    if nm in CLOSED: return COATS[nm](D)+holes_in(D,CLOSED[nm])
     if nm in COATS: return COATS[nm](D)+holes(bare(D))
     if nm=="hat" or nm in HATS:
         fn,cov = HATS.get(nm,(None,True)); m = D["hat"]

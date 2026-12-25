@@ -1,9 +1,18 @@
 extends "res://ui/reel.gd"
-## Down the shaft past everybody who had something to do with it.
+## Down the shaft past everybody who had something to do with it. It rolls by itself; whoever wants to look again can scroll,
+## and then it waits. The band plays on meanwhile. When the roll goes on, the needle is set down where it belongs, by whole
+## bars, so that they stay in step, and the roll makes up what is left of a bar.
 
-const SPEED := 66.0  # pixels a second
+const SPEED := 66.0  # pixels a second, once Gerald walks; his music and the last note keep their time
+const REST := 67.8  # the second in music_credits at which the band falls over: then the last line stands
 const HOLD := 2.0  # seconds before it starts to move
 const END := 5.0  # and how long the last line stays
+const BAR := 240.0 / 85.0  # seconds of music_credits
+const ROUNDS := [[17, 8], [23, 14]]  # while somebody looks round, the band goes back from this bar by so many: Gerald's walk and the fall have their time
+const LOOK := 3.0  # seconds after the last scroll until it rolls on
+const NEAR_END := 4.0  # seconds. Whoever scrolls back no further than this gets no new music
+const SLOW := 500.0  # pixels a second while a key is held, at first
+const FAST := 1500.0  # and later
 const ENCORE := 11.3  # seconds of music_encore, for whoever never hurried them
 const GERALD_STEP := 26.0  # pixels to one drawing of his walk
 
@@ -14,14 +23,23 @@ const PEOPLE := [
 	["Lead Developer", "Claude Von Dirt", "\"Called it 'spot on'. It was not.\"", "dirt"],
 	["", "Big Terry", "Held the ladder", "terrys"],
 	["", "Small Terry", "Was the ladder", ""],
+	["Idea Guy", "Noah Details", "\"I just do the ideas.\"", "noah"],
 	["Gameplay Monkey", "Bananas Foster-Graves", "\"Died for this game. Repeatedly.\"", "monkey"],
+	["World Four", "Phil Graves", "\"Built the bottom. Nobody's been.\"", "phil"],
 	["", "Doug Graves", "Stunt digging", "doug"],
+	["Lollipop Forestry", "Lolly Gagger", "\"Planted three trees. Licked two.\"", "lolly"],
 	["Artist", "Inky McSmudge", "\"Shrank one (1) nose\"", "inky"],
+	["Art Research", "Artie Choke", "\"Wrote the big report. It's holding a door open.\"", "artie"],
 	["", "Barry D. Alive", "Safety officer (former)", "barry"],
+	["Funeral Portraits", "Drew Coffin", "\"He never sits still. Until he does.\"", "drew"],
 	["UX Specialist", "Buttons Buttonsworth", "\"Drew it again. And again.\"", "buttons"],
+	["Menus and Paperwork", "Paige Turner", "\"Made the credits. Forgot to get in them.\"", "paige"],
+	["", "Grandma Mildred", "Thinks this is a gardening game", "mildred"],
+	["Outside Consultant", "Bill Abel-Hours", "\"The answer is on page two of the invoice.\"", "bill"],
+	["Marketing, the Loud Half", "Mark Etting", "\"Can reach thousands. Has reached four.\"", "mark"],
+	["Marketing, the Fine Print", "Percy Centage", "\"Takes thirty. Calls it a small cut.\"", "percy"],
 	["", "Carol from Accounting", "Still wants the receipt for the shovel", "carol"],
 	["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"],
-	["", "Grandma Mildred", "Thinks this is a gardening game", "mildred"],
 	["Camera", "Dizzy Spinwell", "\"Turned left, mostly\"", "dizzy"],
 	["", "Gerald the Turnip", "Appears as himself", "gerald"],
 	["", "Kevin", "Kevin", "kevin"],
@@ -30,7 +48,18 @@ const LAST := ["Donut Consultant: also Danny", "Nose Consultant: also Congo", "N
 const EARTH := [Color("c9a08e"), Color("b490b4"), Color("a3ab84"), Color("cfae7c")]  # the four worlds, from the top down
 
 var _hurried := false
-var _encore := false
+var _encore := false  # it has begun; it comes once
+var _encored := 0.0  # how long ago
+var _playing_encore := false
+var time := 0.0  # what moves in the pictures goes by this one: the other can be turned back
+var _to := 0.0  # where the scrolling leads
+var _looking := 0.0  # seconds until it rolls on
+var _held := 0.0  # how long a key has been
+var _back := false  # we are going up
+var _loose := false  # the record is not where the roll is
+var _calm := 0.0  # seconds since somebody hurried it
+var _late := 0.0  # seconds the roll still has to make up, and how fast it does
+var _making_up := 0.0
 var way := 0.0  # how far down we are
 var lines := []  # {y, kind, person, side}
 var bottom := 0.0  # where the last line stands
@@ -45,11 +74,11 @@ func _init() -> void:
 		lines.append({"y": y, "person": person, "side": side})
 		if person[3] not in ["", "gerald"]:
 			side = 1 - side
-		y += 212.0 if large else 140.0
+		y += 168.0 if large else 120.0  # with more people closer together, or it rolls too fast to read
 		if person[3] == "gerald":
 			tunnel = y + 190.0
 			y += 330.0
-	y += 130.0
+	y += 150.0
 	for text: String in LAST:
 		lines.append({"y": y, "text": text})
 		bottom = y
@@ -62,24 +91,131 @@ func _ready() -> void:
 	Sound.ambience("")
 
 
+func _input(event: InputEvent) -> void:
+	super(event)
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		scroll((120.0 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -120.0) * (event.factor if event.factor > 0.0 else 1.0))
+	elif not event is InputEventJoypadMotion:  # the stick is only read while it is held
+		for pair in [["ui_up", -40.0], ["ui_down", 40.0], ["ui_page_up", -560.0], ["ui_page_down", 560.0]]:
+			if event.is_action_pressed(pair[0], absf(pair[1]) > 100.0):
+				scroll(pair[1])
+
+
+## Down is for scrolling here.
+func is_hurried() -> bool:
+	return Input.is_action_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+func scroll(by: float) -> void:
+	if _looking <= 0.0:
+		_to = way
+	_to = clampf(_to + by, 0.0, bottom - 350.0)
+	_looking = LOOK
+
+
 func _process(delta: float) -> void:
-	_hurried = _hurried or (is_hurried() and clock > 0.4)
+	time += delta
+	_encored += delta if _encore else 0.0
+	var faster := is_hurried() and time > 0.4
+	var held := 0.0 if faster else Input.get_axis("ui_up", "ui_down")
+	_held = _held + delta if held != 0.0 else 0.0
+	if held != 0.0:
+		scroll(held * delta * lerpf(SLOW, FAST, clampf((_held - 0.4) / 1.6, 0.0, 1.0)))
+	if faster:
+		_hurried = true
+		_looking = 0.0
+		_calm = 0.0
+	if _looking > 0.0 or faster:
+		_loose = true
+		_late = 0.0
+	if _looking > 0.0:
+		_looking -= delta
+		_calm = 1.0
+		_look_round(delta)
+		queue_redraw()
+		return
+	_calm += delta
+	if _loose and _calm > 0.5:
+		_set_needle()
+	var step := clampf(_late, -_making_up * delta, _making_up * delta)
+	_late -= step
+	clock += step
+	_back = false
 	super(delta)
-	way = clampf((clock - HOLD) * SPEED, 0.0, bottom - 350.0)
+	way = down(clock)
+
+
+func _look_round(delta: float) -> void:
+	var before := way
+	way = lerpf(way, _to, 1.0 - exp(-delta * 10.0))
+	if absf(way - before) > 0.3:
+		_back = way < before
+	if way < 0.5:
+		clock = minf(clock, HOLD)
+	elif way > bottom - 350.5:
+		clock = maxf(clock, REST)
+	else:
+		clock = when(way)
+	var at := Sound.needle()
+	if at < 0.0:
+		return
+	if clock < REST - NEAR_END and (_playing_encore or at > REST + 3.0):  # they had packed up already
+		var from := minf(clock, ROUNDS[0][0] * BAR - 1.0)
+		if _playing_encore:
+			_playing_encore = false
+			Sound.music("credits", from)
+		else:
+			Sound.skip(from - at)
+	elif not _playing_encore:
+		for round_: Array in ROUNDS:
+			if at > round_[0] * BAR - Sound.LIFT and at < round_[0] * BAR + 0.4:
+				Sound.skip(-round_[1] * BAR)
+
+
+## The record to where the roll is, so that both end together.
+func _set_needle() -> void:
+	_loose = false
+	var at := Sound.needle()
+	var left := REST - clock
+	if at < 0.0 or left < -0.05 or (left < NEAR_END and (_playing_encore or at >= REST)):
+		return
+	var by := clock - at
+	var bars := roundf(by / BAR) * BAR
+	if left < NEAR_END * 1.5 or at > REST:
+		bars = by  # no time to make up anything
+	_late = bars - by
+	_making_up = absf(_late) / minf(8.0, maxf(left, 0.5) * 0.6)
+	if absf(bars) > 0.15:
+		Sound.skip(bars)
+
+
+## Everybody before Gerald shares the time there is until his music: with more people it rolls a little faster.
+func down(at: float) -> float:
+	var walk := tunnel - 640.0
+	var starts := REST - (bottom - 350.0 - walk) / SPEED
+	return clampf((at - HOLD) * walk / (starts - HOLD) if at < starts else walk + (at - starts) * SPEED, 0.0, bottom - 350.0)
+
+
+## The other way round: at what time we are so far down.
+func when(deep: float) -> float:
+	var walk := tunnel - 640.0
+	var starts := REST - (bottom - 350.0 - walk) / SPEED
+	return HOLD + deep * (starts - HOLD) / walk if deep < walk else starts + (deep - walk) / SPEED
 
 
 ## One more bar, badly. A key ends it.
 func _goes_on() -> bool:
-	if _hurried or clock > lasts() + ENCORE:
+	if _hurried:
 		return false
 	if not _encore:
 		_encore = true
+		_playing_encore = true
 		Sound.music("encore")
-	return true
+	return _encored < ENCORE
 
 
 func lasts() -> float:
-	return HOLD + (bottom - 350.0) / SPEED + END
+	return REST + END
 
 
 func _draw() -> void:
@@ -125,21 +261,32 @@ func _draw_person(line: Dictionary, y: float) -> void:
 		Ink.write_middle(self, person[2], Vector2(640, y + 40), Ink.fitting(person[2], 510, 21), Ink.PALE)
 	if person[3] in ["", "gerald"]:
 		return
-	var size := Ink.picture("x_gag_" + person[3]).get_size() / 2.0
+	var small := shrunk(person[3])
+	var size := Ink.picture("x_gag_" + person[3]).get_size() / 2.0 * small
 	var middle := Vector2(158 if line.side == 0 else 1118, y + 40)
 	if person[3] == "terrys":  # he does not fit into the picture
 		middle = Vector2(1280 - size.x / 2.0, y + 90)
-	_hollow(middle, size / 2.0 + Vector2(26, 24), line.y)
+	_hollow(middle, size / 2.0 + Vector2(26, 18), line.y)
 	var at := middle - size / 2.0
 	var lean := 0.0
 	match person[3]:
-		"congo": lean = 0.02 * sin(clock * 5.0)
-		"kevin": at.x += 22.0 * sin(clock * 0.35)
-		"doug": lean = 0.03 * sin(clock * 9.0) * float(fmod(clock, 5.0) < 1.2)
-		"dizzy": lean = 0.05 * sin(clock * 1.7)
+		"congo": lean = 0.02 * sin(time * 5.0)
+		"kevin": at.x += 22.0 * sin(time * 0.35)
+		"artie": at.x += 1.6 * sin(time * 38.0) * float(fmod(time, 5.0) < 0.5)  # the draught
+		"paige": lean = 0.02 * sin(time * 8.0) * float(fmod(time, 4.0) < 1.0)
+		"doug": lean = 0.03 * sin(time * 9.0) * float(fmod(time, 5.0) < 1.2)
+		"dizzy": lean = 0.05 * sin(time * 1.7)
 	draw_set_transform(at + Vector2(size.x / 2.0, size.y), lean)
-	Ink.draw(self, "x_gag_" + person[3], Vector2(-size.x / 2.0, -size.y))
+	Ink.draw(self, "x_gag_" + person[3], Vector2(-size.x / 2.0, -size.y), small)
 	draw_set_transform(Vector2.ZERO)
+	if person[3] == "phil" and fmod(time, 5.0) < 1.5:  # something small falls in, and takes its time
+		draw_circle(at + Vector2(118.0, 24.0 + 101.0 * pow(fmod(time, 5.0), 2.0)) * small, (1.0 + fmod(time, 5.0) * 1.4) * small, Color("8b8480"), true, -1.0, true)
+
+
+## The tallest pictures are drawn smaller, or they touch the next one on their side. Big Terry has a place of his own.
+static func shrunk(who: String) -> float:
+	var high := Ink.picture("x_gag_" + who).get_size().y / 2.0
+	return 228.0 / high if high > 240.0 and who != "terrys" else 1.0
 
 
 ## A hole in the earth with something in it.
@@ -185,7 +332,9 @@ func _draw_tunnel() -> void:
 	var walked := (600.0 - floor_y) * 2.7
 	var x := -130.0 + walked
 	if x < 1420.0 and walked > 0.0:
-		Ink.draw(self, "x_gerald_%d" % (int(walked / GERALD_STEP) % 8), Vector2(x - 105, floor_y - 210), 0.8)
+		draw_set_transform(Vector2(x, floor_y), 0.0, Vector2(-1.0 if _back else 1.0, 1.0))  # he does not walk backwards for anybody
+		Ink.draw(self, "x_gerald_%d" % (int(walked / GERALD_STEP) % 8), Vector2(-105, -210), 0.8)
+		draw_set_transform(Vector2.ZERO)
 
 
 ## Two hooks and an outline, next to the last line.
@@ -193,3 +342,15 @@ func _draw_kept_shovel() -> void:
 	var y := bottom - way
 	if y < 1000.0:
 		Ink.draw(self, "x_gag_hooks", Vector2(964, y - 150), 0.95)
+
+
+func _draw_ways() -> void:
+	super()
+	var word := 1262.0 - Ink.width("scroll", 20)
+	var x := word - Ink.hint_width("scroll", 28) - 10.0
+	var left := x - (62.0 if not Ink.on_pad else 26.0)
+	Ink.strip(self, "pill", Rect2(left, 620, 1294.0 - left, 50), 40)
+	Ink.write(self, "scroll", Vector2(word, 652), 20, Ink.BONE)
+	Ink.hint(self, "scroll", Vector2(x, 645), 28)
+	if not Ink.on_pad:
+		Ink.draw(self, "mouse_wheel", Vector2(x - 36.0, 627), 0.9)

@@ -7,6 +7,8 @@ const Ink := preload("res://ui/ink.gd")
 const Plank := preload("res://ui/plank.gd")
 const Ledger := preload("res://ledger.gd")
 const Content := preload("res://content.gd")
+const Gerald := preload("res://gerald.gd")
+const OwnDig := preload("res://ui/own_dig.gd")
 
 const LEFT := Vector2(122, 44)  # where the writing area of each page begins
 const RIGHT := Vector2(688, 44)
@@ -26,10 +28,18 @@ const VERMIN := [
 const HOUSES := [["turnip", 5], ["briarling", 4], ["private", 4], ["heapling", 4]]  # the first in each strata, and how many
 const GENTRY := {"duke": "Abdicated.", "widow": "Reunited, in a way.", "morell": "Discharged.", "count": "Composted. He asked for it."}
 
+const LAST := 6  # spread: always his own dig
+const ENDED := {"won": "came back up from", "lost": "stayed in", "gave_up": "gave up in", "left": "walked out of"}
+## In Gerald's hand: who lay down beside him, one line for each time. From the tenth on he has asked for a name.
+const GUESTS := ["A man with a shovel", "The same man?", "Tall turnip, wilted", "Him again", "A wasp. Brief", "Delivery. Refused", "Somebody's uncle", "Shovel man", "Must ask his name"]
+## How people spell who only heard it. The first that fits, but never the first letter.
+const HEARD := [["ph", "f"], ["ck", "k"], ["ng", "gn"], ["ee", "ea"], ["ei", "ie"], ["ie", "ei"], ["sh", "sch"], ["k", "ck"], ["c", "k"], ["y", "ie"], ["i", "y"]]
+
 var spread := 0
 var buttons := {}
 var _turning := 0.0  # 1 to 0 while a page is on its way
 var _from := 0
+var dig := OwnDig.new()
 
 
 ## Writing on the page that can be pressed.
@@ -54,6 +64,10 @@ func _init() -> void:
 	buttons.before.pressed.connect(turn.bind(-1))
 	buttons.next.pressed.connect(turn.bind(1))
 	buttons.close.pressed.connect(leave.emit)
+	dig.position = Vector2(RIGHT.x - 14.0, 42)
+	dig.size = Vector2(WIDE + 26.0, 532)
+	dig.visible = false
+	add_child(dig)
 
 
 func _ready() -> void:
@@ -71,7 +85,7 @@ func _exit_tree() -> void:
 
 
 func turn(way: int) -> void:
-	var to := clampi(spread + way, 0, 3)
+	var to := clampi(spread + way, 0, LAST)
 	if to == spread:
 		return
 	_from = spread
@@ -84,7 +98,7 @@ func turn(way: int) -> void:
 ## At either end one of the two has nothing to do.
 func _mark() -> void:
 	buttons.before.disabled = spread == 0
-	buttons.next.disabled = spread == 3
+	buttons.next.disabled = spread == LAST
 	for button: Note in buttons.values():
 		button.focus_mode = FOCUS_NONE if button.disabled else FOCUS_ALL
 	if get_viewport().gui_get_focus_owner() == null:
@@ -103,10 +117,15 @@ func _input(event: InputEvent) -> void:
 		turn(way)
 	elif event.is_action_pressed("restart") and not event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
+	elif spread == LAST and dig.takes(event):
+		get_viewport().set_input_as_handled()
+	elif spread == LAST and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		dig.scroll(dig.NOTCH if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -dig.NOTCH)
 
 
 func _process(delta: float) -> void:
 	_turning = move_toward(_turning, 0.0, delta / TURN)
+	dig.visible = spread == LAST and _turning == 0.0
 	queue_redraw()
 
 
@@ -141,6 +160,12 @@ func _page(number: int, base: Transform2D) -> void:
 		1: _takings(base)
 		6: _gentry(base)
 		7: _gerald(base)
+		8: _guests(base)
+		9: _kept(base)
+		10: _days(base)
+		11: _day_rules(base)
+		LAST * 2: _own_dig(base)
+		LAST * 2 + 1: draw_rect(Rect2(dig.position - RIGHT, dig.size), Color("6d5560"))  # until the page lies flat
 		_: _house(number - 2, base)
 
 
@@ -176,9 +201,9 @@ static func hours(seconds: int) -> String:
 	return "%d h %02d min" % [seconds / 3600, seconds / 60 % 60] if seconds >= 3600 else "%d min %02d s" % [seconds / 60, seconds % 60]
 
 
-func _rows(rows: Array) -> void:
+func _rows(rows: Array, step := 44.0) -> void:
 	for i in rows.size():
-		_row(rows[i][0], rows[i][1] if rows[i][1] is String else thousands(rows[i][1]), 102.0 + i * 44.0)
+		_row(rows[i][0], rows[i][1] if rows[i][1] is String else thousands(rows[i][1]), 102.0 + i * step)
 
 
 func _firm(base: Transform2D) -> void:
@@ -186,8 +211,8 @@ func _firm(base: Transform2D) -> void:
 	var runs := Ledger.count("runs")
 	var deaths := Ledger.count("deaths")
 	var wins := Ledger.count("wins")
-	_rows([["Graves dug", runs], ["of which for myself", deaths], ["Came back up", wins], ["Left early, no reason given", maxi(runs - deaths - wins, 0)], ["Time below", hours(Ledger.count("time"))],
-		["Naps, tactical", Ledger.count("played_dead")], ["Time spent dead", hours(Ledger.count("lain"))], ["Vermin taken in by it", Ledger.count("fooled")], ["Composted, on purpose", Ledger.count("compostings")]])
+	_rows([["Proprietor", Ledger.name_or_not()], ["Graves dug", runs], ["of which for myself", deaths], ["Came back up", wins], ["Left early, no reason given", maxi(runs - deaths - wins, 0)], ["Time below", hours(Ledger.count("time"))],
+		["Naps, tactical", Ledger.count("played_dead")], ["Time spent dead", hours(Ledger.count("lain"))], ["Vermin taken in by it", Ledger.count("fooled")], ["Composted, on purpose", Ledger.count("compostings")]], 41.0)
 	_remark("No customers yet. The books are balanced." if runs == 0 else "Our best customer remains the owner." if deaths > wins else "Business is suspiciously good.", 508)
 
 
@@ -195,7 +220,7 @@ func _takings(base: Transform2D) -> void:
 	_heading("Takings", base)
 	_rows([["Mulch, shovelled in", Ledger.count("scooped")], ["Heirloom seeds", Ledger.count("seeds")], ["Wax seals, broken", Ledger.count("seals")], ["Secrets, no longer", Ledger.count("secrets")],
 		["Side jobs", Ledger.count("dungeons")], ["Relics, unpaid", Ledger.count("relics")], ["Pieces in the wardrobe", "%d of %d" % [Ledger.TREATS.keys().filter(Ledger.has).size(), Ledger.TREATS.size()]],
-		["Shovels, paid for", 0]])
+		] + ([["First evenings, left as found", 1]] if Ledger.count("evening") > 0 else []) + [["Shovels, paid for", 0]])
 	_remark("Accounting has asked about the last line.", 508)
 
 
@@ -257,3 +282,100 @@ func _gerald(base: Transform2D) -> void:
 	_row("Hit him", "never" if hits == 0 else "once" if hits == 1 else "%d times" % hits, 432)
 	_row("Said about it", "nothing", 478)
 	_remark("Has not been introduced." if not met else "He has never raised his voice. Or anything." if hits == 0 else "It was not an accident. He knows." if hits > naps else "Good company. Bad pension.", 522)
+
+
+static func misspelt(name: String) -> String:
+	for pair: Array in HEARD:
+		var at := name.findn(pair[0], 1)
+		if at > 0:
+			var loud: bool = name.substr(at, pair[0].length()) == pair[0].to_upper()
+			return name.left(at) + (pair[1].to_upper() if loud else pair[1]) + name.substr(at + pair[0].length())
+	return name + name.right(1)
+
+
+func _guests(base: Transform2D) -> void:
+	_heading("Gerald's guest book", base)
+	var naps := Ledger.count("gerald")
+	for i in mini(naps, GUESTS.size() + 1):
+		var y := 98.0 + i * 38.0
+		Ink.write(self, "%d." % (i + 1), Vector2(0, y), 21, QUIET)
+		if i < GUESTS.size():
+			Ink.write(self, GUESTS[i], Vector2(44, y), 24)
+			continue
+		var name := misspelt(Ledger.name_or_not())
+		name = name.left(1).to_upper() + name.substr(1)
+		var more := "" if naps == 10 else ", and %d more times" % (naps - 10) if naps > 11 else ", and once more"
+		Ink.write(self, name + more, Vector2(44, y), Ink.fitting(name + more, WIDE - 44.0, 27, Ink.tall), RED, Ink.tall)
+	_remark("Nobody has lain down here yet." if naps == 0 else "Comments: none. Tea: his own." if naps < 10 else "That is not how it is spelt. Nobody will tell him.", 508)
+
+
+## Gerald's postcards, and what the street said about outfits that go together.
+func _kept(base: Transform2D) -> void:
+	_heading("Post", base)
+	var cards := mini(Ledger.count("postcards"), Gerald.POSTCARDS.size())
+	for i in cards:
+		Ink.write(self, Gerald.POSTCARDS[i], Vector2(8, 98 + i * 34), Ink.fitting(Gerald.POSTCARDS[i], WIDE - 8.0, 22))
+	if cards == 0:
+		Ink.write(self, "None. Nobody writes from up there.", Vector2(8, 98), 22, QUIET)
+	Ink.write(self, "Remarks about my clothes".to_upper(), Vector2(0, 262), 28, RED, Ink.tall)
+	draw_line(Vector2(0, 271), Vector2(WIDE, 270), Ink.INK, 2.0, true)
+	var y := 302.0
+	for id: String in Ledger.SETS:
+		var worn: bool = id in Ledger.sets
+		Ink.write(self, Ledger.SETS[id].name if worn else "? ? ?", Vector2(8, y), 22, Ink.INK if worn else QUIET, Ink.tall)
+		Ink.write(self, Ledger.SETS[id].line if worn else "Hat, coat and shovel from one world, worn to work.", Vector2(8, y + 24), 20, RED if worn else QUIET)
+		y += 58.0
+
+
+## The Daily Graves of the last days, the latest on top.
+func _days(base: Transform2D) -> void:
+	_heading("The Daily Grave", base)
+	var dates: Array = Ledger.daily.keys()
+	dates.sort()
+	dates.reverse()
+	for i in dates.size():
+		var day: Dictionary = Ledger.daily[dates[i]]
+		var y := 98.0 + i * 40.0
+		var words := "%s %s" % [ENDED.get(day.result, "?"), Content.STRATA[clampi(int(day.world), 1, Content.STRATA.size()) - 1].name.replace("The ", "the ")]
+		var spent := "%d:%02d" % [int(day.time) / 60, int(day.time) % 60] if day.result != "left" else ""
+		Ink.write(self, dates[i].substr(5).replace("-", "/"), Vector2(0, y), 21, QUIET, Ink.tall)
+		Ink.write(self, words, Vector2(66, y), Ink.fitting(words, 330, 22), Ink.INK if day.result == "won" else RED)
+		Ink.write(self, spent, Vector2(WIDE - Ink.width(spent, 22, Ink.tall), y), 22, Ink.INK, Ink.tall)
+	if dates.is_empty():
+		Ink.write(self, "None dug yet. There is one every day.", Vector2(0, 98), 22, QUIET)
+
+
+func _day_rules(base: Transform2D) -> void:
+	_heading("House rules", base)
+	var rules := ["One grave a day, and everybody gets the same one.", "The same tools for everybody. Yours stay in the shed.", "One chance. It is used up when you jump in,", "and walking out does not give it back.", "Nothing you find in it comes home.", "The next one opens at midnight.", "Dug is dug, whatever your clock says."]
+	for i in rules.size():
+		Ink.write(self, rules[i], Vector2(0, 102 + i * 40), Ink.fitting(rules[i], WIDE, 23))
+	var won := Ledger.daily.values().filter(func(day): return day.result == "won").size()
+	if won > 0:
+		_remark("Came back up from %s of the last %d." % [["none", "one", "two"][won] if won < 3 else str(won), Ledger.daily.size()], 508)
+
+
+func _own_dig(base: Transform2D) -> void:
+	_heading("My own dig", base)
+	var runs := Ledger.count("runs")
+	var known: Array = Ledger.layers.values()
+	_rows([["Graves dug", runs], ["Layers, settled", runs / 10], ["of which undated", runs / 10 - known.size()], ["Still loose", runs % 10]])
+	var most := {}
+	for layer: Dictionary in known:
+		if layer.result != "won" and layer.by != "":
+			most[layer.by] = most.get(layer.by, 0) + 1
+	if most.is_empty():
+		Ink.draw(self, "stone", Vector2(WIDE / 2.0 - 95.0, 284), 0.5)
+	else:
+		var by: String = most.keys().reduce(func(a, b): return b if most[b] >= most[a] else a)
+		var texture := dig.picture(by)
+		var part := texture.get_size() * minf(176.0 / texture.get_width(), 190.0 / texture.get_height())
+		draw_texture_rect(texture, Rect2(Vector2(96, 371) - part / 2.0, part), false)
+		Ink.write(self, "The usual suspect", Vector2(208, 356), Ink.fitting("The usual suspect", WIDE - 208.0, 30, Ink.tall), RED, Ink.tall)
+		var text := "The only one so far." if known.size() == 1 else "Turns up in %s of %s layers." % [_number(most[by]), _number(known.size())]
+		Ink.write(self, text, Vector2(208, 388), Ink.fitting(text, WIDE - 208.0, 22), QUIET)
+	_remark("The shovel is still clean." if runs == 0 else "Ten graves make a layer." if runs < 10 else "The deeper, the older." + (" Keep going down." if dig.deepest() > 0.0 else ""), 508)
+
+
+static func _number(n: int) -> String:
+	return ["none", "one", "two", "three", "four", "five", "six"][n] if n < 7 else str(n)

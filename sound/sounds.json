@@ -3983,6 +3983,21 @@
 		"when": "seeds are counted one by one; use the takes in order, they climb",
 		"order": "climb"
 	},
+	"needle_drop": {
+		"group": "menu",
+		"takes": [
+			"needle_drop_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.8,
+		"when": "Sound.put_on(): the needle comes down on another record; the tune fades in under it"
+	},
 	"ambience_grotto": {
 		"group": "loops",
 		"takes": [
@@ -4072,6 +4087,144 @@
 		"loop": true,
 		"seconds": 12.0,
 		"when": "mode weep, and faintly while you are near the closed chapel"
+	},
+	"gerald_hum": {
+		"group": "loops",
+		"takes": [
+			"gerald_hum.ogg"
+		],
+		"volume_db": 5.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": true,
+		"seconds": 35.0,
+		"when": "Gerald hums the tune of the Loam Grotto to himself, not quite right; Sound.hum() switches it on and off"
+	},
+	"band_stops": {
+		"group": "rescue",
+		"takes": [
+			"band_stops_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.29,
+		"when": "the band stops dead: a hand on the strings, and one bone that nobody caught"
+	},
+	"band_back": {
+		"group": "rescue",
+		"takes": [
+			"band_back_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.06,
+		"when": "somebody in the band counts: two bones and a teaspoon, and at 0.6 s they all play again"
+	},
+	"gerald_step": {
+		"group": "rescue",
+		"takes": [
+			"gerald_step_1.ogg",
+			"gerald_step_2.ogg",
+			"gerald_step_3.ogg",
+			"gerald_step_4.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.66,
+		"when": "one small, unhurried step"
+	},
+	"gerald_hums_in": {
+		"group": "rescue",
+		"takes": [
+			"gerald_hums_in_1.ogg"
+		],
+		"volume_db": -6,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.58,
+		"when": "he hums on his way in; the last note stays in the air when he sees who is there"
+	},
+	"gerald_hat_lifted": {
+		"group": "rescue",
+		"takes": [
+			"gerald_hat_lifted_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.14,
+		"when": "he lifts his bowler, politely; something under it knocks against the brim (0.9 s)"
+	},
+	"cross_drawn": {
+		"group": "rescue",
+		"takes": [
+			"cross_drawn_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.47,
+		"when": "the cross is out: a shimmer, and at 0.45 s an organ and a choir who had been waiting for this"
+	},
+	"count_burnt": {
+		"group": "rescue",
+		"takes": [
+			"count_burnt_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1,
+			1
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.02,
+		"when": "the cross burns him: a sizzle for 1.5 s, and he howls, to the spoons in his sleeves"
+	},
+	"portrait_found": {
+		"group": "rescue",
+		"takes": [
+			"portrait_found_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.11,
+		"when": "a hidden picture: lifted off its nail, the dust blown away, and he makes a small, pleased noise"
 	},
 	"prowl_earth": {
 		"group": "vermin",
@@ -4194,17 +4347,26 @@
 		"group": "music",
 		"takes": [
 			"music_b2_room.ogg",
-			"music_b2_band.ogg"
+			"music_b2_bones.ogg",
+			"music_b2_banjo.ogg",
+			"music_b2_bow.ogg",
+			"music_b2_saw.ogg"
 		],
 		"volume_db": 0.0,
 		"loop": true,
 		"when": "The Loam Grotto",
 		"layers": [
 			0,
+			0,
+			0,
+			0,
 			0
 		],
 		"lying": [
 			0,
+			-80,
+			-80,
+			-80,
 			-80
 		]
 	},
@@ -4212,17 +4374,29 @@
 		"group": "music",
 		"takes": [
 			"music_world_2_room.ogg",
-			"music_world_2_band.ogg"
+			"music_world_2_bones.ogg",
+			"music_world_2_banjo.ogg",
+			"music_world_2_fiddle.ogg",
+			"music_world_2_bow.ogg",
+			"music_world_2_glass.ogg"
 		],
 		"volume_db": 0.0,
 		"loop": true,
 		"when": "The Bramble Catacombs",
 		"layers": [
 			0,
+			0,
+			0,
+			0,
+			0,
 			0
 		],
 		"lying": [
 			0,
+			-80,
+			-80,
+			-80,
+			-80,
 			-80
 		]
 	},
@@ -4230,17 +4404,32 @@
 		"group": "music",
 		"takes": [
 			"music_world_3_room.ogg",
-			"music_world_3_band.ogg"
+			"music_world_3_bones.ogg",
+			"music_world_3_banjo.ogg",
+			"music_world_3_tuba.ogg",
+			"music_world_3_drum.ogg",
+			"music_world_3_horns.ogg",
+			"music_world_3_saw.ogg"
 		],
 		"volume_db": 0.0,
 		"loop": true,
 		"when": "The Spore Barracks",
 		"layers": [
 			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0
 		],
 		"lying": [
 			0,
+			-80,
+			-80,
+			-80,
+			-80,
+			-80,
 			-80
 		]
 	},
@@ -4248,17 +4437,32 @@
 		"group": "music",
 		"takes": [
 			"music_world_4_room.ogg",
-			"music_world_4_band.ogg"
+			"music_world_4_bones.ogg",
+			"music_world_4_piano.ogg",
+			"music_world_4_bow.ogg",
+			"music_world_4_fiddle.ogg",
+			"music_world_4_saw.ogg",
+			"music_world_4_glass.ogg"
 		],
 		"volume_db": 0.0,
 		"loop": true,
 		"when": "The Heap",
 		"layers": [
 			0,
+			0,
+			0,
+			0,
+			0,
+			0,
 			0
 		],
 		"lying": [
 			0,
+			-80,
+			-80,
+			-80,
+			-80,
+			-80,
 			-80
 		]
 	},
@@ -4482,7 +4686,37 @@
 			-3.3,
 			-80
 		],
-		"speed": 0.92
+		"speed": 0.92,
+		"bars": [
+			0.0,
+			2.214,
+			4.403,
+			6.621,
+			8.855,
+			11.106,
+			13.315,
+			15.531,
+			17.788,
+			20.008,
+			22.217,
+			24.427,
+			26.642,
+			28.835,
+			31.07,
+			33.317,
+			35.594,
+			37.792,
+			40.009,
+			42.211,
+			44.42,
+			46.635,
+			48.869,
+			51.084,
+			53.322,
+			55.563,
+			57.802,
+			60.027
+		]
 	},
 	"music_boss_count_half": {
 		"group": "music",
@@ -4507,6 +4741,168 @@
 			-3.4,
 			-4.4
 		],
-		"speed": 0.965
+		"speed": 0.965,
+		"bars": [
+			0.0,
+			2.214,
+			4.403,
+			6.621,
+			8.855,
+			11.106,
+			13.315,
+			15.531,
+			17.788,
+			20.008,
+			22.217,
+			24.427,
+			26.642,
+			28.835,
+			31.07,
+			33.317,
+			35.594,
+			37.792,
+			40.009,
+			42.211,
+			44.42,
+			46.635,
+			48.869,
+			51.084,
+			53.322,
+			55.563,
+			57.802,
+			60.027
+		]
+	},
+	"music_record_duke": {
+		"group": "record",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_duke.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the title, with the record of Duke Rutabaga on",
+		"layers": [
+			-4.0,
+			-9.0,
+			-4.0
+		],
+		"speed": 0.95
+	},
+	"music_record_widow": {
+		"group": "record",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_widow.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the title, with the record of the Widow on",
+		"layers": [
+			-6.1,
+			-8.1,
+			-3.1
+		],
+		"speed": 1.0
+	},
+	"music_record_morell": {
+		"group": "record",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_morell.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the title, with the record of General Morell on",
+		"layers": [
+			-4.5,
+			-12.5,
+			-3.5
+		],
+		"speed": 1.02
+	},
+	"music_record_count": {
+		"group": "record",
+		"takes": [
+			"music_boss_engine.ogg",
+			"music_boss_banjo.ogg",
+			"music_boss_count.ogg"
+		],
+		"volume_db": 0.0,
+		"loop": true,
+		"when": "the title, with the record of Count Compost on",
+		"layers": [
+			-6.3,
+			-10.3,
+			-3.3
+		],
+		"speed": 0.92
+	},
+	"last_words_duke": {
+		"group": "speech",
+		"takes": [
+			"last_words_duke.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"wait": 1.75,
+		"seconds": 4.76,
+		"when": "the end of duke: You can't bury me. I'm a root vegetable."
+	},
+	"last_words_widow": {
+		"group": "speech",
+		"takes": [
+			"last_words_widow.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"wait": 2.15,
+		"seconds": 3.44,
+		"when": "the end of widow: Don't send flowers."
+	},
+	"last_words_morell": {
+		"group": "speech",
+		"takes": [
+			"last_words_morell.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"wait": 1.4,
+		"seconds": 4.0,
+		"when": "the end of morell: This is not a retreat. I am advancing downward."
+	},
+	"last_words_count": {
+		"group": "speech",
+		"takes": [
+			"last_words_count.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"wait": 1.25,
+		"seconds": 3.46,
+		"when": "the end of count: I was only resting."
 	}
 }

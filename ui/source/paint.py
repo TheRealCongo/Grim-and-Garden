@@ -568,18 +568,23 @@ def mouse(lit):
     p = Page(32, 40, seed=28)
     s = curve([(5, 12), (16, 4), (27, 12), (28, 28), (16, 37), (4, 28)], True)
     p.fill(s, BONE)
-    if lit:
+    if lit in (1, 2):
         with p.inside(s):
             p.fill([(0, 0), (16, 0), (16, 18), (0, 18)] if lit == 1 else [(16, 0), (32, 0), (32, 18), (16, 18)], RUST)
     p.outline(s, 2.2)
     p.pen([(4, 18), (28, 18)], 1.8)
     p.pen([(16, 4), (16, 18)], 1.8)
+    if lit == 3:
+        wheel = ellipse(16, 13, 4.4, 7)
+        p.fill(wheel, RUST)
+        p.outline(wheel, 1.8)
     return p
 
 
 def mouse_left(): return mouse(1)
 def mouse_right(): return mouse(2)
 def mouse_move(): return mouse(0)
+def mouse_wheel(): return mouse(3)
 
 
 def tick_box():
@@ -687,6 +692,31 @@ def seed_jar():
     lid = [(12, 10), (61, 8), (62, 22), (13, 25)]
     p.fill(lid, RUST)
     p.outline(lid, 2.4)
+    return p
+
+
+def big_jar(rows):
+    """For the bench in the Greenhouse, with so many rows of seeds in it. The label comes from ui/bench.gd."""
+    p = Page(216, 312, seed=35)
+    jar = curve([(52, 50), (26, 74), (20, 110), (18, 280), (30, 300), (60, 305), (156, 305), (188, 299), (198, 280), (196, 110), (190, 74), (164, 50)])
+    p.fill(jar, BONE)
+    with p.inside(jar):
+        p.fill([(20, 60), (200, 60), (200, 92), (20, 86)], SAND, 0.5)
+        p.hatch([(166, 40), (204, 40), (204, 310), (172, 310)], 70, 6, 1.3, keep=0.7)
+        top = 298 - rows * 14.5
+        if rows:
+            p.fill(rag(p, [(0, top), (216, top), (216, 312), (0, 312)]), "5a3a1e")
+        for row in reversed(range(rows)):          # each row lies over the one behind it
+            for i in range(12):
+                seed(p, 22 + (i + 0.5 * (row % 2)) * 16 + p.rng.uniform(-2, 2), 290 - row * 14.5 + p.rng.uniform(-3, 3), 0.85)
+        p.pen(curve([(38, 100), (34, 160), (36, 236)]), 3.2, "fff6dc", shake=0.2)
+    p.outline(jar, 3.6, again=2)
+    lid = [(40, 12), (176, 8), (179, 50), (38, 54)]
+    p.fill(lid, RUST)
+    with p.inside(lid):
+        p.hatch([(120, 6), (182, 6), (182, 56), (112, 56)], 80, 6, 1.4, keep=0.8)
+    p.outline(lid, 3.2, again=2)
+    p.pen([(42, 40), (177, 36)], 1.8)
     return p
 
 
@@ -1173,9 +1203,11 @@ def earth():
 WARES = {"coat": coat, "blade": blade, "gut": gut, "satchel": satchel, "corpse": corpse, "boots": boots, "map": chart, "keepsake": box}
 PICTURES = {f.__name__.strip("_"): f for f in (title_back, sleeper, sleeper_eyes, sleeper_leaves, open_grave, logo,
     coffin_plain, coffin_lit, coffin_dull, hand, label_plain, label_dear, label_lit, slip, tag, sheet, key_, lock, seed_, scratch, dot, arrow,
-    keycap, pad_button, mouse_left, mouse_right, mouse_move, tick_box, tick, bench_back, hole, seed_jar, boards,
+    keycap, pad_button, mouse_left, mouse_right, mouse_move, mouse_wheel, tick_box, tick, bench_back, hole, seed_jar, boards,
     stain_left, stain_right, stain_top, stain_low, stain_row, pill, blot, health_back, health_fill, heart, pack_back, pack_rotten, pack_bloom, pack_burrow, pack_front, pack_lid,
     bud_back, bud_fill, wax, wax_none, eye, map_sheet, map_edge, mark_start, mark_place, mark_done, mark_boss, mark_secret, mark_you, boss_back, boss_fill, earth)}
+for step, rows in enumerate((0, 2, 6, 12)):
+    PICTURES["jar_%d" % step] = lambda rows=rows: big_jar(rows)
 for name, draw in WARES.items():
     PICTURES[name] = lambda draw=draw: ware(draw, True)
     PICTURES[name + "_dear"] = lambda draw=draw: ware(draw, False)

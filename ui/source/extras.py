@@ -4,7 +4,8 @@ import math
 import sys
 from multiprocessing import Pool
 from pathlib import Path
-from PIL import Image, ImageChops
+import numpy as np
+from PIL import Image, ImageChops, ImageFilter
 import paint
 from nib import INK, Sheet, along, limb, place, spline
 from paint import MOSS, OCHRE, PAPER, PLUM, RUST, SCRATCH, SOIL, TEAL, WALL, WOOD, grave, hairs, rag, soil_scratches, tower, tree
@@ -747,6 +748,467 @@ def kevin(s):
     dot(s, 161, 134, 3.4, INK)
 
 
+def dull(color, much=0.2):
+    """Half cartoon, half grim: every colour has been in the ground for a while."""
+    return "".join(f"{round(int(color[i:i + 2], 16) * (1 - much) + m * much):02x}" for i, m in ((0, 0x7a), (2, 0x68), (4, 0x62)))
+
+
+def soft(s, sides, color, dark, deep=14, line=2.0, more=(), clip=None, skip=(), glow=0.35):
+    """A part with a round shadow and an even line, as the others look by now."""
+    sides = [spline(q) for q in sides]
+    whole = s.mask([q for side in sides for q in side])
+    if clip:
+        whole = ImageChops.multiply(whole, clip)
+    color, dark = dull(color), dull(dark)
+    s.lay(whole, color)
+    lx, ly = s.light
+    for tone, way, alpha in ((dark, 1, 0.9), ("f3e3bd", -0.45, glow)):
+        shade = ImageChops.subtract(whole, s.moved(whole, lx * deep * way, ly * deep * way)).filter(ImageFilter.GaussianBlur(deep * 1.3))
+        s.lay(ImageChops.multiply(shade, whole), tone, alpha)
+    for q in more:
+        s.lay(ImageChops.multiply(s.mask(spline(q + [q[0]])).filter(ImageFilter.GaussianBlur(6)), whole), dark, 0.8)
+    for i, side in enumerate(sides):
+        if line and i not in skip:
+            s.line(side[::6] + side[-1:], line * 0.8, line, line * 1.15, line, line * 0.8, ink="2a1c27", clip=clip)
+    return whole
+
+
+def flat(s, pts, color, dark, deep=8, line=2.0, **more):
+    """The same with straight sides and sharp corners."""
+    return soft(s, [[a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), b] for a, b in zip(pts, pts[1:] + pts[:1])], color, dark, deep, line, **more)
+
+
+def stained(s):
+    """Coarser paper than the pen drawings have."""
+    r = np.random.default_rng(s.w)
+    cloud = lambda q: np.asarray(Image.fromarray(r.normal(0, 1, (int(s.h / q) + 3, int(s.w / q) + 3)).astype(np.float32)).resize(s.size, Image.BICUBIC))
+    s.grain = 1.0 + cloud(1.1) * 0.035 + cloud(5) * 0.03 + cloud(18) * 0.035
+
+
+@gag(230, 280)
+def phil(s):
+    """The bottom, finished, with a sign. Nobody has been."""
+    stained(s)
+    earth = soft(s, [[(14, 24), (62, 14), (104, 18)], [(104, 18), (126, 18)], [(126, 18), (172, 13), (216, 26)], [(216, 26), (223, 90), (216, 160), (222, 226), (208, 268)], [(208, 268), (112, 275), (20, 266)], [(20, 266), (8, 200), (15, 120), (14, 24)]], "8b6353", "543846", 16)
+    for pts, w in (([(14, 78), (60, 70), (104, 80)], 1.8), ([(126, 82), (170, 90), (218, 78)], 1.8), ([(14, 146), (50, 154), (88, 144)], 1.8), ([(146, 150), (184, 142), (217, 150)], 1.8), ([(12, 206), (34, 200), (50, 208)], 1.6), ([(186, 212), (202, 206), (219, 212)], 1.6)):
+        s.line(pts, w * 0.5, w, w * 0.4, clip=earth)
+    for x, y, a, b, t in ((44, 48, 11, 7, 10), (188, 56, 13, 8, -14), (36, 112, 12, 8, -8), (194, 120, 9, 7, 20), (30, 178, 9, 6, 14), (203, 184, 10, 7, -10), (152, 46, 6, 4, 0), (72, 104, 6, 4.4, 20)):
+        soft(s, oval(x, y, a, b, t), "a5a09c", "6b6470", 5, 2)
+    q = place(164, 116, 0.62, -34)  # somebody else's leg
+    flat(s, q([(-22, -4), (22, -4), (22, 4), (-22, 4)]), BONE, BONE2, 3, 2.6)
+    for side in (-1, 1):
+        for up in (-1, 1):
+            soft(s, oval(*q([(side * 24, up * 5)])[0], 4, 4), BONE, BONE2, 3, 1.6)
+    turf = "6f7c4a"
+    s.lay(ImageChops.multiply(s.mask(spline([(8, 8), (8, 36), (30, 29), (54, 33), (80, 27), (110, 32), (140, 27), (170, 34), (196, 28), (224, 37), (224, 8), (8, 8)])), earth), dull(turf))
+    for i in range(34):  # grass, a long way up
+        x = 17 + i * 6
+        if not 102 < x < 129:
+            s.lock([(x, 26 + (i * 7 % 5)), (x + (i * 5 % 7 - 3) * 0.6, 15), (x + (i * 5 % 7 - 3) * 1.5, 5 + i * 3 % 7)], 6.4, dull("7d8a50" if i % 3 else turf), dull("56623c"), (0.9, 1.5))
+    # narrow all the way, and wider only where it comes nearer
+    hole = soft(s, [[(108, 16), (106, 60), (102, 100), (97, 140), (88, 180), (74, 220), (62, 254)], [(62, 254), (90, 261), (116, 257), (144, 262), (170, 253)], [(170, 253), (158, 218), (145, 180), (136, 140), (130, 100), (126, 60), (123, 16)], [(123, 16), (108, 16)]], "33253a", "211927", 8, 2.2, skip=(3,), glow=0.0)
+    fade = Image.linear_gradient("L").resize(s.size).point(lambda v: max(0, 255 - int(v * 1.75)))  # the daylight gives up half-way
+    for wide in (4, 8):
+        beam = s.mask([(111, 16), (120, 16), (116 + wide, 200), (114 - wide, 200)]).filter(ImageFilter.GaussianBlur(8))
+        s.lay(ImageChops.multiply(ImageChops.multiply(beam, fade), hole), "f6e3a4", 0.42)
+    for y, a, b in ((56, 106, 126), (84, 104, 129), (114, 101, 133), (146, 96, 138), (180, 88, 145), (214, 76, 157)):  # each spade's depth
+        s.line([(a, y - 5), (a + 3, y + 1), (a + (b - a) * 0.3, y + 4)], 0.8, 2.0, 0.4, ink="755663", clip=hole)
+        s.line([(b, y - 5), (b - 3, y + 1), (b - (b - a) * 0.3, y + 4)], 0.8, 2.0, 0.4, ink="755663", clip=hole)
+    s.lay(s.mask(spline(oval(115.5, 17, 11, 5)[0])).filter(ImageFilter.GaussianBlur(7)), "fff2c0", 0.8)
+    s.lay(s.mask(spline(oval(115.5, 17, 7.6, 3.2)[0])), "fff6d2")
+    # floor and sign
+    soft(s, [[(62, 254), (86, 244), (116, 248), (146, 243), (170, 253)], [(170, 253), (144, 262), (116, 257), (90, 261), (62, 254)]], "7a5548", "4a323e", 5, 2.2)
+    post = place(113, 253, 0.9, 8)
+    flat(s, post([(-5, 0), (5, 1), (4, -88), (-4, -90)]), "a5764c", "6b4636", 5)
+    soft(s, [[(92, 255), (100, 244), (114, 241), (128, 246), (134, 255)], [(134, 255), (112, 259), (92, 255)]], "8b6353", "543846", 5, 2.2)
+    b = place(*post([(0, -66)])[0], 0.86, -12)
+    flat(s, b([(-52, -17), (38, -18), (57, 0), (39, 18), (-50, 16), (-46, 4)]), "c79a63", "86583f", 9)
+    s.line(b([(-44, -9), (-10, -11), (34, -11)]), 0.6, 1.2, 0.4)
+    s.line(b([(-40, 11), (0, 12), (32, 12)]), 0.4, 1.2, 0.6)
+    x = -40
+    for wide, strokes in ((11, [[(0, -7), (0, 7)], [(0, -7), (7, -5), (1, 0)], [(1, 0), (9, 3), (0, 7)]]), (13, [[(5, -7), (0, 0), (5, 7), (10, 0), (5, -7)]]), (12, [[(0, -7), (10, -7)], [(5, -7), (5, 7)]]), (12, [[(0, -7), (10, -7)], [(5, -7), (5, 7)]]), (13, [[(5, -7), (0, 0), (5, 7), (10, 0), (5, -7)]]), (13, [[(0, 7), (1, -7)], [(1, -7), (6, 2)], [(6, 2), (11, -7)], [(11, -7), (12, 7)]])):
+        for line in strokes:
+            s.line(b([(x + u, v) for u, v in line]), 2.7, 2.9, 2.7)
+        x += wide + 1.6
+    web, thread = b([(-50, 16)])[0], "cfc6c4"  # cobwebs: it has been open for a while
+    ends = [(web[0] + 2, web[1] + 27), (web[0] + 14, web[1] + 22), (web[0] + 25, web[1] + 12), (web[0] + 33, web[1] - 4)]
+    for e in ends:
+        s.line([web, e], 1.1, 1.1, ink=thread)
+    for k in (0.4, 0.68, 0.95):
+        on = [(web[0] + (e[0] - web[0]) * k, web[1] + (e[1] - web[1]) * k) for e in ends]
+        for u, v in zip(on, on[1:]):
+            s.line([u, ((u[0] + v[0]) / 2 - 2, (u[1] + v[1]) / 2 - 2), v], 1, 1, 1, ink=thread)
+
+
+@gag(250, 230)
+def artie(s):
+    """The report was thorough. So is the draught."""
+    stained(s)
+    s.lay(s.mask(spline(oval(136, 213, 108, 9)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    # the big report, page after page
+    pages = flat(s, [(26, 184), (142, 178), (143, 207), (28, 214)], "e6d8b2", "a48f78", 6)
+    for i in range(8):
+        s.line([(28, 187 + i * 3.4), (86, 184 + i * 3.4), (143, 181 + i * 3.4)], 0.5, 1.1, 0.6, clip=pages, ink="6a5150")
+    for x, y, t, c in ((112, 182, 4, RUST), (128, 181, -6, OCHRE)):  # what he still wants to look up
+        flat(s, place(x, y, 1, t)([(-4, 0), (4, 0), (4, 19), (0, 14), (-4, 19)]), c, "5a2730", 2, 1.5)
+    flat(s, [(22, 212), (146, 205), (147, 211), (23, 219)], "8b5a80", "553558", 4, 1.9)
+    flat(s, [(22, 180), (145, 173), (146, 179), (23, 187)], "8b5a80", "553558", 4, 1.9)
+    # a door, held open; it stands on the report
+    flat(s, [(88, 6), (100, 12), (100, 178), (88, 173)], "6d4038", "43283a", 5)
+    flat(s, [(8, 14), (88, 6), (88, 173), (8, 181)], "9a6350", "5c3a42", 14)
+    for y0, y1 in ((24, 86), (100, 162)):
+        for x0, x1 in ((18, 43), (53, 78)):
+            up = lambda x, y: y - (x - 8) * 0.1 + 6
+            flat(s, [(x0, up(x0, y0)), (x1, up(x1, y0)), (x1, up(x1, y1)), (x0, up(x0, y1))], "84503f", "9a6350", 4, 1.5, glow=0)
+    soft(s, oval(81, 99, 5.8, 5.8), BRASS, BRASS2, 5)
+    for x, y, long in ((106, 60, 12), (108, 76, 17), (106, 92, 10)):  # the draught
+        s.line([(x, y), (x + long * 0.6, y - 3), (x + long, y + 1)], 0.6, 1.5, 0.5, ink="a5908f")
+    # Artie: scale over scale, the lowest in front
+    green, green2 = "93a263", "51643f"
+    def scale(x, y, w, h, t, c=green, c2=green2):
+        at = place(x, y, 1, t)
+        m = soft(s, [at([(0, 0), (-w * 0.52, -h * 0.28), (-w * 0.42, -h * 0.68), (0, -h)]), at([(0, -h), (w * 0.42, -h * 0.68), (w * 0.52, -h * 0.28), (0, 0)])], c, c2, w * 0.34, 2.1)
+        tip = s.mask(spline(at(oval(0, -h, w * 0.4, h * 0.26)[0]))).filter(ImageFilter.GaussianBlur(8))
+        s.lay(ImageChops.multiply(tip, m), "8b5a80", 0.7)
+        s.line([at([(-w * 0.42, -h * 0.68)])[0], at([(0, -h)])[0], at([(w * 0.42, -h * 0.68)])[0]], 1.5, 2.2, 1.5)
+    cx = 173
+    soft(s, [[(cx - 8, 196), (cx - 10, 214)], [(cx - 10, 214), (cx, 218), (cx + 10, 214)], [(cx + 10, 214), (cx + 8, 196)], [(cx + 8, 196), (cx - 8, 196)]], "a9ab78", "656c4c", 4)
+    for t in (-26, 26, -9, 9):
+        scale(cx + t * 0.5, 132, 28, 62, t)
+    for t in (-44, 44, -22, 22, 0):
+        scale(cx + t * 0.62, 158, 34, 60, t * 0.9)
+    for t in (-52, 52, -27, 27, 0):
+        scale(cx + t * 0.66, 186, 38, 56, t * 0.9)
+    for t in (-56, 56, -30, 30, 0):
+        scale(cx + t * 0.62, 208, 38, 44 if t else 36, t)
+    for x, r in ((cx - 17, 15.5), (cx + 17, 15.5)):  # glasses for the small print
+        eye = soft(s, oval(x, 140, r, r), "f2e8c8", "b9a684", 6, 0)
+        dot(s, x - 5, 144, 4.6, INK)
+        dot(s, x - 6.4, 142.4, 1.4, "f7f0d8")
+        s.form([[(x - r, 140), (x - r, 124), (x + r, 124), (x + r, 138)], [(x + r, 138), (x, 140), (x - r, 140)]], "7f9056", None, 0, 0, (0, 0), clip=eye)
+        s.line([(x - r, 139.6), (x, 138.6), (x + r, 137.6)], 2.4, 2.6, 2.4)
+        ring = [(x + math.cos(a / 24 * math.tau) * r, 140 + math.sin(a / 24 * math.tau) * r) for a in range(25)]
+        s.line(ring, 6.4, 6.4)
+        s.line(ring, 3.0, 3.0, ink=BRASS)
+    s.line([(cx - 2.6, 138), (cx, 135.6), (cx + 2.6, 138)], 3, 3, 3)
+    s.line([(cx - 10, 165), (cx - 2, 162), (cx + 8, 164)], 1.6, 2.8, 1.4)
+    # and a leaf with a pencil
+    at = place(221, 120, 1, 10)
+    flat(s, at([(-4.6, 26), (4.6, 26), (4.6, -34), (-4.6, -34)]), "d0a23e", "8f6a2c", 4)
+    s.line(at([(0.6, 26), (0.6, -34)]), 1, 1)
+    flat(s, at([(-4.6, -34), (4.6, -34), (0, -50)]), "ead5a6", "b9966a", 3)
+    s.form([at([(-1.8, -43.6), (1.8, -43.6)]), at([(1.8, -43.6), (0, -50)]), at([(0, -50), (-1.8, -43.6)])], INK, None, 0, 0, (0.6, 1))
+    flat(s, at([(-4.6, 26), (4.6, 26), (4.6, 34), (-4.6, 34)]), "b06a72", "643444", 3, 2)
+    move_ = lambda pts: [(x - 20, y) for x, y in pts]
+    soft(s, [move_([(212, 172), (226, 164), (234, 150), (232, 134)]), move_([(232, 134), (241, 128), (249, 134), (246, 142)]), move_([(246, 142), (249, 162), (236, 180), (216, 188)]), move_([(216, 188), (212, 172)])], green, green2, 8, 2.0, skip=(3,))
+    s.line(move_([(222, 176), (236, 164), (242, 148)]), 0.6, 1.6, 0.6)
+
+
+@gag(250, 230)
+def paige(s):
+    """Did the credits. Is somewhere in the paperwork."""
+    stained(s)
+    s.lay(s.mask(spline(oval(125, 213, 116, 10)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    sheet, sheet2 = "e8dab4", "ab967e"
+    def page(x, y, t, w=54, h=66, lines=5):
+        at = place(x, y, 1, t)
+        m = soft(s, [at([(-w / 2, -h / 2), (0, -h / 2 + 3), (w / 2, -h / 2)]), at([(w / 2, -h / 2), (w / 2 + 2, 0), (w / 2, h / 2)]), at([(w / 2, h / 2), (0, h / 2 - 3), (-w / 2, h / 2)]), at([(-w / 2, h / 2), (-w / 2 + 2, 0), (-w / 2, -h / 2)])], sheet, sheet2, 7, 2.1)
+        for i in range(lines):
+            y1 = -h / 2 + 13 + i * 9
+            s.line(at([(-w / 2 + 8, y1), (-w / 6, y1 - 2), (w / 6, y1 + 1.6), (w / 2 - 10 - i % 3 * 6, y1)]), 1.5, 1.7, 1.5, clip=m)
+    def book(x, y, t, w, h, c, c2):
+        at = place(x, y, 1, t)
+        m = flat(s, at([(-w / 2 + 6, -h / 2 + 3), (w / 2, -h / 2 + 3), (w / 2 - 3, h / 2 - 3), (-w / 2 + 6, h / 2 - 3)]), sheet, sheet2, 5, 1.8)
+        for i in range(1, int(h / 4)):
+            s.line(at([(-w / 2 + 6, -h / 2 + 2 + i * 4), (w / 2, -h / 2 + 2 + i * 4)]), 0.8, 0.9, clip=m, ink="6a5150")
+        soft(s, [at([(w / 2 + 4, -h / 2), (w / 2 + 4, -h / 2 + 5)]), at([(w / 2 + 4, -h / 2 + 5), (-w / 2 + 12, -h / 2 + 5)]), at([(-w / 2 + 12, -h / 2 + 5), (-w / 2 + 8, 0), (-w / 2 + 12, h / 2 - 5)]), at([(-w / 2 + 12, h / 2 - 5), (w / 2 + 4, h / 2 - 5)]), at([(w / 2 + 4, h / 2 - 5), (w / 2 + 4, h / 2)]), at([(w / 2 + 4, h / 2), (-w / 2 + 8, h / 2)]), at([(-w / 2 + 8, h / 2), (-w / 2, 0), (-w / 2 + 8, -h / 2)]), at([(-w / 2 + 8, -h / 2), (w / 2 + 4, -h / 2)])], c, c2, 7, 2.2)
+    page(50, 118, -24)
+    page(196, 128, 16)
+    page(88, 104, 12, 50, 60)
+    # the arm that is still free
+    skin, skin2 = "c9a586", "8d645e"
+    out = place(190, 136, 0.92, 13)
+    o = lambda pts: out([(x - 196, y - 136) for x, y in pts])
+    soft(s, [o([(180, 134), (186, 104), (184, 84)]), o([(184, 84), (195, 80), (206, 83)]), o([(206, 83), (210, 108), (210, 136)]), o([(210, 136), (180, 134)])], "5d7f86", "38505c", 8)
+    pen = place(*o([(197, 60)])[0], 0.92, 38)
+    flat(s, pen([(-4, 30), (4, 30), (4.6, -30), (-4.6, -30)]), "8b5a80", "553558", 4)
+    flat(s, pen([(-5, -30), (5, -30), (4, -37), (-4, -37)]), BRASS, BRASS2, 3, 2)
+    soft(s, [pen([(-4, -37), (-6, -46), (0, -60)]), pen([(0, -60), (6, -46), (4, -37)]), pen([(4, -37), (-4, -37)])], "b9bcc2", "6f7280", 3, 2)
+    s.line(pen([(0, -57), (0, -46)]), 1, 1.8)
+    soft(s, [o([(182, 84), (178, 68), (182, 52), (196, 46)]), o([(196, 46), (210, 50), (214, 66), (208, 84)]), o([(208, 84), (195, 88), (182, 84)])], skin, skin2, 9)
+    for y in range(4):  # a fist round the pen, all four fingers in a row
+        a = [(211 - y * 0.6, 53 + y * 8.4), (198, 52 + y * 8.6), (189 + y * 0.6, 55 + y * 8.4)]
+        s.rod(o(a), (9.6, 9.6, 8.6), skin, skin2, 3, 0.8, (1.4, 1.9))
+    s.rod(o([(180, 74), (180, 60), (189, 50), (199, 47)]), (10, 10, 9, 8), skin, skin2, 3, 0.8, (1.4, 1.9))
+    flat(s, o([(180, 82), (209, 80), (211, 92), (181, 94)]), sheet, sheet2, 5, 2.2)
+    # herself, as far as she can be found
+    hair, hair2 = "96543f", "592e35"
+    for pts, w in (([(112, 104), (100, 76), (84, 54), (66, 50)], 30), ([(130, 104), (142, 76), (156, 52), (176, 50)], 28), ([(116, 100), (108, 70), (100, 40), (108, 20)], 30), ([(124, 100), (128, 68), (130, 36), (146, 22)], 28)):
+        s.lock(pts, w, hair, hair2, (2, 2.4))
+    head = soft(s, [[(72, 134), (72, 98), (92, 70), (122, 64), (152, 72), (168, 100), (168, 134)], [(168, 134), (120, 142), (72, 134)]], hair, hair2, 16)
+    for pts in ([(86, 116), (92, 90), (112, 72)], [(118, 100), (118, 84), (124, 70)], [(154, 116), (152, 92), (138, 76)]):
+        s.line(pts, 0.6, 1.7, 0.6, clip=head)
+    for x, r, t in ((103, 19, 1), (140, 18, -1)):
+        eye = soft(s, oval(x, 116, r, r), "f4ead0", "b9a684", 8, 2.3)
+        dot(s, x + 3, 120, 5, INK)
+        dot(s, x + 1.4, 118, 1.5, "f7f0d8")
+        lid = [(x - r - 2, 114 - t * 5), (x + r + 2, 114 + t * 5)]
+        s.form([[lid[0], (x - r, 92), (x + r, 92), lid[1]], [lid[1], (x, 114), lid[0]]], "a9795f", None, 0, 0, (0, 0), clip=eye)
+        s.line([(lid[0]), (x, 114), (lid[1])], 2.6, 2.8, 2.6, clip=eye)
+        s.line([(x + math.cos(a / 24 * math.tau) * r, 116 + math.sin(a / 24 * math.tau) * r) for a in range(25)], 2.4, 2.4)
+        s.line([(x - 17, 92 - t * 6), (x, 91), (x + 17, 92 + t * 6)], 4.4, 6.4, 4.4, ink=hair2)
+    # up to here in it
+    page(66, 158, -14, 60, 54, 3)
+    page(182, 160, 11, 60, 54, 3)
+    page(124, 160, 4, 62, 50, 3)
+    book(60, 184, -4, 92, 22, "6f8a8c", "3c5460")
+    book(182, 186, 4, 98, 24, "a55a5c", "5f2e40")
+    book(118, 200, -1, 104, 24, "8b5a80", "553558")
+    book(212, 208, 0, 58, 17, "c39a55", "80603a")
+    page(36, 206, 72, 26, 52, 0)
+
+
+@gag(200, 240)
+def lolly(s):
+    """Planted, as the third of three. It has taken, but somebody could not wait."""
+    stained(s)
+    s.lay(s.mask(spline(oval(100, 219, 82, 9)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    at = place(98, 214, 1, 5)
+    flat(s, at([(-4.5, 0), (4.5, 0), (4, -128), (-4, -128)]), "e3d6b4", "a08c78", 3)
+    for x, y, t, k in ((-4, -52, -58, 1.0), (4, -36, 52, 1.12), (4, -70, 60, 0.7)):  # it thinks it is a tree
+        q = place(*at([(x, y)])[0], k, t)
+        leaf_ = soft(s, [q([(0, 0), (-9, -10), (-7, -24), (0, -34)]), q([(0, -34), (9, -22), (8, -9), (0, 0)])], "93a263", "51643f", 6, 2.2)
+        s.line(q([(0, -2), (-0.6, -16), (0, -29)]), 1.8, 1.3, 0.4, clip=leaf_)
+    cx, cy = at([(0, -142)])[0]
+    red, red2, cream = "b04f45", "6d2f3b", "ecdcb4"
+    r = 55
+    # the lick: a tongue's width taken out of the top right
+    def edge(a):
+        d = (a - math.radians(-42) + math.pi) % math.tau - math.pi
+        return r * (1 - 0.17 * math.exp(-(d / 0.33) ** 4))
+    ring = [(cx + math.cos(a) * edge(a), cy + math.sin(a) * edge(a)) for a in [k / 48 * math.tau for k in range(49)]]
+    ball = soft(s, [ring], cream, "b89f86", 13, 2.6)
+    for arm in range(5):  # the swirl
+        a0 = arm * math.tau / 5
+        one = [(cx + math.cos(a0 + u * 2.3) * (3 + u * 54), cy + math.sin(a0 + u * 2.3) * (3 + u * 54)) for u in [k / 14 for k in range(15)]]
+        two = [(cx + math.cos(a0 + 0.62 + u * 2.3) * (3 + u * 54), cy + math.sin(a0 + 0.62 + u * 2.3) * (3 + u * 54)) for u in [k / 14 for k in range(15)]]
+        m = ImageChops.multiply(s.mask(one + two[::-1]), ball)
+        s.lay(m, dull(red))
+        s.lay(ImageChops.multiply(ImageChops.subtract(ball, s.moved(ball, DUSK[0] * 13, DUSK[1] * 13)), m), dull(red2))
+        s.line(one, 0.6, 1.5, 1.7, clip=ball)
+        s.line(two, 0.6, 1.5, 1.7, clip=ball)
+    # where the tongue went it is smooth, and wet
+    t = place(cx + math.cos(math.radians(-42)) * 34, cy + math.sin(math.radians(-42)) * 34, 1, 48)
+    wet = ImageChops.multiply(s.mask(spline(t([(-15, -22), (-17, 0), (-14, 17), (0, 25), (14, 17), (17, 0), (15, -22), (0, -26), (-15, -22)]))), ball)
+    s.lay(wet, dull("dba795"))
+    s.line(t([(-15, -16), (-17, 0), (-14, 17), (0, 25), (14, 17), (17, 0), (15, -16)]), 0.6, 1.8, 2.2, 1.8, 0.6, clip=ball)
+    s.line(t([(-7, -10), (-8, 4), (-5, 13)]), 0.6, 3.4, 0.6, ink="fbeed2", clip=wet)
+    s.line(ring, 2.4, 2.4)
+    s.line([(cx - 38, cy - 12), (cx - 33, cy - 28), (cx - 20, cy - 38)], 0.8, 5, 0.8, ink="fbeed2", clip=ball)
+    soft(s, [[(34, 217), (52, 202), (78, 196), (100, 193), (124, 197), (150, 204), (168, 217)], [(168, 217), (130, 223), (70, 223), (34, 217)]], "8b6353", "543846", 9, 2.4)
+    for x, y, a, b in ((66, 211, 5, 3.4), (134, 212, 6, 4), (112, 206, 3.6, 2.6)):
+        soft(s, oval(x, y, a, b), "a5a09c", "6b6470", 3, 1.7)
+
+
+@gag(250, 180)
+def drew(s):
+    """A pencil, sharpened for the occasion."""
+    stained(s)
+    s.lay(s.mask(spline(oval(126, 158, 112, 10)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    wood, wood2 = "8a5b45", "50323a"
+    # the lid leans behind, with a plate on it
+    lid = flat(s, [(30, 96), (20, 54), (64, 22), (214, 12), (232, 40), (226, 92)], wood, wood2, 8, 2.4)
+    s.line([(38, 88), (30, 57), (68, 31), (209, 21), (223, 43), (218, 84)], 1.2, 1.6, 1.2, clip=lid)
+    plate = flat(s, [(112, 34), (156, 31), (157, 46), (113, 49)], BRASS, BRASS2, 3, 1.8)
+    s.line([(118, 40), (134, 37), (151, 38)], 0.8, 1.6, 0.6, clip=plate)
+    # the box, seen from a little above: rim, lining, side
+    flat(s, [(12, 108), (58, 82), (226, 90), (240, 112), (238, 142), (222, 160), (58, 164), (14, 138)], wood, wood2, 9, 2.6)
+    inside = flat(s, [(23, 109), (62, 90), (221, 97), (230, 112), (218, 127), (62, 131)], "7d5478", "4a2f4e", 7, 2.0)
+    for x in range(36, 226, 15):  # quilted
+        s.line([(x, 90), (x + 3, 100), (x + 1, 108)], 0.4, 1.4, 0.3, clip=inside)
+    s.line([(14, 112), (60, 136), (220, 131), (238, 114)], 1.8, 2.4, 1.8)
+    for x0, y0, x1, y1 in ((76, 146, 104, 147), (128, 151, 170, 149), (190, 145, 212, 144)):
+        s.line([(x0, y0), ((x0 + x1) / 2, y0 + 2), (x1, y1)], 0.5, 1.6, 0.4)
+    for x in (92, 188):  # handles
+        s.line([(x - 9, 143), (x - 7, 151), (x + 7, 151), (x + 9, 142)], 5.4, 5.4, 5.4, 5.4)
+        s.line([(x - 9, 143), (x - 7, 151), (x + 7, 151), (x + 9, 142)], 2.6, 2.6, 2.6, 2.6, ink=BRASS)
+    # a pillow, and he
+    soft(s, [[(34, 109), (40, 98), (62, 95), (74, 102)], [(74, 102), (77, 114), (70, 123)], [(70, 123), (48, 124), (36, 118), (34, 109)]], "e8dab4", "ab967e", 6, 2.2)
+    at = place(130, 110, 1, 1.5)
+    soft(s, [at([(-80, -8), (-86, 0), (-80, 8)]), at([(-80, 8), (-68, 8)]), at([(-68, 8), (-68, -8)]), at([(-68, -8), (-80, -8)])], "b06a72", "643444", 5, 2.2)
+    band = flat(s, at([(-70, -8.6), (-56, -8.6), (-56, 8.6), (-70, 8.6)]), "b9bcc2", "6f7280", 5, 2.0)
+    for x in (-66, -61):
+        s.line(at([(x, -8), (x, 8)]), 1.2, 1.2, clip=band)
+    shaft = flat(s, at([(-56, -8.4), (48, -8.4), (48, 8.4), (-56, 8.4)]), "d0a23e", "8f6a2c", 5, 2.4)
+    for y in (-3, 3):
+        s.line(at([(-56, y), (0, y + 0.4), (48, y)]), 1.0, 1.3, 1.0, clip=shaft)
+    tip = flat(s, at([(48, -8.4), (76, 0), (48, 8.4)]), "ead5a6", "b9966a", 4, 2.2)
+    for y in (-5.4, 0, 5.4):  # where the paint ends
+        s.lay(ImageChops.multiply(s.mask(spline(oval(*at([(48, y)])[0], 4, 2.9)[0])), ImageChops.lighter(tip, shaft)), dull("d0a23e"))
+    s.form([at([(67, -2.7), (76, 0)]), at([(76, 0), (67, 2.7)]), at([(67, 2.7), (67, -2.7)])], INK, None, 0, 0, (0.8, 1.2))
+    # his eyes are shut
+    for x in (-38, -22):
+        s.line(at([(x - 5, -2.6), (x, 1.4), (x + 5, -2.6)]), 1.4, 2.4, 1.4)
+    s.line(at([(-33, 5.2), (-29, 4.4), (-26, 5.4)]), 1.0, 1.7, 1.0)
+    # his own shavings, for a wreath
+    for a in range(9):
+        q = place(*at([(14 + math.cos(a * 0.7) * 8.6, math.sin(a * 0.7) * 8.6)])[0], 1, a * 40 + 90)
+        soft(s, [q([(-6, 3), (-5, -4), (0, -6), (5, -4), (6, 3)]), q([(6, 3), (0, 1), (-6, 3)])], "ead5a6" if a % 2 else "dcc28e", "a5774c", 2, 1.6)
+
+
+@gag(230, 300)
+def bill(s):
+    """Page one. The answer is further down."""
+    stained(s)
+    sheet, sheet2 = "e8dab4", "ab967e"
+    earth = soft(s, [[(12, 122), (60, 116), (120, 121), (180, 115), (219, 122)], [(219, 122), (224, 190), (215, 250), (206, 291)], [(206, 291), (114, 296), (24, 289)], [(24, 289), (9, 220), (12, 122)]], "8b6353", "543846", 14, 2.4)
+    for pts in ([(14, 172), (28, 168), (44, 172)], [(172, 184), (196, 178), (221, 184)], [(14, 236), (32, 232), (46, 237)]):
+        s.line(pts, 0.8, 1.8, 0.6, clip=earth)
+    for x, y, a, b, t in ((32, 148, 9, 6, 10), (196, 152, 11, 7, -14), (30, 206, 8, 6, -8), (200, 214, 8, 6, 20)):
+        soft(s, oval(x, y, a, b, t), "a5a09c", "6b6470", 5, 2)
+    trench = soft(s, [[(46, 118), (44, 180), (48, 240), (46, 280)], [(46, 280), (100, 288), (176, 282)], [(176, 282), (170, 262), (162, 240)], [(162, 240), (156, 200), (160, 150), (158, 116)], [(158, 116), (46, 118)]], "33253a", "211927", 8, 2.2, skip=(4,), glow=0.0)
+    # the paper: down, down, and up again at the end
+    left = [(62, 14), (57, 60), (63, 118), (56, 178), (61, 232), (72, 262)]
+    right = [(146, 10), (142, 58), (148, 116), (141, 176), (143, 222), (146, 238)]
+    m = soft(s, [left, [(72, 262), (100, 274), (128, 272)], [(128, 272), (150, 262), (146, 238)], right[::-1], [(146, 10), (122, 16), (104, 11), (82, 17), (62, 14)]], sheet, sheet2, 9, 2.4)
+    soft(s, [[(72, 262), (98, 272), (130, 268)], [(130, 268), (156, 256), (160, 238), (146, 228), (130, 234)], [(130, 234), (127, 243), (134, 248)], [(134, 248), (122, 256), (98, 252), (72, 262)]], "d5c49b", "96816f", 6, 2.2)
+    s.line([(134, 248), (142, 246), (142, 239), (136, 238)], 1.6, 1.8, 1.4, 0.5)
+    x = 71  # INVOICE
+    glyphs = {"I": (5, [[(2, 0), (2, 14)]]), "N": (12, [[(0, 14), (1, 0)], [(1, 0), (8, 14)], [(8, 14), (9, 0)]]), "V": (11, [[(0, 0), (4, 14)], [(4, 14), (9, 0)]]), "O": (12, [[(5, 0), (0, 7), (5, 14), (10, 7), (5, 0)]]), "C": (10, [[(8, 2), (3, 0), (0, 7), (3, 14), (8, 12)]]), "E": (9, [[(1, 0), (0, 14)], [(1, 0), (7, 0)], [(0, 7), (6, 7)], [(0, 14), (7, 14)]])}
+    for letter in "INVOICE":
+        wide, strokes = glyphs[letter]
+        for line in strokes:
+            s.line([(x + u * 0.86, 26 + v * 0.9) for u, v in line], 1.9, 2.1, 1.9)
+        x += wide * 0.8 + 1.6
+    def across(y, a, b, w=1.6):
+        shift = np.interp(y, [q[1] for q in left], [q[0] for q in left]) - 62
+        s.line([(a + shift, y), ((a + b) / 2 + shift, y - 1.4), (b + shift, y)], w * 0.8, w, w * 0.7, clip=m)
+    for i in range(20):  # advice, by the hour
+        y = 54 + i * 9.4
+        across(y, 72, 102 + (i * 37 % 17))
+        across(y, 124, 138 + (i % 3))
+    for y in (120, 176):  # carried forward
+        s.line([(50, y + 6), (102, y + 4), (150, y + 6)], 0.9, 1.2, 0.9, clip=m, ink="8a7262")
+    turf = "6f7c4a"
+    for i in range(35):
+        x = 12 + i * 6.1
+        if not 54 < x < 150:
+            s.lock([(x, 126 + (i * 7 % 5)), (x + (i * 5 % 7 - 3) * 0.6, 115), (x + (i * 5 % 7 - 3) * 1.5, 104 + i * 3 % 7)], 6.6, dull("7d8a50" if i % 3 else turf), dull("56623c"), (0.9, 1.5))
+
+
+@gag(250, 200)
+def noah(s):
+    """Any moment now."""
+    stained(s)
+    s.lay(s.mask(spline(oval(126, 182, 108, 9)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    cord = [(92, 166), (80, 182), (108, 187), (142, 178), (150, 160), (170, 152), (186, 166), (192, 172)]
+    s.line(cord, *[7.4] * 8)
+    s.line(cord, *[4.0] * 8, ink=dull("6b4a5e"))
+    # the plug, two prongs in the air
+    at = place(206, 172, 1, 78)
+    for x in (-6, 6):
+        flat(s, at([(x - 2.2, -14), (x + 2.2, -14), (x + 2.2, -30), (x - 2.2, -30)]), "b9bcc2", "6f7280", 2, 1.9)
+    soft(s, [at([(-12, -14), (12, -14)]), at([(12, -14), (13, 0), (5, 11)]), at([(5, 11), (-5, 11)]), at([(-5, 11), (-13, 0), (-12, -14)])], "8b5a80", "553558", 6, 2.4)
+    s.line(at([(-5, -6), (0, -5), (5, -6)]), 0.8, 1.6, 0.8)
+    # the bulb: base below, and pleased with himself
+    glass = soft(s, [[(78, 142), (74, 122), (52, 102), (46, 70), (60, 36), (92, 20), (126, 34), (142, 68), (136, 102), (114, 122), (110, 142)], [(110, 142), (94, 146), (78, 142)]], "cfc5a6", "8c7c82", 15, 2.8)
+    s.line([(60, 72), (64, 50), (80, 36)], 0.8, 6, 0.8, ink="f6ecd0", clip=glass)
+    s.line([(86, 142), (84, 120), (76, 104)], 1.2, 1.4, 1.2, clip=glass, ink="6f5a5a")
+    s.line([(102, 142), (105, 120), (114, 104)], 1.2, 1.4, 1.2, clip=glass, ink="6f5a5a")
+    s.line([(76, 104), (82, 98), (87, 105), (93, 98), (99, 105), (105, 98), (114, 104)], 1.2, 1.6, 1.2, clip=glass, ink="6f5a5a")
+    for x, r in ((80, 12.5), (111, 11.5)):
+        eye = soft(s, oval(x, 70, r, r), "f7f0d8", "c3b293", 4, 2.2)
+        dot(s, x + 3, 74, 3.8, INK)
+        s.form([[(x - r - 2, 70), (x - r, 54), (x + r, 54), (x + r + 2, 70)], [(x + r + 2, 70), (x, 71), (x - r - 2, 70)]], dull("b3a78e"), None, 0, 0, (0, 0), clip=eye)
+        s.line([(x - r - 1, 70), (x, 71), (x + r + 1, 70)], 2.6, 2.8, 2.6)
+    s.line([(66, 50), (78, 45), (91, 50)], 1.6, 4.0, 2.0)
+    s.line([(103, 46), (113, 40), (124, 47)], 1.6, 4.0, 1.6)
+    s.line([(84, 88), (98, 92), (112, 85), (115, 80)], 1.0, 2.8, 2.4, 0.8)
+    base = soft(s, [[(76, 142), (94, 147), (112, 142)], [(112, 142), (111, 164)], [(111, 164), (94, 170), (77, 164)], [(77, 164), (76, 142)]], BRASS, BRASS2, 9, 2.4)
+    for y in (149, 156, 163):
+        s.line([(74, y), (94, y + 5), (114, y)], 1.4, 2.4, 1.4, clip=base)
+    soft(s, [[(84, 167), (94, 170), (104, 167)], [(104, 167), (101, 176), (87, 176), (84, 167)]], "4a3a48", "2c212e", 4, 2.2)
+
+
+@gag(230, 230)
+def mark(s):
+    """The turnip approved it. The bell is for whoever did not look."""
+    stained(s)
+    s.lay(s.mask(spline(oval(116, 212, 104, 9)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    # the placard, on a stick in its own little heap
+    at = place(92, 208, 1, -7)
+    flat(s, at([(-5, 0), (5, 0), (4.6, -120), (-4.6, -120)]), "a5764c", "6b4636", 4, 2.4)
+    s.line(at([(0.4, -4), (-0.6, -40), (0.6, -78)]), 0.6, 1.3, 0.6)
+    b = lambda pts: at([(x, y - 134) for x, y in pts])
+    board = flat(s, b([(-66, -52), (2, -56), (64, -51), (67, 46), (0, 50), (-64, 47)]), "e8dab4", "ab967e", 11, 2.6)
+    for x, y in ((-57, -43), (55, -43), (57, 37), (-55, 38)):
+        dot(s, *b([(x, y)])[0], 2.6, INK)
+    s.line(b([(-65, 22), (-54, 25), (-47, 20)]), 0.6, 1.5, 0.5, clip=board)  # it has been rained on
+    s.line(b([(40, -54), (36, -46), (43, -38)]), 0.6, 1.5, 0.5, clip=board)
+    for x, y, k, t in ((-7, -20, 0.8, -30), (7, -20, 0.8, 28), (0, -21, 1.0, 0)):  # the turnip, looking important
+        q = place(*b([(x, y)])[0], k, t - 7)
+        leaf_ = soft(s, [q([(0, 2), (-9, -9), (-6, -20), (0, -28)]), q([(0, -28), (8, -18), (8, -8), (0, 2)])], "93a263", "51643f", 5, 2.1)
+        s.line(q([(0, 0), (0, -12), (0, -22)]), 1.6, 1.2, 0.4, clip=leaf_)
+    left, right = b([(0, -23), (-22, -22), (-33, -4), (-24, 15), (-8, 25), (0, 40)]), b([(0, 40), (7, 25), (24, 15), (33, -4), (22, -22), (0, -23)])
+    body = soft(s, [left, right], "e6d8b8", "a08c84", 9, 2.5)
+    s.lay(ImageChops.multiply(s.mask(spline(b([(-40, -30), (-38, -2), (-22, 4), (-6, -1), (8, 5), (24, 0), (40, -4), (40, -30), (-40, -30)]))), body), dull("a0527f"), 0.92)
+    s.line(b([(-24, -12), (-19, -17), (-12, -19)]), 0.6, 3.0, 0.6, ink="d9a5bd", clip=body)
+    for side in (left, right):
+        s.line(side, *[2.4] * 6)
+    for pts in ([(-20, 13), (-12, 15), (-7, 13)], [(20, 10), (13, 12), (8, 10)], [(-4, 24), (1, 25), (5, 23)]):
+        s.line(b(pts), 0.5, 1.5, 0.5, clip=body)
+    soft(s, [[(52, 210), (68, 199), (90, 195), (112, 200), (128, 210)], [(128, 210), (90, 215), (52, 210)]], "8b6353", "543846", 6, 2.4)
+    # the hand bell, put down in mid-ring
+    at = place(180, 168, 1, 17)
+    soft(s, oval(*at([(-9, 38)])[0], 7.5, 7.5), "6b5a4c", "3f332f", 4, 2.2)
+    bell = soft(s, [at([(-9, -26), (-19, -14), (-21, 10), (-34, 30)]), at([(-34, 30), (0, 39), (34, 30)]), at([(34, 30), (21, 10), (19, -14), (9, -26)]), at([(9, -26), (0, -29), (-9, -26)])], BRASS, BRASS2, 11, 2.6)
+    s.line(at([(-31, 24), (0, 32), (31, 24)]), 1.4, 2.0, 1.4, clip=bell)
+    s.line(at([(-20, 5), (0, 10), (20, 5)]), 1.0, 1.5, 1.0, clip=bell)
+    s.line(at([(-13, -13), (-14, 0), (-16, 13)]), 0.8, 4.4, 0.8, ink="f6e3a4", clip=bell)
+    soft(s, [at([(-6, -28), (-5, -44), (-7, -60), (-5, -72)]), at([(-5, -72), (0, -76), (5, -72)]), at([(5, -72), (7, -60), (5, -44), (6, -28)]), at([(6, -28), (-6, -28)])], "8a5b45", "50323a", 5, 2.4)
+    flat(s, at([(-8, -33), (8, -33), (9, -26), (-9, -26)]), BRASS, BRASS2, 3, 2.0)
+    for pts in ([(-42, 8), (-47, 18), (-47, 29)], [(42, 6), (47, 17), (47, 28)]):  # still ringing
+        s.line(at(pts), 0.7, 2.2, 0.7, ink="a5908f")
+
+
+@gag(250, 190)
+def percy(s):
+    """Thirty of a hundred. The knife is for show."""
+    stained(s)
+    s.lay(s.mask(spline(oval(125, 172, 114, 9)[0])).filter(ImageFilter.GaussianBlur(9)), "2b1f2d", 0.75)
+    soft(s, [[(112 + math.cos(a / 36 * math.tau) * 103, 134 + math.sin(a / 36 * math.tau) * 34) for a in range(37)]], "b9bcc2", "6f7280", 8, 2.6)  # the plate
+    s.line([(18, 140), (52, 160), (112, 167), (172, 160), (206, 140)], 0.8, 1.6, 0.8)
+    cx, cy, rx, ry, high = 112, 92, 84, 33, 34
+    on = lambda a, k=1.0, down=0.0: (cx + math.cos(math.radians(a)) * rx * k, cy + math.sin(math.radians(a)) * ry * k + down)
+    a0, a1 = 96, 342  # 0 is right, 90 nearest to us; from a1 round to a0 it is gone: a small cut
+    crust, crust2, fill, fill2 = "c39a55", "80603a", "8f3f4d", "55283c"
+    front = [on(a) for a in range(a0, 181, 7)] + [on(180)]
+    # inside, where the piece was: the far cut first
+    for a in (a1, a0):
+        cut = flat(s, [(cx, cy), on(a), on(a, 0.97, high), (cx, cy + high)], fill, fill2, 6, 2.2)
+        s.line([(cx, cy + high - 5), ((cx + on(a)[0]) / 2, (cy + on(a)[1]) / 2 + high - 5), on(a, 0.97, high - 5)], 5, 5, 5, ink=dull(crust), clip=cut)
+        for k in (0.25, 0.5, 0.75):
+            x, y = on(a, k, 13 + 3 * math.sin(k * 20))
+            soft(s, oval(x, y, 5, 4.4), "b05a5f", fill2, 2, 1.4, clip=cut)
+    side = soft(s, [front, [on(180), on(180, 0.95, high)], [on(a, 0.95, high) for a in range(180, a0 - 1, -7)] + [on(a0, 0.95, high)], [on(a0, 0.95, high), on(a0)]], crust, crust2, 9, 2.5)
+    for a in range(a0 + 8, 180, 11):
+        s.line([on(a, 1, 8), on(a, 0.97, high - 3)], 0.8, 1.5, 0.8, clip=side)
+    round_ = [on(a) for a in range(a0, a1 + 1, 6)]
+    top = soft(s, [round_, [on(a1), ((cx + on(a1)[0]) / 2, (cy + on(a1)[1]) / 2), (cx, cy)], [(cx, cy), ((cx + on(a0)[0]) / 2, (cy + on(a0)[1]) / 2), on(a0)]], "d0a868", "8f6a3c", 11, 2.4)
+    for a in range(a0 + 5, a1, 11):  # pinched all the way round
+        soft(s, oval(*on(a, 0.985), 9.4, 6.4, a * 0.4), "d9b577", crust2, 4, 2.0)
+    for a in (140, 185, 230, 275):  # let the steam out
+        s.line([on(a, 0.34), on(a + 7, 0.5), on(a, 0.66)], 1.4, 3.6, 1.2, clip=top, ink="5a2730")
+    for x, y, r in ((150, 137, 2.8), (164, 131, 2.0), (142, 146, 1.8), (172, 141, 2.4)):  # crumbs
+        soft(s, oval(x, y, r, r * 0.8), crust, crust2, 1, 1.4)
+    # and what it is supposed to have been done with
+    at = place(212, 160, 1, -16)
+    soft(s, [at([(-6, -3.6), (-22, -4), (-36, 1)]), at([(-36, 1), (-22, 3.4), (-6, 3)]), at([(-6, 3), (-6, -3.6)])], "b9bcc2", "6f7280", 3, 2.1)
+    flat(s, at([(-6, -4.4), (17, -5), (19, 0), (17, 4.6), (-6, 4)]), "8b5a80", "553558", 3, 2.2)
+    for x in (0, 10):
+        dot(s, *at([(x, -0.2)])[0], 1.4, INK)
+
+
 @gag(300, 300)
 def hooks(s):
     """Two hooks, and the outline of what is missing."""
@@ -825,6 +1287,26 @@ def treat_new():
     p.fill(q, RUST)
     p.outline(q, 2, again=1)
     p.fill(ellipse(11, 16, 2.6, 2.6), paint.INK)
+    return p
+
+
+@picture
+def daily_leaf():
+    """One day of a calendar that tears off, on a nail: 158 x 112. The game writes on it."""
+    p = Page(158, 112, seed=373)
+    under = rag(p, [(8, 14), (150, 12), (153, 106), (10, 109)], 1.2)
+    p.fill(under, "a8986f")
+    p.outline(under, 2, again=1)
+    q = rag(p, [(5, 9), (152, 7), (150, 101), (118, 104), (7, 103)], 1.4)
+    p.fill(q, "d9c69a")
+    p.hatch([(120, 104), (150, 70), (150, 104)], 50, 6, 1.2, keep=0.7)
+    p.fill(rag(p, [(5, 9), (152, 7), (152, 36), (5, 38)], 1.0), RUST)
+    p.outline(q, 2.6, again=1)
+    p.pen([(6, 38), (80, 36.5), (151, 36)], 2)
+    p.fill(ellipse(79, 8, 4.4, 4.4), paint.INK)
+    p.fill(ellipse(78, 7, 1.7, 1.7), "b98d48")
+    used = Image.open(Path(__file__).resolve().parent.parent / "pictures" / "sheet.png").convert("RGB").crop((60, 700, 1000, 1140)).resize(p.img.size, Image.LANCZOS)
+    p.img = ImageChops.multiply(p.img, used.point(lambda v: min(255, int(v * 1.22))))  # as worn as all paper here
     return p
 
 

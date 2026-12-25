@@ -11,6 +11,7 @@ var kick := 0.0  # jumps to 1 when pressed, then fades
 var shudder := 0.0  # the same, for "no"
 var _seen := false  # not while its screen is still opening
 var twin := false  # of another board than its neighbours
+var fresh := Callable()  # counts what is new behind it
 var finger := Color.WHITE  # dark where the coffin lies on paper
 
 
@@ -54,6 +55,15 @@ func pose() -> Transform2D:
 func _draw() -> void:
 	draw_set_transform_matrix(pose())
 	coffin(Rect2(-size / 2.0, size), label, below)
+	ticket(pose(), size / 2.0 * Vector2(1, -1) + Vector2(11, 9))
+
+
+## How much is new, on a red ticket in the corner.
+func ticket(base: Transform2D, corner: Vector2) -> void:
+	if fresh.is_valid() and fresh.call() > 0:
+		draw_set_transform_matrix(base * Transform2D(0.12, corner))
+		Ink.draw(self, "x_treat_new", Vector2(-33, -17))
+		Ink.write_middle(self, "%d new" % fresh.call(), Vector2(3, 6), 18, Ink.BONE)
 
 
 func other(id: String) -> String:

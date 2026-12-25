@@ -8,14 +8,16 @@ signal again  # after choosing how hard
 signal leave
 
 const Ink := preload("res://ui/ink.gd")
+const Ledger := preload("res://ledger.gd")
+const Outfit := preload("res://ui/outfit.gd")
 const Plank := preload("res://ui/plank.gd")
 
 const ALL_THERE := 2.0  # seconds until everything has arrived
 const STONE := Transform2D(0.087, Vector2(331, 200))  # where the writing goes; it leans with the stone
 const PAGE := Vector2(894, 6)
-const LARGE := {"widow": 0.87, "duke": 0.84, "morell": 0.8, "count": 0.8, "butler": 0.8, "sergeant": 0.94, "pallbearer": 0.98, "tailcoat": 0.92}  # these have to stand a little further off
+const LARGE := {"widow": 0.87, "duke": 0.84, "morell": 0.8, "count": 0.8, "butler": 0.84, "sergeant": 0.94, "pallbearer": 0.98, "tailcoat": 0.92, "beetle": 1.1, "hog": 1.2, "turnip": 1.08}  # some have to stand a little further off, some a little closer
 const ITS_MASTER := {"geyser": "puffer", "eye": "crow", "wire": "needler", "cocoon": "briarling", "loom": "needler", "gun": "mortar", "horn": "morell", "beam": "private", "seed": "crow", "pendulum": "butler", "host": "tailcoat", "": "crow"}  # a thing cannot be pleased, so somebody else is
-const TAKING_ROOT := [[Vector2(268, 602), 0.95, 0.9, 0.0], [Vector2(590, 590), 0.55, 1.35, 0.0], [Vector2(672, 610), 0.8, 1.1, 0.0]]  # place, size, when, turn
+const TAKING_ROOT := [[Vector2(402, 608), 0.95, 0.9, 0.0], [Vector2(283, 599), 0.55, 1.35, 0.0], [Vector2(600, 616), 0.8, 1.1, 0.0]]  # place, size, when, turn
 const LOOKING_IN := [[Vector2(236, 398), 0.95, 1.1, 2.9], [Vector2(480, 396), 1.25, 0.9, 3.3], [Vector2(650, 397), 0.8, 1.35, 2.95]]  # worms, from the roof
 const RAIN := 90
 
@@ -35,6 +37,9 @@ func _init(the_run: Dictionary) -> void:
 
 
 func _add_planks() -> void:
+	if run.get("daily", "") != "":
+		_add("Title", Rect2(978, 550, 250, 72), -0.015, leave.emit)
+		return
 	_add("Potting Bench", Rect2(970, 518, 280, 60), -0.02, bench.emit)
 	_add("Dig again", Rect2(978, 582, 250, 60), 0.015, again.emit)
 	_add("Title", Rect2(994, 646, 210, 60), -0.015, leave.emit)
@@ -52,7 +57,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.3)
-	planks[0 if run.get("spend", true) else 1].grab_focus()
+	planks[0 if run.get("spend", true) or planks.size() == 1 else 1].grab_focus()
 
 
 func _input(event: InputEvent) -> void:
@@ -90,7 +95,7 @@ func _draw() -> void:
 	_draw_killer(_part(0.75, 0.4))
 	for i in 2:
 		Ink.draw(self, "mist", Vector2(-90 + 120.0 * sin(clock * (0.13 + i * 0.05) + i * 2.0) + i * 420.0, 292 + i * 6), 1.0, Color(1, 1, 1, 0.8))
-	Ink.draw(self, "lying_awake" if run.gave_up else "lying", Vector2(24, 380), 1.15)
+	Outfit.lying(self, Ledger.wearing, run.gave_up, Vector2(24, 380), 1.15)
 	_draw_sprouts()
 	_draw_page()
 
@@ -104,7 +109,8 @@ func _draw_rain() -> void:
 
 func _draw_epitaph(shown: float) -> void:
 	draw_set_transform_matrix(STONE)
-	Ink.write_middle(self, "Here lies the undertaker", Vector2(-9, -52), 22, Color(Ink.INK, shown * 0.95))
+	var here := "Here lies " + Ledger.name_or_not()
+	Ink.write_middle(self, here, Vector2(-9, -52), Ink.fitting(here, 206, 22), Color(Ink.INK, shown * 0.95))
 	var size := epitaph_size(run.line)
 	var high := Ink.tall.get_multiline_string_size(run.line, HORIZONTAL_ALIGNMENT_CENTER, 216, size).y
 	var top := 42.0 - high / 2.0 + size * 0.8
@@ -170,13 +176,16 @@ func _draw_page() -> void:
 	draw_set_transform_matrix(base)
 	Ink.draw(self, "page", Vector2.ZERO)
 	Ink.poster(self, "The Daily Compost", Vector2(186, 60), 33, Ink.INK, true, base)
-	Ink.write_middle(self, "Grave number %d" % run.number, Vector2(186, 89), 18)
+	var daily: String = run.get("daily", "")
+	Ink.write_middle(self, "Grave number %d" % run.number if daily == "" else "Grave of " + daily.substr(5).replace("-", "/"), Vector2(186, 89), 18)
 	var size := Ink.fitting(run.headline.to_upper(), 312, 40, Ink.tall)
 	if size >= 26:
 		Ink.poster(self, run.headline, Vector2(186, 140), size, Ink.BLOOD, true, base)
 	else:
 		Ink.write_column(self, run.headline.to_upper(), Vector2(186, 125), COLUMN.x, column_size(run.headline), Ink.BLOOD, Ink.tall)
-	if run.seeds > 0:
+	if daily != "":
+		Ink.write_column(self, "Whatever you found\nstays down there.", Vector2(186, 206), 300, 22)
+	elif run.seeds > 0:
 		var number := "+%d" % _counted
 		var wide := Ink.width(number, 76, Ink.tall)
 		Ink.draw(self, "seed", Vector2(186 - wide / 2.0 - 46, 176), 1.9)

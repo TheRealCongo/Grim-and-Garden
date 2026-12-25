@@ -16,14 +16,14 @@ var _falling := -1.0  # seconds since the hand let go
 
 ## The large pictures of this screen, so that they can be loaded before it opens. `next`: the boss below, `boss`: the beaten one.
 static func pictures(next: String, boss: String) -> Array:
-	var all := ["shaft_back", "shaft_glow", "deep_" + next, "arm_" + next, "grip_" + next, "hanging", "hat", "gerald", "key_" + boss, "page"] + DRIFTING.keys().map(func(id): return "drift_" + id)
+	var all := ["shaft_back", "shaft_glow", "deep_" + next, "arm_" + next, "grip_" + next, "hanging", "gerald", "key_" + boss, "page"] + DRIFTING.keys().map(func(id): return "drift_" + id)
 	return all.map(func(id): return "res://ui/pictures/%s.png" % id).filter(func(file): return ResourceLoader.exists(file))
 
 
 func _add_planks() -> void:
 	_page_size = 0.86
-	_add("Keep going", Rect2(938, 470, 316, 96), -0.02, _let_go, run.next.name)
-	_add("Return to menu", Rect2(962, 582, 276, 86), 0.018, home.emit, "the key is yours")
+	_add("Keep going", Rect2(938, 470, 316, 96), -0.02, _let_go, "growths, relics and all")
+	_add("Return to menu", Rect2(962, 582, 276, 86), 0.018, home.emit, "the key is yours" if run.get("daily", "") == "" else "and that was today")
 
 
 func _ready() -> void:
@@ -76,8 +76,6 @@ func _draw() -> void:
 	if gone == 0.0:
 		draw_set_transform(Vector2(0, 5.0 * sin(clock * 0.9)))
 		Ink.draw(self, "grip_" + run.next.boss, Vector2.ZERO)
-	draw_set_transform(Vector2(520 + 10.0 * sin(clock * 0.7), 654 + 8.0 * sin(clock * 1.1) + drop * 0.5), 0.22 + 0.16 * sin(clock * 0.8))
-	Ink.draw(self, "hat", Vector2(-49, -56), 0.6)  # just out of reach
 	draw_set_transform(Vector2.ZERO)
 	_draw_key(_part(0.3, 0.5), gone)
 	if gone < 0.6:
@@ -114,4 +112,4 @@ func _draw_key(shown: float, gone: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 	var words := _part(0.7, 0.4) * (1.0 - gone)
 	Ink.write_column(self, run.key, Vector2(764, 338), 250, 28, Color(Ink.OCHRE, words), Ink.tall)
-	Ink.write_column(self, "opens " + run.next.name.replace("The ", "the "), Vector2(764, 366), 210, 21, Color(Ink.BONE, words))
+	Ink.write_column(self, "opens " + run.next.name.replace("The ", "the ") if run.get("daily", "") == "" else "opens nothing upstairs", Vector2(764, 366), 210, 21, Color(Ink.BONE, words))

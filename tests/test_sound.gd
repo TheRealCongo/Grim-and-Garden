@@ -8,6 +8,7 @@ const Bot := preload("res://tests/bot.gd")
 const Sound := preload("res://sound.gd")
 const View := preload("res://view.gd")
 const Level := preload("res://level.gd")
+const Ledger := preload("res://ledger.gd")
 
 var failures := 0
 var passed := 0
@@ -154,13 +155,13 @@ func plays_dead(world: Node2D, number: int) -> void:
 	wind(4.0)  # until the tune before is gone
 	await process_frame
 	var deck: Dictionary = Sound._hub.decks.filter(func(one): return one.kind == "music")[-1]
-	check(Sound._hub.decks.filter(func(one): return one.kind == "music").size() == 1 and deck.layers == [1.0, 1.0], here + "standing, everybody plays: %s" % str(deck.layers))
+	check(Sound._hub.decks.filter(func(one): return one.kind == "music").size() == 1 and deck.layers.all(func(level): return level == 1.0), here + "standing, everybody plays: %s" % str(deck.layers))
 	world.player.lying = true
 	Sound.follow(world)
 	wind(0.3)
-	check(deck.layers[0] == 1.0 and deck.layers[1] > 0.7 and deck.layers[1] < 0.8, here + "just for a moment is only a dip: %s" % str(deck.layers))
+	check(deck.layers[0] == 1.0 and deck.layers.slice(1).all(func(level): return level > 0.7 and level < 0.8), here + "just for a moment is only a dip: %s" % str(deck.layers))
 	wind(1.0)
-	check(deck.layers[0] == 1.0 and deck.layers[1] == 0.0, here + "the band has stopped, bass and room have not: %s" % str(deck.layers))
+	check(deck.layers[0] == 1.0 and deck.layers.slice(1).all(func(level): return level == 0.0), here + "the band has stopped, bass and room have not: %s" % str(deck.layers))
 	check(deck.node.stream.get_sync_stream_volume(1) <= -79.0 and deck.node.stream.get_sync_stream_volume(0) == 0.0, here + "and so it is mixed")
 	check(Sound._tracks.ambience == "ambience_" + Sound.AMBIENCES[number - 1], here + "the ambience stays")
 	# somebody walks past, and it is nobody's step but theirs
@@ -171,6 +172,7 @@ func plays_dead(world: Node2D, number: int) -> void:
 	Sound._hub._prowling.clear()
 	Sound._wanted.clear()
 	Sound.follow(world)
+	var from: float = foe.position.y
 	var steps := []
 	for i in 60:
 		foe.position.y += 4.0
@@ -180,7 +182,11 @@ func plays_dead(world: Node2D, number: int) -> void:
 			if str(wish.id).begins_with("prowl_"):
 				steps.append(wish.at)
 		Sound._wanted.clear()
-	check(steps.size() in [5, 6, 7] and steps.all(func(at): return at.x > world.player.position.x), here + "a turnip's footsteps, from where it walks, and no wasp's: %d" % steps.size())
+	# how long a stride is, is drawn each time: so not how many there are, but that none is too short, too long or left out
+	var stride: float = 26.0 + foe.stats.radius
+	var walked: Array = [from] + steps.map(func(at): return at.y) + [foe.position.y]
+	var gaps := range(1, walked.size()).map(func(i): return walked[i] - walked[i - 1])
+	check(steps.size() > 2 and gaps.max() < stride * 1.15 + 4.01 and gaps.slice(1, -1).min() > stride * 0.85 - 0.01 and steps.all(func(at): return at.x > world.player.position.x), here + "a turnip's footsteps, from where it walks, and no wasp's: %s" % str(gaps))
 	foe.position = world.player.position + Vector2(Sound.PROWL + 200.0, 0)
 	var asked := func() -> bool:
 		Sound._wanted.clear()
@@ -194,9 +200,10 @@ func plays_dead(world: Node2D, number: int) -> void:
 	check(not asked.call(), here + "and on your feet you do not hear them")
 	Sound.follow(world)
 	wind(0.4)
-	check(deck.layers[1] > 0.4 and deck.layers[1] < 0.6, here + "getting up, the band comes back: %s" % str(deck.layers))
+	check(deck.layers.slice(1).all(func(level): return level > 0.4 and level < 0.6), here + "getting up, the band comes back: %s" % str(deck.layers))
 	wind(0.5)
-	check(deck.layers == [1.0, 1.0] and is_instance_valid(deck.node) and deck.node.playing, here + "all of it, and nothing started over")
+	check(deck.layers.all(func(level): return level == 1.0) and is_instance_valid(deck.node) and deck.node.playing, here + "all of it, and nothing started over")
+	thins_out(world, deck, here)
 	# in a fight with a boss the layers belong to the boss
 	world.boss.awake = true
 	world.boss.broken = false
@@ -214,7 +221,7 @@ func plays_dead(world: Node2D, number: int) -> void:
 	world.boss.awake = false
 	Sound.follow(world)
 	wind(0.05)
-	check(layers()[1] == 0.0, here + "a tune that begins while you lie there begins without the band")
+	check(layers().slice(1).all(func(level): return level == 0.0), here + "a tune that begins while you lie there begins without the band")
 	world.boss.broken = false
 	world.boss.awake = true
 	world.player.lying = false
@@ -224,29 +231,247 @@ func plays_dead(world: Node2D, number: int) -> void:
 	Sound._wanted.clear()
 
 
-## Every world tune, mixed as the game does it, against its two layers read one by one: they must never drift apart,
+## The band leaves one by one as your health runs out, and comes back when you are healed.
+func thins_out(world: Node2D, deck: Dictionary, here: String) -> void:
+	var player: Node2D = world.player
+	var whole: float = player.hp
+	var others: int = deck.layers.size() - 2
+	var playing := func() -> int: return deck.layers.filter(func(level): return level > 0.0).size()
+	var settle := func(share: float) -> int:
+		player.hp = player.max_hp() * share
+		Sound.follow(world)
+		wind(7.0)
+		return playing.call()
+	check(settle.call(0.26) == others + 2, here + "a quarter of your health: still everybody")
+	var seen := []
+	for share in [0.24, 0.2, 0.16, 0.12, 0.08, 0.02]:
+		seen.append(settle.call(share))
+	var sorted := seen.duplicate()
+	sorted.sort()
+	sorted.reverse()
+	check(seen == sorted and seen[0] == others + 1 and seen[-1] == 2 and deck.layers[0] == 1.0 and deck.layers[1] == 1.0, here + "they leave one by one, down to the bones and the bass string: %s" % str(seen))
+	player.lying = true
+	Sound.follow(world)
+	wind(1.5)
+	check(playing.call() == 1 and deck.layers[0] == 1.0, here + "playing dead, nearly dead: only the bass and the room")
+	player.lying = false
+	Sound.follow(world)
+	wind(1.5)
+	check(playing.call() == 2, here + "and up again only the bones come back")
+	check(settle.call(1.0) == others + 2 and deck.layers.all(func(level): return level == 1.0), here + "healed: everybody is back")
+	# one hard blow: they still go one after the other, not all at once
+	player.hp = player.max_hp() * 0.01
+	Sound.follow(world)
+	wind(0.5)
+	check(deck.layers[-1] < 0.7 and deck.layers[-2] == 1.0, here + "after one hard blow the first leaves alone: %s" % str(deck.layers))
+	settle.call(1.0)
+	player.hp = whole
+	Sound.follow(world)
+
+
+## The four who have something to say, and that the music lets them.
+func last_words(world: Node2D) -> void:
+	world.over = ""
+	world.descent = 0.0
+	world.boss = null
+	check(Sound.say("last_words_nobody") == 0.0 and Sound._wanted.is_empty(), "no voice, no sound, and no complaint")
+	for boss: String in Sound.RECORDS:
+		await quiet()
+		Sound.follow(world)
+		wind(3.0)
+		var before: float = Sound._hub.decks[-1].node.volume_db
+		var seconds := Sound.say("last_words_" + boss)
+		Sound.play("drum_beat")
+		wind(0.05)
+		check("last_words_" + boss not in ids() and Sound._hub.hush == 0.0, "first the blow, then the words of " + boss)
+		wind(Sound.list["last_words_" + boss].wait)
+		Sound.play("drum_beat")
+		wind(0.3)
+		check(Sound._hub.voices.filter(func(voice): return voice.id == "drum_beat").all(func(voice): return voice.node.volume_db < voice.db + Sound.SPEECH_DB + 0.01), "everything else steps back for " + boss)
+		check(seconds > 3.0 and seconds < 7.5 and "last_words_" + boss in ids() and Sound.list["last_words_" + boss].takes.size() == 1, "%s speaks for %.1f s" % [boss, seconds])
+		check(absf(Sound._hub.decks[-1].node.volume_db - before - Sound.SPEECH_DB) < 0.01 and Sound._hub.voices.filter(func(voice): return voice.speech)[0].node.volume_db == 0.0, "the music steps back for " + boss)
+		await quiet()
+		wind(1.0)
+		check(absf(Sound._hub.decks[-1].node.volume_db - before) < 0.01, "and comes back after " + boss)
+
+
+## Gerald, wherever he is.
+func hums(world: Node2D) -> void:
+	world.over = ""
+	world.gerald.mode = "idle"
+	world.player.position = world.gerald.pos + Vector2(80, 0)
+	var hum := func() -> Array: return Sound._hub.decks.filter(func(deck): return deck.id == "gerald_hum" and deck.level > 0.0)
+	var listen := func(seconds: float) -> void:
+		for i in roundi(seconds / 0.1):
+			Sound.follow(world)
+			wind(0.1)
+	Sound.hum(true)
+	listen.call(1.0)
+	check(hum.call().size() == 1 and hum.call()[0].at == world.gerald.pos and hum.call()[0].node.bus == "Effects", "Gerald hums, from where he sits")
+	check(Sound._hub.murmur == 1.0 and Sound._hub.decks.filter(func(deck): return deck.kind == "music")[-1].node.volume_db <= Sound.HUM_DB, "and the band is polite about it")
+	world.gerald.mode = "offended"
+	listen.call(1.0)
+	check(hum.call().is_empty(), "not while he is offended")
+	world.gerald.mode = "idle"
+	listen.call(1.0)
+	check(hum.call().size() == 1, "then he thinks better of it")
+	Sound.hum(false)
+	listen.call(1.0)
+	check(hum.call().is_empty(), "until he is told to stop")
+	wind(1.0)
+	Sound.hum(true)
+	wind(1.0)
+	check(hum.call().size() == 1 and hum.call()[0].at == null, "and at the title he has no place")
+	Sound.hum(false)
+	wind(1.5)
+
+
+## Waits until so many blocks have been mixed. The mixer has a thread of its own: a pause takes effect with its next block, and until
+## then the playing position still moves, by up to a block. No frame may pass meanwhile: in it the hud would follow the real world.
+func blocks_mixed(blocks: int) -> void:
+	for i in blocks:
+		var last := AudioServer.get_time_since_last_mix() - Time.get_ticks_usec() / 1e6
+		while absf(AudioServer.get_time_since_last_mix() - Time.get_ticks_usec() / 1e6 - last) < 0.002:
+			OS.delay_msec(1)
+
+
+## Stands in for whoever writes the scene: all that the sounds want to know of it.
+class Visit:
+	extends RefCounted
+	const TIMES := {"hat": 0.9, "cross": 1.1, "burn": 1.5, "after": 0.7}
+	var stage := ""
+	var pos := Vector2.ZERO
+	func holds() -> bool:
+		return stage == "walk" or TIMES.has(stage)
+
+
+## Gerald walks in on the last fight: the band stops, waits, and is back on the first beat of a bar.
+func walks_in(world: Node2D) -> void:
+	await quiet()
+	var visit := Visit.new()
+	var hub = Sound._hub
+	visit.pos = hub.ears
+	var heard := {}
+	var act := func(stage: String, seconds: float) -> void:
+		visit.stage = stage
+		for i in roundi(seconds / 0.05):
+			if stage in ["walk", "leave"]:
+				visit.pos.x += 210.0 * 0.05
+			hub._interrupted(visit)
+			hub._followed = Sound.clock
+			wind(0.05)
+			for id in ids():
+				heard[id] = heard.get(id, Sound.clock)
+	Sound._humming = false
+	hub._states.clear()
+	Sound.music("boss_count")
+	act.call("", 3.0)
+	var deck: Dictionary = hub.decks.filter(func(one): return one.kind == "music")[-1]
+	Sound.play("count_slam")
+	wind(0.05)
+	check(deck.still == 0.0 and not deck.node.stream_paused and "count_slam" in ids(), "the last fight is loud")
+	var began := Sound.clock
+	act.call("walk", 0.4)
+	check(deck.node.stream_paused and deck.node.volume_db < -60.0 and "count_slam" not in ids() and heard.has("band_stops"), "Gerald walks in: the band stops dead, and so does the fight")
+	blocks_mixed(2)
+	var stood: float = deck.node.get_playback_position()
+	act.call("walk", 2.2)
+	check(heard.has("gerald_step") and heard.has("gerald_hums_in") and heard.gerald_hums_in - began > 0.6 and heard.gerald_hums_in - began < 0.85, "only his small steps, and a scrap of the tune")
+	act.call("hat", 0.9)
+	act.call("cross", 1.1)
+	act.call("burn", 1.5)
+	check(["gerald_hat_lifted", "cross_drawn", "count_burnt"].all(func(id): return heard.has(id)) and "gerald_hums_in" not in ids(), "the hat, the cross, the burn: %s" % str(heard.keys()))
+	check(deck.node.stream_paused and deck.node.get_playback_position() == stood, "the band waits where it stopped: at %.4f, now at %.4f" % [stood, deck.node.get_playback_position()])
+	act.call("after", 0.7)
+	check(heard.has("band_back") and deck.node.stream_paused, "somebody counts them in")
+	act.call("leave", 0.05)
+	var bars: Array = Sound.list.music_boss_count.bars
+	var now: float = deck.node.get_playback_position()
+	var next: float = bars.filter(func(bar): return bar > stood)[0]
+	check(not deck.node.stream_paused and deck.node.volume_db > -10.0 and absf(now - next) < 0.15, "and they are back at the next bar: stopped at %.2f, went on at %.2f, bar at %.2f" % [stood, now, next])
+	check(hub.decks.filter(func(one): return one.kind == "music").size() == 1, "the same band as before")
+	heard.erase("gerald_step")
+	act.call("leave", 1.0)
+	check(heard.has("gerald_step"), "he walks out again while they play")
+	# the last bar, and somebody who leaves in the middle of it
+	deck.node.seek(bars[-1] + 0.5)
+	act.call("walk", 0.3)
+	act.call("leave", 0.05)
+	check(deck.node.get_playback_position() < 0.3, "after the last bar comes the first")
+	act.call("walk", 0.3)
+	wind(0.7)
+	check(not hub._halted and not deck.node.stream_paused, "nobody follows the run any more: the band does not wait for ever")
+	check(bars.size() == 28 and Sound.list.music_boss_count_half.bars == bars and not Sound.list.portrait_found.takes.is_empty(), "both halves of his fight know their bars, and a picture has its sound")
+
+
+## The gramophone.
+func plays_records() -> void:
+	var counts: Dictionary = Ledger._counts
+	Ledger._counts = {}
+	Sound.music("title")
+	wind(3.0)
+	check(Sound.records() == [] and Sound._tracks.music == "music_title", "nobody beaten, no records")
+	Sound.put_on("duke")
+	wind(0.1)
+	check(Ledger.record == "" and Sound._tracks.music == "music_title", "and none to put on")
+	Ledger._counts = {"beat_duke": 2.0, "beat_count": 1.0}
+	check(Sound.records() == ["duke", "count"], "one from everybody who was beaten: %s" % str(Sound.records()))
+	Sound.put_on("duke")
+	wind(0.1)
+	check(Sound._tracks.music == "music_record_duke" and "needle_drop" in ids(), "a record is put on")
+	wind(3.0)
+	var first = Sound._hub.decks[-1].node
+	Sound.put_on("count")
+	wind(3.0)
+	check(Sound._tracks.music == "music_record_count" and Sound._hub.decks[-1].id == "music_record_count" and Sound._hub.decks[-1].node != first and Sound._hub.decks.filter(func(deck): return deck.kind == "music").size() == 1, "another one begins from its beginning")
+	Sound.music("world_1")
+	wind(0.1)
+	Sound.music("title")
+	wind(0.1)
+	check(Sound._tracks.music == "music_record_count", "back at the title it is still on")
+	var ledger := "user://test_sound_ledger.json"
+	Ledger.path = ledger
+	Ledger.save_file()
+	Ledger.record = ""
+	Ledger.open(ledger)
+	wind(0.1)
+	check(Ledger.record == "count" and Sound._tracks.music == "music_record_count", "and after starting the game again")
+	Ledger._counts = {}
+	wind(0.1)
+	check(Sound._tracks.music == "music_title", "a record nobody left is not played")
+	Sound.put_on("")
+	check(Ledger.record == "", "the title's own tune can be put back")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ledger))
+	Ledger.open("")
+	Ledger._counts = counts
+
+
+## Every world tune, mixed as the game does it, against its layers read one by one: they must never drift apart,
 ## also not where the tune begins again.
 func in_step() -> void:
-	for number in 4:
-		var info: Dictionary = Sound.list["music_world_%d" % (number + 1)]
+	for id: String in ["world_1", "world_2", "world_3", "world_4", "record_duke", "record_widow", "record_morell", "record_count"]:
+		var info: Dictionary = Sound.list["music_" + id]
 		var parts: Array = info.takes.map(func(take): return load("res://sound/" + take))
-		check(parts[0].get_length() == parts[1].get_length(), "both layers of world %d are equally long: %s" % [number + 1, parts[0].get_length() - parts[1].get_length()])
+		check(parts.all(func(part): return part.get_length() == parts[0].get_length()), "all layers of %s are equally long" % id)
 		var both := AudioStreamSynchronized.new()
-		both.stream_count = 2
-		for i in 2:
+		both.stream_count = parts.size()
+		for i in parts.size():
 			both.set_sync_stream(i, parts[i])
 		for start: float in [0.0, parts[0].get_length() - 0.5]:  # the second one goes over the seam, twice as long as what is left
-			var players := [both, parts[0], parts[1]].map(func(stream): return stream.instantiate_playback())
+			var players := ([both] + parts).map(func(stream): return stream.instantiate_playback())
 			for player in players:
 				player.start(start)
 			var worst := 0.0
 			var loud := 0.0
 			for i in 24:
 				var sound := players.map(func(player): return player.mix_audio(1.0, 2048))
-				for k in 2048:
-					worst = maxf(worst, (sound[0][k] - sound[1][k] - sound[2][k]).length())
+				for k in range(0, 2048, 3):
+					var one_by_one: Vector2 = sound[1][k]
+					for part in range(2, sound.size()):
+						one_by_one += sound[part][k]
+					worst = maxf(worst, (sound[0][k] - one_by_one).length())
 					loud = maxf(loud, sound[0][k].length())
-			check(loud > 0.02 and worst < 0.0001, "world %d from %.1f s: the layers stay in step, off by %.6f of %.3f" % [number + 1, start, worst, loud])
+			check(loud > 0.02 and worst < 0.0001, "%s from %.1f s: the layers stay in step, off by %.6f of %.3f" % [id, start, worst, loud])
 
 
 func _run() -> void:
@@ -436,7 +661,7 @@ func _run() -> void:
 	Sound.follow(world)
 	check(Sound._tracks.ambience == "between_worlds" and Sound._tracks.music == "music_between", "in between")
 	var shrugs := {}
-	for i in 12:
+	for i in 40:
 		world.over = "won" if i % 2 else "lost"
 		Sound.follow(world)
 		wind(4.0)
@@ -455,6 +680,11 @@ func _run() -> void:
 	var last_bar = Sound._hub.decks.filter(func(deck): return deck.id == "music_encore")
 	check(Sound._tracks.music == "music_encore" and last_bar.size() == 1 and last_bar[0].node.playing and last_bar[0].level == 1.0, "nor over the encore")
 	in_step()
+	await last_words(world)
+	hums(world)
+	await walks_in(world)
+	Sound._hub._followed = -INF
+	plays_records()
 	Sound.music("title")
 	check(shrugs.size() == 4, "one victory, and three ways to shrug at a death: %s" % str(shrugs.keys()))
 	Bot.release_all()

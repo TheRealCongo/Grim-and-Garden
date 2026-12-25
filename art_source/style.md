@@ -93,3 +93,12 @@ Scripts: `wardrobe.py` (layers, own clothes, first pieces), `wardrobe2.py` (the 
 - Hats sit on the hair, not on the skull. The nightcap stays short and plump; the shroud has no hood and no point on the head; the dress uniform has no badges, armband or medals.
 - **Patchwork** is seven big plain pieces with thick light stitches. Eight small mottled ones looked like camouflage at game size. **Skeleton suit:** the hip bone is one butterfly, never two round balls under the breastbone, and not a crescent (it smiles). **Gilded spade:** bright gold, one hard highlight, teal wrapping, no round chips (two of them are eyes).
 - All 22 pieces at game size: `wardrobe_sheet.png`.
+
+## The Greenhouse (2026-12-24)
+
+Scripts: `room.py` (builds and renders the room), `room_light.py` (night, glass, lamp light, the lit things, the keys).
+
+- His home between graves: Victorian glass on a brick wall, half in the ground, roots through a broken pane. Iron and glass dull, only lamps and brass are warm. Nothing hangs straight.
+- What can be pressed is large, has a paper label at its foot and stands clear of its neighbours. Nothing else may look like a way out or a thing to press: a ladder and a hatch were taken out for that reason.
+- **A thing has moved:** `room_light.py` prints where each piece lies. Those numbers go into `ui/greenhouse.gd`.
+- Gerald's bowler sits level and low in front. Tipped back, the turned-up brim looks like horns.

@@ -41,6 +41,7 @@ var rush_left := 0.0
 var rush_direction := Vector2.RIGHT
 var recover_left := 0.0
 var dazed := false
+var flat := false  # plays dead itself while the Count drinks to the dead
 var under := false  # a mole on its way through the soil
 var guard := Vector2.RIGHT  # where a pallbearer points its coffin
 var leader: Node2D = null  # who whistled this one up
@@ -106,7 +107,7 @@ func _learned() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if world.over != "" or not _tick(delta):
+	if world.over != "" or not _tick(delta) or flat:
 		return
 	under = stats.has("burrows") and alert and windup_left <= 0.0 and recover_left <= 0.0
 	if kind == "pallbearer" and not dazed and alert and windup_left <= 0.0 and recover_left <= 0.0:  # it stands still while it swings: go round it
@@ -154,8 +155,10 @@ func _physics_process(delta: float) -> void:
 	_walk(target, stats.speed * (1.0 if alert else IDLE_SPEED), delta)
 
 
-## Timers, knockback and poison. False while asleep or dead.
+## Timers, knockback and poison. False while asleep, dead or interrupted.
 func _tick(delta: float) -> bool:
+	if world.held():
+		return false
 	if not alert and position.distance_squared_to(world.player.position) > SLEEP_DISTANCE * SLEEP_DISTANCE:
 		return false
 	flash_left = maxf(flash_left - delta, 0.0)
@@ -168,6 +171,19 @@ func _tick(delta: float) -> bool:
 		poison_left -= delta
 		hurt(poison * delta, Vector2.ZERO, true)  # it came in with the shovel, or with a spray that was counted itself
 	return hp > 0.0
+
+
+## Down for as long as the toast lasts. Whatever it was about to do, it does not.
+func lie_flat(down: bool) -> void:
+	if flat == down:
+		return
+	flat = down
+	windup_left = 0.0
+	rush_left = 0.0
+	if not down:
+		act = "rise"
+		act_left = ACT_TIME
+		recover_left = maxf(recover_left, ACT_TIME)
 
 
 func daze(time: float) -> void:

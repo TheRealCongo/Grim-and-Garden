@@ -14,9 +14,15 @@ const Content := preload("res://content.gd")
 const Progress := preload("res://progress.gd")
 const Gerald := preload("res://gerald.gd")
 const Ledger := preload("res://ledger.gd")
+const Pages := preload("res://pages.gd")
+const Portraits := preload("res://portraits.gd")
 const Sound := preload("res://sound.gd")
+const Scouts := preload("res://scouts.gd")
+const Daily := preload("res://daily.gd")
+const Rescue := preload("res://rescue.gd")
 const Keys := preload("res://keys.gd")
 const Settings := preload("res://ui/settings.gd")
+const Words := preload("res://words.gd")
 
 const Champion := preload("res://champion.gd")
 const BOSSES := {"duke": Duke, "widow": Widow, "morell": Morell, "count": Count}
@@ -73,6 +79,7 @@ const TEA_TIME := 4.0  # a puddle of tea stays hot
 const PEACE_TIME := 6.0  # after a boss, before the floor cracks open
 const GRAB_TIME := 4.1  # and how long you are pulled down
 const GRAB_SKIP := 0.5  # after this much of it you may skip the rest
+const CAPTION_TIME := 4.6  # what a boss says to you can be read this long
 const FAREWELL_TIME := 5.6  # the end of the last boss, until the picture is all sun
 const FALL_TOUGH := [1.0, 1.2, 1.3, 1.45]  # vermin are this much stronger after so many strata in one run: you bring everything with you
 const FALL_HP := 0.5  # you land in the next strata with at least this share of your health
@@ -111,7 +118,7 @@ var strata := {}  # the entry of Content.STRATA this run is in
 var piles: Array[Dictionary] = []    # {pos, amount, family}
 var pots: Array[Vector2] = []
 var plants: Array[Dictionary] = []   # {pos, family}: dig them up for mulch
-var things: Array[Dictionary] = []   # {kind: relic / jar / thorns, pos, ...}
+var things: Array[Dictionary] = []   # {kind: relic / jar / page / portrait / thorns, pos, ...}
 var geysers: Array[Dictionary] = []  # {pos, phase}
 var blasts: Array[Dictionary] = []   # {pos, radius, left, time, damage, cloud}
 var clouds: Array[Dictionary] = []   # {pos, radius, left, dps, hurts}
@@ -127,11 +134,17 @@ var targets: Array[Vector2] = []     # iron dummies only a shell can break
 var flag := 0.0  # how far your colours are up
 var soil := Vector2.ZERO  # where a dandelion seed can resprout
 var time := 0.0
+var daily := ""  # the date, if this is a Daily Grave
+var time_above := 0.0  # and the seconds it took to get this far down
 var over := ""  # "", "won", "lost" or "descended": dragged below, and waiting for go_down() or go_home()
 var heap: Heap = null  # the rules of the last strata, while you are in it
 var gerald: Gerald = null
+var scouts: Scouts = null  # what the boss sends after you
+var rescue: Rescue = null  # who walks in on the last fight
 var gerald_gave := false  # his present for this run
+var gerald_hit := false  # in this run
 var gerald_sulks := false  # he sits further away the next time
+var left_over: Array[Dictionary] = []  # {pos, what}: beside the shaft, by how the last run ended. Only to be looked at.
 var descent := 0.0  # runs down once a boss is beaten: first some peace, then the pull
 var remains := {}  # {pos, boss}: the heap a beaten boss leaves; the last one's {size} too
 var farewell := 0.0  # seconds of the last boss's end still to come; the run is won and booked from its first moment
@@ -147,10 +160,12 @@ var seals := 0
 var banner := ""
 var banner_tip := ""
 var banner_left := 0.0
+var caption := {}  # {who, text, left}: what a boss says, on a slip of paper
 ## How much the vermin have learned from you: one step for every three growths at their last tier.
 var threat := 0
 var ambush_wave := 0
 var secrets_found := 0
+var page_found := false  # a torn page in this run
 var secrets_total := 0
 var _eye_struck := false
 var _last_tile := Vector2i(-1, -1)
@@ -172,6 +187,7 @@ static func prepare(the_strata: Dictionary, from := 0) -> void:
 	_drop_made()
 	var land := Level.new()
 	land.strata = the_strata
+	land.with_portrait = Portraits.is_missing(the_strata.boss)
 	var dice := RandomNumberGenerator.new()
 	if from == 0:
 		dice.randomize()
@@ -197,7 +213,7 @@ func _ready() -> void:
 	_add_inputs()
 	progress.load_file()
 	rng.randomize()
-	start()
+	start(-1 if daily == "" else Daily.dice(daily, 0))
 
 
 ## Builds a new grotto. The same seed always gives the same one. `faller`: the undertaker who comes down from the last one.
@@ -211,6 +227,7 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	for list: Array in [enemies, piles, pots, things, geysers, blasts, clouds, truffles, plants, regions_seen, darts, wires, cocoons, looms, gourds, allies, watchers, targets]:
 		list.clear()
 	boss = null
+	time_above = time_above + time if faller != null else 0.0
 	time = 0.0
 	over = ""
 	descent = 0.0
@@ -227,18 +244,23 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	earned = 0
 	_last_tile = Vector2i(-1, -1)
 	banner_left = 0.0
+	caption = {}
 	ambush_wave = 0
 	flag = 0.0
 	secrets_found = 0
 	_eye_struck = false
 	progress.strata = clampi(progress.strata, 0, progress.open_strata() - 1)
 	strata = Content.STRATA[progress.strata]
+	var hangs := daily == "" and Portraits.is_missing(strata.boss)  # nothing in a Daily Grave comes home
 	var made := _drop_made()
-	if not made.is_empty() and (run_seed >= 0 or arena or made.land.strata != strata or made.from not in [0, rng.state]):
+	if not made.is_empty() and (made.land.with_portrait != hangs or run_seed >= 0 or arena or made.land.strata != strata or made.from not in [0, rng.state]):
 		made = {}
 	level = Level.new() if made.is_empty() else made.land
 	level.strata = strata
+	level.with_portrait = hangs
+	scouts = Scouts.new(self)
 	heap = Heap.new(self) if strata.boss == "count" else null
+	rescue = Rescue.new(self) if strata.boss == "count" else null
 	if faller != null:
 		player.let_go()
 		player.hp = maxf(player.hp, player.max_hp() * FALL_HP)
@@ -247,6 +269,9 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 		player.world = self
 		player.hp = player.max_hp()
 		actors.add_child(player)
+	if gerald != null:
+		gerald.hush()
+	left_over.clear()
 	if arena:
 		gerald = null
 		level.make_arena()
@@ -258,14 +283,56 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 			rng.state = made.dice.state  # as if it had been rolled here
 		for mark in level.marks:
 			_place(mark)
+		page_found = page_found and faller != null
+		if not level.portrait.is_empty():
+			things.append({"kind": "portrait", "id": strata.boss, "pos": level.portrait.pos})
+		if not page_found and daily == "":
+			things.append_array([Pages.hide(level)].filter(func(page): return not page.is_empty()))
 		gerald = Gerald.new(self, level.beside_the_trail(6.5 if gerald_sulks else 4.5), gerald_sulks)
-		gerald_gave = gerald_gave and faller != null
+		gerald_gave = gerald_gave and faller != null and descended != 3  # down there he has something else for you
+		gerald_hit = gerald_hit and faller != null
+		if faller == null:
+			_leave_things()
 		gerald_sulks = false
 		if progress.level("keepsake") > 0 and faller == null:
 			offer_relics(player.position + Vector2(-60, -60), Content.RELICS)
-	secrets_total = level.tiles.count(Level.CRACKED) + level.places.filter(func(place): return place.type == "nook").size()
+	if daily != "":
+		Ledger.dug_daily(daily, "left", progress.strata + 1, 0, time_above)
+	secrets_total = level.tiles.count(Level.CRACKED) - (0 if level.portrait.is_empty() else 1) + level.places.filter(func(place): return place.type == "nook").size()
 	view.reset()
 	camera.position = view.iso(player.position)
+
+
+## What the last run left behind: flowers after a win, mushrooms on a death, worms where you gave up. Whoever has got you
+## three times running has come to show his trophy, and the Count's hat lies with Gerald after his end.
+func _leave_things() -> void:
+	var outfit := Ledger.dressed_for()
+	if outfit != "":
+		player.tell("%s. The Ledger has a word about it." % Ledger.SETS[outfit].name)
+	if Ledger.last.is_empty():
+		return
+	var spots := _beside_the_shaft()
+	var again: bool = Ledger.last.result == "lost" and Ledger.killer_again >= 3 and Ledger.last.by == Ledger.killer and Content.ENEMIES.has(Ledger.killer) and not BOSSES.has(Ledger.killer)
+	if again and not spots.is_empty():
+		left_over.append({"pos": spots.pop_back(), "what": "trophy", "kind": Ledger.killer})
+	for at: Vector2 in spots.slice(0, 3):
+		left_over.append({"pos": at, "what": {"won": "sprout_bloom", "lost": "sprout_rotten", "gave_up": "sprout_burrow"}[Ledger.last.result]})
+	if Ledger.last.result == "won" and Ledger.last.by == "count":
+		left_over.append({"pos": level.slide(gerald.pos, Vector2(46, -14), 8.0), "what": "count_hat"})
+
+
+## Free places round the start, off the trail and out of everybody's way.
+func _beside_the_shaft() -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	var middle: Vector2 = level.places[0].pos
+	for i in 14:
+		var at := middle + Vector2.from_angle(TAU * i * 5.0 / 14.0) * TILE * (2.6 + 0.5 * (i % 3))
+		var tile := Level.tile_of(at)
+		if level.blocked(at, 30.0) or at.distance_to(gerald.pos) < 120.0 or at.distance_to(player.position) < 90.0 \
+				or level.trail.has(tile) or level.marks.any(func(mark): return mark.pos.distance_to(at) < 60.0) or spots.any(func(other): return other.distance_to(at) < 90.0):
+			continue
+		spots.append(at)
+	return spots
 
 
 func _place(mark: Dictionary) -> void:
@@ -376,6 +443,8 @@ func kill(enemy: Enemy) -> void:
 			level.places[enemy.home_place].state = "done"
 	enemy.queue_free()
 	if enemy == boss:
+		say(enemy.kind, Words.LAST[enemy.kind])
+		caption.left = maxf(CAPTION_TIME, Words.ask_sound("say", "last_words_" + enemy.kind))
 		earn_seeds("boss")
 		if strata.boss not in progress.keys:
 			progress.keys.append(strata.boss)
@@ -484,9 +553,13 @@ func pulled() -> float:
 	return 1.0 if over == "descended" else 1.0 - minf(descent / GRAB_TIME, 1.0) if descent > 0.0 else 0.0
 
 
-## Nothing can hurt you once the boss is beaten or the run is over.
+## Nothing can hurt you once the boss is beaten or the run is over, nor while everybody stares at Gerald.
 func is_safe() -> bool:
-	return over != "" or descent > 0.0
+	return over != "" or descent > 0.0 or (rescue != null and rescue.spares())
+
+
+func held() -> bool:
+	return rescue != null and rescue.holds()
 
 
 ## The share of their usual health and damage vermin have in this run.
@@ -498,7 +571,7 @@ func toughness() -> float:
 func go_down() -> void:
 	if over == "descended":
 		progress.strata += 1
-		start(-1, false, player)
+		start(-1 if daily == "" else Daily.dice(daily, progress.strata), false, player)
 		player.tell("They heard you fall. The vermin here are wide awake.")
 
 
@@ -518,9 +591,17 @@ func earn_seeds(what: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	shake = maxf(shake - 30.0 * delta, 0.0)
+	if not caption.is_empty() and (banner_left <= 0.0 or over != ""):  # one thing at a time
+		caption.left -= delta
+		if caption.left <= 0.0:
+			caption = {}
 	if farewell > 0.0:
 		_run_farewell(delta)
+	if gerald != null and is_safe():
+		gerald.hush()
 	if over != "":
+		return
+	if rescue != null and rescue.run(delta):
 		return
 	time += delta
 	banner_left = maxf(banner_left - delta, 0.0)
@@ -532,6 +613,7 @@ func _physics_process(delta: float) -> void:
 		gerald.run(delta)
 	if heap != null:
 		heap.run(delta)
+	scouts.run(delta)
 	_run_places(delta)
 	_run_blasts(delta)
 	_run_clouds(delta)
@@ -549,6 +631,19 @@ func _physics_process(delta: float) -> void:
 		if thing.kind == "jar" and player.hp < player.max_hp() and thing.pos.distance_to(player.position) < 34.0:
 			player.heal(JAR_HEAL)
 			Sound.play("jar_drunk")
+			things.erase(thing)
+			break
+		if thing.kind == "page" and thing.pos.distance_to(player.position) < 40.0:
+			page_found = true
+			player.tell(Pages.find(thing.id))
+			if things.any(func(other): return other.kind == "portrait"):
+				caption = {"who": "On the back of it", "text": Portraits.whisper(level), "left": CAPTION_TIME}
+			Sound.play("page_turn")
+			things.erase(thing)
+			break
+		if thing.kind == "portrait" and thing.pos.distance_to(player.position) < Portraits.REACH:
+			player.tell(Portraits.find(thing.id))
+			Sound.play("portrait_found")
 			things.erase(thing)
 			break
 
@@ -571,7 +666,11 @@ func _look_around() -> void:
 				Ledger.add("secrets")
 				if player.tier("worm") == player.TIERS:
 					earn_seeds("secret")
-			_announce(level.places[here].name, level.places[here].tip)
+			if level.places[here].type == "evening" and daily == "" and Ledger.count("evening") == 0:  # nothing in a Daily Grave comes home
+				Ledger.add("evening")
+				Ledger.save_file()
+				player.tell("The Ledger has a line about it.")
+			announce(level.places[here].name, level.places[here].tip)
 		return
 	var ground := level.region_at(tile)
 	if ground != region:
@@ -581,7 +680,7 @@ func _look_around() -> void:
 			region = ground
 			if ground not in regions_seen:
 				regions_seen.append(ground)
-				_announce(Content.REGIONS[ground].name, "")
+				announce(Content.REGIONS[ground].name, "")
 
 
 ## Something on you has grown to its last tier. Every third time, everything down here takes note.
@@ -594,13 +693,19 @@ func stir() -> void:
 		enemy.harden(threat)
 	Sound.play("relic_cursed")
 	shake = maxf(shake, 8.0)
-	_announce("They are growing too", THREATS[now - 1])
+	announce("They are growing too", THREATS[now - 1])
 
 
-func _announce(title: String, tip: String) -> void:
+func announce(title: String, tip: String) -> void:
 	banner = title
 	banner_tip = tip
 	banner_left = 4.0
+
+
+func say(who: String, text: String) -> void:
+	if text != "":
+		caption = {"who": Words.SPEAKERS[who], "text": text, "left": CAPTION_TIME}
+		banner_left = minf(banner_left, 0.5)
 
 
 func _run_places(delta: float) -> void:
@@ -631,6 +736,7 @@ func _run_places(delta: float) -> void:
 				place.state = "shut"
 				_shut(here, true)
 				boss.awake = true
+				say(boss.kind, Words.greeting(boss.kind))
 		"nursery":
 			if place.state == "" and (player.position.distance_to(place.pos) < NURSERY_WAKE or cocoons.any(func(cocoon): return cocoon.fuse >= 0.0 and cocoon.get("place", -1) == here)):
 				place.state = "awake"
@@ -657,9 +763,9 @@ func earn_seal() -> void:
 	Ledger.add("seals")
 	earn_seeds("seal")
 	if seals > SEALS_NEEDED:
-		_announce("A spare wax seal", "The gate is open already, but it is worth seeds")
+		announce("A spare wax seal", "The gate is open already, but it is worth seeds")
 	else:
-		_announce("A wax seal", "%d of %d. %s" % [seals, SEALS_NEEDED, strata.gate_opens.split(". ")[1] if seals == SEALS_NEEDED else "Three open " + strata.gate])
+		announce("A wax seal", "%d of %d. %s" % [seals, SEALS_NEEDED, strata.gate_opens.split(". ")[1] if seals == SEALS_NEEDED else "Three open " + strata.gate])
 
 
 ## Places that still have a seal to give.
@@ -696,7 +802,7 @@ func _ambush(place: Dictionary) -> void:
 		var guard := spawn_guard("ambush", place.pos if player.position.distance_to(place.pos) > 120.0 else level.slide(place.pos, player.position.direction_to(place.pos) * 200.0, 24.0), here)
 		guard.alert = true
 		guard.last_known = player.position
-		_announce(guard.title, "The seal is on this one")
+		announce(guard.title, "The seal is on this one")
 		kinds = kinds.slice(0, 2)  # and brings only two
 	for i in kinds.size():
 		var offset := Vector2.from_angle(TAU * (i + 0.5) / kinds.size()) * Vector2(330, 210)
@@ -1118,7 +1224,7 @@ func plant_soil() -> void:
 func usable() -> Dictionary:
 	var best := {}
 	for thing in things:
-		if thing.kind != "jar" and thing.pos.distance_to(player.position) < REACH + (12.0 if thing.kind == "thorns" else 0.0) \
+		if thing.kind not in ["jar", "page", "portrait"] and thing.pos.distance_to(player.position) < REACH + (12.0 if thing.kind == "thorns" else 0.0) \
 				and (best.is_empty() or thing.pos.distance_to(player.position) < best.pos.distance_to(player.position)):
 			best = thing
 	return best
@@ -1199,12 +1305,20 @@ func break_wall(tile: Vector2i) -> void:
 	Sound.play("secret_found")
 	level.set_tile(tile, Level.FLOOR)
 	view.tiles_changed()
+	if tile == level.portrait.get("door"):  # what is in there is worth nothing to anybody else
+		shake = 7.0
+		return
 	secrets_found += 1
 	Ledger.add("secrets")
 	for i in 2 if player.tier("worm") == player.TIERS else 1:
 		earn_seeds("secret")
 	shake = 7.0
 	banner_left = 0.0
+
+
+func _exit_tree() -> void:
+	if gerald != null:
+		gerald.hush()
 
 
 func _process(delta: float) -> void:

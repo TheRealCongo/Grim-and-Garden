@@ -3,10 +3,13 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . -s tests/test_rules.gd [-- _duke _descent, for only those groups]
 
 const Bot := preload("res://tests/bot.gd")
+const Rescue := preload("res://rescue.gd")
+const Portraits := preload("res://portraits.gd")
 const Level := preload("res://level.gd")
 const Content := preload("res://content.gd")
 const View := preload("res://view.gd")
 const Ledger := preload("res://ledger.gd")
+const Settings := preload("res://ui/settings.gd")
 
 var save := "user://test_progress_%d.json" % OS.get_process_id()  # several test runs at once share user://
 var world: Node2D
@@ -20,17 +23,19 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var errors = load("res://tests/errors.gd").listen()
 	world = Bot.open(self)
 	world.hide()
 	await physics_frame
-	for group in [_buttons, _directions, _turning, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _spray_and_dash,
-			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _power_ups, _gourd, _synergies, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _beetle, _duke, _catacombs, _barracks, _heap, _blame, _only_the_shovel, _descent, _farewell, _gerald, _ledger, _difficulty, _spares, _endings, _bench]:
+	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash,
+			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _power_ups, _gourd, _synergies, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _beetle, _duke, _catacombs, _barracks, _heap, _rescue, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench]:
 		var asked := OS.get_cmdline_user_args()
 		if asked.is_empty() or group.get_method() in asked:
 			await group.call()
 	Bot.release_all()
 	if FileAccess.file_exists(save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
+	failures += errors.report()
 	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d RULE CHECKS PASSED" % passed)
 	quit(1 if failures else 0)
 
@@ -85,7 +90,7 @@ func dummy(kind: String, offset: Vector2) -> Node2D:
 ## Sends device events, not actions, so a wrong button mapping shows up here.
 func _buttons() -> void:
 	await fresh()
-	var keys := {"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "dash": KEY_SPACE, "scoop": KEY_E, "use": KEY_F, "throw": KEY_Q, "play_dead": KEY_SHIFT, "restart": KEY_R, "turn": KEY_CTRL}
+	var keys := {"left": KEY_A, "right": KEY_D, "up": KEY_W, "down": KEY_S, "dash": KEY_SPACE, "scoop": KEY_E, "use": KEY_F, "throw": KEY_Q, "play_dead": KEY_SHIFT, "restart": KEY_R, "turn": KEY_CTRL, "turn_back": KEY_ALT}
 	var mouse := {"shovel": MOUSE_BUTTON_LEFT, "spray": MOUSE_BUTTON_RIGHT}
 	var pads := {"dash": JOY_BUTTON_A, "use": JOY_BUTTON_X, "throw": JOY_BUTTON_Y, "spray": JOY_BUTTON_RIGHT_SHOULDER, "scoop": JOY_BUTTON_LEFT_SHOULDER, "restart": JOY_BUTTON_START,
 		"turn": JOY_BUTTON_DPAD_RIGHT, "turn_back": JOY_BUTTON_DPAD_LEFT}
@@ -147,6 +152,21 @@ func _directions() -> void:
 
 
 ## The view turns, and up stays up on the screen: at all eight sides, and on the way from one to the next.
+## The light you carry is how far you see.
+func _light() -> void:
+	for has: Array in [[[], 1.0], [["wick"], 0.8], [["candle"], 1.25], [["wick", "candle"], 1.0]]:
+		await fresh()
+		world.player.relics.assign(has[0])
+		var full: Vector2 = root.get_visible_rect().size
+		await process_frame
+		await process_frame
+		check(world.view._seen().x >= full.x / minf(has[1], 1.0) - 0.5, "with %s everything is drawn that comes into sight, from the first moment" % [has[0]])
+		await seconds(1.2)
+		check(is_equal_approx(world.camera.zoom.x, has[1]), "with %s the camera stands at %.2f (%.2f)" % [has[0], has[1], world.camera.zoom.x])
+		var at: Vector2 = root.get_canvas_transform() * View.iso(world.player.position)
+		check(at.distance_to(full / 2.0) < 60.0, "and he stays in the middle")
+
+
 func _turning() -> void:
 	await fresh()
 	for i in 8:
@@ -173,28 +193,29 @@ func _turning() -> void:
 	await fresh()
 	check(world.view.step == 0 and View.turn == 0.0, "a new run starts at the usual side")
 
-	# Ctrl is held together with everything else, and the keys then carry it as a modifier.
-	for pair in [["up", KEY_W], ["play_dead", KEY_SHIFT], ["dash", KEY_SPACE], ["shovel", MOUSE_BUTTON_LEFT]]:
-		var ctrl := InputEventKey.new()
-		ctrl.physical_keycode = KEY_CTRL
-		ctrl.ctrl_pressed = true
-		ctrl.pressed = true
-		Input.parse_input_event(ctrl)
-		var event: InputEventWithModifiers = InputEventMouseButton.new() if pair[0] == "shovel" else InputEventKey.new()
-		if event is InputEventKey:
-			event.physical_keycode = pair[1]
-		else:
-			event.button_index = pair[1]
-		event.ctrl_pressed = true
-		event.pressed = true
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-		var both: bool = Input.is_action_pressed(pair[0]) and Input.is_action_pressed("turn")
-		for down: InputEvent in [ctrl.duplicate(), event.duplicate()]:  # Ctrl is let go first
-			down.pressed = false
-			Input.parse_input_event(down)
-		Input.flush_buffered_events()
-		check(both and not Input.is_action_pressed(pair[0]) and not Input.is_action_pressed("turn"), "Ctrl works together with %s, and nothing sticks" % pair[0])
+	# Ctrl and Alt are held together with everything else, and the keys then carry them as a modifier.
+	for turning: Array in [["turn", KEY_CTRL, "ctrl_pressed", "Ctrl"], ["turn_back", KEY_ALT, "alt_pressed", "Alt"]]:
+		for pair in [["up", KEY_W], ["play_dead", KEY_SHIFT], ["dash", KEY_SPACE], ["shovel", MOUSE_BUTTON_LEFT]]:
+			var held := InputEventKey.new()
+			held.physical_keycode = turning[1]
+			held.set(turning[2], true)
+			held.pressed = true
+			Input.parse_input_event(held)
+			var event: InputEventWithModifiers = InputEventMouseButton.new() if pair[0] == "shovel" else InputEventKey.new()
+			if event is InputEventKey:
+				event.physical_keycode = pair[1]
+			else:
+				event.button_index = pair[1]
+			event.set(turning[2], true)
+			event.pressed = true
+			Input.parse_input_event(event)
+			Input.flush_buffered_events()
+			var both: bool = Input.is_action_pressed(pair[0]) and Input.is_action_pressed(turning[0])
+			for down: InputEvent in [held.duplicate(), event.duplicate()]:  # it is let go first
+				down.pressed = false
+				Input.parse_input_event(down)
+			Input.flush_buffered_events()
+			check(both and not Input.is_action_pressed(pair[0]) and not Input.is_action_pressed(turning[0]), "%s works together with %s, and nothing sticks" % [turning[3], pair[0]])
 
 	# The same fight, once from one side and once while the view turns at random.
 	var ends := []
@@ -304,7 +325,7 @@ func _hidden_places() -> void:
 			for i in level.vaults.size():
 				if view.shut[level.SEALED + i] != 1.0 or not level.vaults[i][1].all(func(tile): return view._is_covered(Level.middle(tile))):
 					seen_through.append([side, i])
-		check(level.vaults.size() == level.SECRETS + level.THORN_NOOKS and seen_through.is_empty(), "%s: no side shows what is behind a crack or thorns %s" % [name, seen_through])
+		check(level.vaults.size() == level.SECRETS + level.THORN_NOOKS + 1 and seen_through.is_empty(), "%s: no side shows what is behind a crack or thorns %s" % [name, seen_through])
 		view.step = 0
 		for i in level.vaults.size():
 			var door: Vector2i = level.vaults[i][0]
@@ -324,12 +345,19 @@ func _hidden_places() -> void:
 
 	# Hidden places lie at the edge of the world: footprints lead there from where everybody walks.
 	var missing := []
+	var unseen := []
 	for strata in Content.STRATA.size():
 		world.progress.keys.assign(Content.STRATA.map(func(entry): return entry.boss))
 		world.progress.strata = strata
-		for i in 4:
-			await fresh(20 + i, false)
+		for i in 6:
+			await fresh(20 + i if i < 4 else 37 + i, false)
 			var open: Dictionary = world.level._flood(Level.tile_of(player.position))
+			world.view.step = 0
+			world.view._shape_banks()
+			var door: Vector2i = world.level.portrait.door
+			var patch: Array = world.view.patch_spot(door, Vector2(world.level.vaults[-1][1][4] - door).normalized())
+			if patch.is_empty() or patch[2] < 40.0:
+				unseen.append([strata + 1, 20 + i, patch])
 			for index: int in world.level.mouths:
 				var mouth: Vector2i = world.level.mouths[index][0]
 				world.view.prints.clear()
@@ -338,6 +366,7 @@ func _hidden_places() -> void:
 				if steps.is_empty() or steps[-1][0].distance_to(Level.middle(mouth)) > 3.0 * world.TILE \
 						or not world.level.trail.keys().any(func(tile): return Level.middle(tile).distance_to(steps[0][0]) < 3.0 * world.TILE):
 					missing.append([strata + 1, 20 + i, index])
+	check(unseen.is_empty(), "the pale patch on the wall shows from the usual side: %s" % [unseen])
 	check(missing.is_empty(), "footprints lead from a trail to every hidden place: %s" % [missing])
 
 	# One line teaches the turn, in the first run only.
@@ -386,22 +415,218 @@ func _presses_match(when: String, ticks := 6) -> void:
 		check(laid.basis_xform(player.aim).normalized().dot(wanted) > 0.99, "%s, the pointer at %s is aimed at (%.3f)" % [when, spot, laid.basis_xform(player.aim).normalized().dot(wanted)])
 
 
-## Congo, Dec 24: the shovel swings where he faces, not where the mouse points.
+## Touches the mouse and says which way the pointer lies from him. Without a window it always stands in the corner of the
+## screen, so it is he who walks this way and that.
+func _touch_mouse() -> Vector2:
+	var pointer := InputEventMouseMotion.new()
+	pointer.position = Vector2(20, 20)
+	pointer.global_position = pointer.position
+	Input.parse_input_event(pointer)
+	Input.flush_buffered_events()
+	await frames(2)
+	return player.aim
+
+
+func _send(event: InputEvent, down: bool) -> void:
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+## Congo, Dec 24: he must never swing one way and look another. With the mouse he turns to the pointer for the swing; or,
+## if you set it so, he hits the way he walks.
 func _facing() -> void:
-	for way: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+	const Settings := preload("res://ui/settings.gd")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	for swing: String in ["mouse", "walk"]:
+		Settings.now.swing = swing
+		for turned: float in [0.0, 0.25, 0.5, 0.75]:
+			await fresh()
+			await seconds(0.5)  # until the picture stands still
+			var there: Vector2 = await _touch_mouse()
+			var way := there.rotated(PI + (turned - 0.375) * 1.6)  # never where the mouse is
+			var name := "%s, he walks %d degrees off the mouse" % [swing, rad_to_deg(way.angle_to(there))]
+			Bot.push("", way)
+			await frames(4)
+			var mouse := dummy("beetle", there * 90.0)
+			var ahead := dummy("beetle", way * 90.0)
+			for thing in [mouse, ahead]:
+				thing.stats.radius = 20.0
+			world.pots.clear()
+			world.plants.clear()
+			for side: Vector2 in [way, there]:
+				world.pots.append(player.position + side.rotated(0.4) * 80.0)
+				world.plants.append({"pos": player.position + side.rotated(-0.4) * 80.0, "family": "bloom"})
+			await frames(2)
+			check(player.facing.dot(way) > 0.99 and player.aim.dot(there) > 0.95, name + ": he looks where he walks (%.2f, aim %.2f)" % [player.facing.dot(way), player.aim.dot(there)])
+			var wanted := there if swing == "mouse" else way
+			_send(click, true)
+			await physics_frame
+			await physics_frame
+			_send(click, false)
+			var from: Vector2 = player.position
+			var looked := 1.0
+			for i in 14:
+				looked = minf(looked, player.facing.dot(wanted))
+				await physics_frame
+			var hit := [mouse.hp < mouse.stats.hp, ahead.hp < ahead.stats.hp]
+			check(looked > 0.95 and (player.position - from).dot(way) > 20.0, name + ": for the whole swing he looks where it goes, and walks on (%.2f)" % looked)
+			check(hit == [swing == "mouse", swing == "walk"], name + ": it hits there and nowhere else %s" % [hit])
+			check(world.pots.size() == 1 and world.plants.size() == 1 and (world.pots[0] - from).dot(wanted) < 0.0 and (world.plants[0].pos - from).dot(wanted) < 0.0, name + ": pots and plants too")
+			await seconds(0.3)
+			check(player.facing.dot(way) > 0.99, name + ": then he looks where he walks again")
+			Bot.release_all()
+	Settings.now.swing = "mouse"
+	# a cracked wall behind his back
+	await fresh()
+	await seconds(0.5)
+	var there: Vector2 = await _touch_mouse()
+	Bot.push("", -there)
+	await frames(4)
+	Bot.release_all()
+	await frames(2)
+	var crack := Level.tile_of(player.position + there * 58.0)
+	world.level.set_tile(crack, Level.CRACKED)
+	check(player.facing.dot(there) < -0.95, "he stands with his back to the mouse")
+	_send(click, true)
+	await frames(3)
+	_send(click, false)
+	check(world.level.tile_at(crack) == Level.FLOOR, "a cracked wall at the mouse breaks, whichever way he had walked")
+	await seconds(0.5)
+	check(player.facing.dot(there) > 0.95, "and standing still he goes on looking there")
+	# with the quickest shovel there is no time left between two swings
+	await fresh()
+	player.mutations.assign(["claw"])
+	player.tiers = {"claw": 3}
+	await seconds(0.5)
+	there = await _touch_mouse()
+	Bot.push("", -there)
+	_send(click, true)
+	await seconds(0.5)
+	check(player.facing.dot(there) > 0.9, "swinging without a pause he goes on looking at the mouse")
+	_send(click, false)
+	await seconds(0.4)
+	check(player.facing.dot(there) < -0.95, "and lets go of it when he stops")
+	Bot.release_all()
+	# without the mouse it is as it was, whatever is set
+	for swing: String in ["mouse", "walk"]:
+		Settings.now.swing = swing
 		await fresh()
-		player._mouse_aim = true  # the pointer lies wherever it lies
-		Bot.push("", way)
+		await _touch_mouse()
+		var tilt := InputEventJoypadMotion.new()
+		tilt.axis = JOY_AXIS_LEFT_X
+		tilt.axis_value = -1.0
+		Input.parse_input_event(tilt)
+		Input.flush_buffered_events()
+		await frames(4)
+		var trigger := InputEventJoypadMotion.new()
+		trigger.axis = JOY_AXIS_TRIGGER_RIGHT
+		trigger.axis_value = 1.0
+		Input.parse_input_event(trigger)
+		Input.flush_buffered_events()
 		await frames(3)
-		Bot.release_all()
-		var ahead = dummy("beetle", way * 90.0)
-		var behind = dummy("beetle", -way * 60.0)
+		var walked := View.walk(Vector2.LEFT).normalized()
+		check(player.shovel_cooldown > 0.0 and player.facing.dot(walked) > 0.95, swing + ", controller: he swings the way he walks (%.2f)" % player.facing.dot(walked))
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = JOY_AXIS_RIGHT_X
+		stick.axis_value = 1.0
+		Input.parse_input_event(stick)
+		Input.flush_buffered_events()
+		await seconds(0.5)
+		check(player.facing.dot(View.flat(Vector2.RIGHT).normalized()) > 0.95, swing + ", controller: the right stick turns him")
+		for event: InputEventJoypadMotion in [tilt, trigger, stick]:
+			event.axis_value = 0.0
+			Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await fresh()
+		Bot.push("", Vector2.UP)
+		await frames(4)
+		var ahead := dummy("beetle", Vector2(0, -90))
 		await hold("shovel", 0.1)
-		check(player.facing.dot(way) > 0.99 and ahead.hp < ahead.stats.hp and behind.hp == behind.stats.hp, "walk %s, stop and swing: it hits there, wherever the mouse is" % way)
-		player.pack.bloom = 50.0
-		await hold("spray", 0.1)
-		check(player.facing.is_equal_approx(player.aim), "spraying turns him to the pointer")
-	player._mouse_aim = false
+		Bot.release_all()
+		check(ahead.hp < ahead.stats.hp and player.facing.dot(Vector2.UP) > 0.99, swing + ", keys alone: the way he walks")
+	Settings.now.swing = "mouse"
+	await fresh()
+	await _touch_mouse()
+	player.pack.bloom = 50.0
+	await hold("spray", 0.1)
+	check(player.facing.is_equal_approx(player.aim), "spraying turns him to the pointer")
+	await fresh()
+
+
+## What does not fit into the jar is not lost.
+func _full_jar() -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_E
+	var begin := func(have: float, amounts: Array, relics := []) -> void:
+		await fresh()
+		_alone()
+		world.piles.clear()
+		player.relics.assign(relics)
+		player.pack.bloom = have
+		for i in amounts.size():
+			world.add_pile(player.position + Vector2(60 + 10 * i, 0), amounts[i], "rotten")
+	await begin.call(99.0, [10.0])
+	_send(e, true)
+	await seconds(0.8)
+	_send(e, false)
+	check(near(player.pack_total(), 100.0, 0.01) and world.piles.size() == 1 and near(world.piles[0].amount, 9.0, 0.01), "99 of 100 and a pile of 10: the jar is full and 9 stay")
+	check("jar is full" in player.news and player.bloated, "and he is told: " + player.news)
+	await seconds(1.0)
+	player.spend(8.0)
+	_send(e, true)
+	await seconds(0.3)
+	check(near(world.piles[0].amount, 9.0, 0.01) and near(player.pack_total(), 92.0, 0.01), "with room for 8 an overfull jar leaves a rest of 9 alone")
+	player.spend(1.5)
+	await seconds(0.3)
+	check(world.piles.is_empty() and near(player.pack_total(), 99.5, 0.01), "with room for all of it, it is gone")
+	_send(e, false)
+	await begin.call(90.0, [10.0], ["glutton"])
+	await hold("scoop", 0.6)
+	check(near(player.pack_total(), 100.0, 0.01) and near(world.piles[0].amount, 5.0, 0.01), "Glutton's double: 10 in the jar are 5 off the pile")
+	await begin.call(50.0, [10.0], ["glutton"])
+	await hold("scoop", 0.6)
+	check(near(player.pack_total(), 70.0, 0.01) and world.piles.is_empty(), "and a whole pile counts twice")
+	await begin.call(95.0, [5.3])
+	await hold("scoop", 0.6)
+	check(world.piles.is_empty(), "a crumb of 0.3 is not left lying")
+	await begin.call(100.0, [40.0])
+	var lay: Vector2 = world.piles[0].pos
+	await hold("scoop", 0.6)
+	check(world.piles[0].amount == 40.0 and world.piles[0].pos == lay, "a full jar does not even pull")
+	await begin.call(99.0, [12.0])
+	world.piles[0].lain = 8.0
+	await hold("scoop", 0.6)
+	check(near(world.piles[0].amount, 11.0, 0.01) and world.piles[0].lain == 0.0, "in the Heap a rest lies still from the beginning again")
+	# spraying and scooping at once: whole mouthfuls, and nothing vanishes
+	for relics: Array in [[], ["glutton"]]:
+		await begin.call(95.0, [40.0, 40.0], relics)
+		var worth := 2.0 if "glutton" in relics else 1.0
+		var all := func() -> float: return player.pack_total() + worth * world.piles.reduce(func(sum, pile): return sum + pile.amount, 0.0)
+		var before: float = all.call()
+		var last := before
+		var least := 1000.0
+		var bites := 0
+		var had := 80.0
+		var lying := 2
+		var spent := 0.0
+		Input.action_press("scoop")
+		Input.action_press("spray")
+		for i in 120:
+			await physics_frame
+			var left: float = world.piles.reduce(func(sum, pile): return sum + pile.amount, 0.0)
+			spent += last - all.call()
+			last = all.call()
+			if left < had:
+				bites += 1
+				if bites > 1 and world.piles.size() == lying:  # the last of a pile may be small
+					least = minf(least, (had - left) * worth)
+				lying = world.piles.size()
+			had = left
+		Bot.release_all()
+		check(near(spent, player.SPRAY_COST * 2.0, 1.1), "spraying while scooping %s: only what is sprayed is gone (%.1f in 2 s)" % [relics, spent])
+		check(bites >= 3 and bites <= 9 and least >= player.MOUTHFUL - 0.01, "in %d mouthfuls, none under %.1f" % [bites, least])
 
 
 func _playing_dead() -> void:
@@ -780,6 +1005,9 @@ func _synergies() -> void:
 	Bot.push("aim_", Vector2.RIGHT)
 	await hold("spray", 0.1)
 	check(player.synergies == ["fermented"] and grub.poison_left > 2.0, "Fermented Sap: spray poisons")
+	grub.poison_left = 6.0
+	player._spray(0.01)
+	check(grub.poison_left > 5.5, "and cuts nothing short that the shovel began")
 	await fresh()
 	player.mutations.assign(["roots", "tunnel"])
 	player._match_synergies()
@@ -1735,6 +1963,7 @@ func _heap() -> void:
 
 	for family in ["rotten", "bloom", "burrow"]:
 		room = await _enter("boss")
+		world.rescue.stage = "done"  # another check's
 		world.seals = 3
 		player.mutations.clear()
 		player.used[family] = 100.0
@@ -1755,6 +1984,7 @@ func _heap() -> void:
 		check(seen.keys() == [family], "and serves it back: %s" % [seen.keys()])
 
 	room = await _enter("boss")
+	world.rescue.stage = "done"  # another check's
 	world.seals = 3
 	await frames(3)
 	player.position = room.pos + Vector2(0, 260)
@@ -1810,16 +2040,27 @@ func _heap() -> void:
 	check(count.mode == "choke", "his own rubbish, batted into his open mouth, goes down the wrong way")
 	count.dazed = false
 	for lying in [false, true]:
+		var guest = dummy("heapling", Vector2(120, 0))
+		guest.position = count.position + Vector2(150, 0)
+		guest.recover_left = 0.0
+		guest.windup_left = 0.3
 		count._switch("toast", 0.6)
 		player.position = count.position + Vector2(0, 300)
 		player.grace_left = 0.0
 		player.hp = 100.0
 		if lying:
 			Input.action_press("play_dead")
+		await frames(3)
+		var down: bool = guest.flat and guest.windup_left == 0.0
+		var lay: Vector2 = guest.position
 		for i in 90:
 			await physics_frame
 			if count.mode == "rest":
 				break
+		check(down and guest.position == lay and guest.hp == guest.stats.hp, "his heaplings drop flat for the toast, and the knives fly over them too")
+		await frames(2)
+		check(not guest.flat and guest.act == "rise" and guest.recover_left > 0.0, "and then they get up")
+		_alone(count)
 		Input.action_release("play_dead")
 		check((player.hp == 100.0) == lying, "his toast to the dead: %s" % ("a corpse is left alone" if lying else "whoever stands is hit"))
 	count._switch("rest", 5.0)
@@ -1880,6 +2121,128 @@ func _alone(one = null) -> void:
 		if enemy != one:
 			world.enemies.erase(enemy)
 			enemy.free()
+
+
+## Gerald walks in on the last fight, whatever the Count is doing and whatever you have done to Gerald.
+func _rescue() -> void:
+	world.progress.keys = ["duke", "widow", "morell"] as Array[String]
+	world.progress.strata = 3
+	var room := await _enter("boss")
+	world.seals = 3
+	await frames(3)
+	player.position = room.pos + Vector2(0, 260)
+	await frames(4)
+	var count = world.boss
+	check(count.awake and world.rescue.stage == "", "the last fight begins without him")
+	var again := func(hp: float) -> void:  # as if the fight had just begun
+		_alone(count)
+		for list: Array in [world.blasts, world.darts, world.clouds, world.piles]:
+			list.clear()
+		world.rescue = Rescue.new(world)
+		world.rescue._began_with = player.max_hp()
+		player.position = room.pos + Vector2(0, 260)
+		player.hp = hp
+		player.grace_left = 0.0
+		count.position = room.pos
+		count.buried = false
+		count.dazed = false
+		count.hp = count.stats.hp
+		count.only_shovel = true
+	var share: float = player.max_hp()
+	count._switch("enter", 5.0)
+	again.call(share * 0.5)
+	await frames(3)
+	check(world.rescue.stage == "", "not while the Count still bows")
+	count._switch("rest", 50.0)
+	count.position = room.pos
+	again.call(share * 0.68)
+	player.grace_left = 50.0
+	await frames(3)
+	check(world.rescue.stage == "", "nor with more than two thirds of your health")
+	world.rescue._began_with = share * 0.5
+	player.hp = share * 0.5
+	await frames(3)
+	check(world.rescue.stage == "", "nor before this fight has cost you anything")
+	for mode: String in ["rest", "chase", "breath", "inhale", "choke", "throw", "belch", "roots", "rooted", "slam", "toast", "knives", "dig", "rise"]:
+		for lying in [false, true]:
+			count._switch("rest", 50.0)
+			again.call(share)
+			if lying:
+				Input.action_press("play_dead")
+				await seconds(0.8)
+			count._rooted = {"pos": count.position, "aim": 0.0}
+			count._switch(mode, 0.4)
+			count.buried = mode in ["dig", "rise"]
+			count.dazed = mode == "choke"
+			var guest = world.spawn("heapling", player.position + Vector2(90, 0))
+			guest.alert = true
+			world.add_blast(player.position, 90.0, 0.2, 30.0, "count")
+			world.shoot(player.position + Vector2(-60, 0), Vector2.RIGHT, 30.0, count, "count")
+			world.clouds.append({"pos": player.position, "radius": 90.0, "left": 5.0, "dps": 30.0, "hurts": "you"})
+			player.hp = share * 0.6
+			var full: float = count.stats.hp
+			await frames(1)
+			var began: bool = world.held()
+			var before := [player.hp, player.position, player.lying, guest.position, world.blasts[0].left, world.darts[0].pos, world.time, count.position]
+			var stages := {}
+			var ticks := 0
+			var pressed := ["shovel", "dash", "left"][ticks % 3] as String
+			Input.action_press(pressed)
+			while world.held() and ticks < 900:
+				stages[world.rescue.stage] = true
+				ticks += 1
+				if world.rescue.stage == "after":
+					before.append(count.hp)
+				await physics_frame
+				if world.held() and [player.hp, player.position, player.lying, guest.position, world.blasts[0].left, world.darts[0].pos, world.time, count.position] != before.slice(0, 8):
+					break
+			Input.action_release(pressed)
+			var name := "%s%s: " % [mode, ", you lie dead" if lying else ""]
+			check(began and stages.keys() == ["walk", "hat", "cross", "burn", "after"] and ticks > 240 and ticks < 480, name + "nobody moves and nobody is hurt for %.1f s" % (ticks / 60.0))
+			check(before.size() > 8 and near(before[8], full - full * Rescue.BURN), name + "it costs him a third of his full health")
+			check(not count.buried and count.mode == "rest" and world.is_safe(), name + "he has forgotten what he was doing")
+			await frames(20)
+			check(world.time > before[6] and player.hp >= share * 0.6 - 12.0 and player.lying == lying, name + "and the fight goes on")
+			Input.action_release("play_dead")
+			await frames(1)
+	await seconds(4.0)
+	check(world.rescue.stage == "done" and not world.rescue.is_here(), "he has left")
+	player.hp = share * 0.3
+	await frames(5)
+	check(not world.held(), "and does not come twice")
+	for left: float in [0.2, 0.0001]:
+		again.call(share * 0.5)
+		count.broken = true
+		count.hp = maxf(count.stats.hp * left, 0.5)
+		player.grace_left = 50.0
+		var had: float = count.hp
+		await until_free()
+		check(is_instance_valid(count) and count.hp == minf(had, 1.0) and world.over == "", "it is never the last blow (%.1f left)" % count.hp)
+	again.call(share * 0.5)
+	world.gerald_hit = true
+	await frames(2)
+	check(world.held() and "After everything" in player.news, "he comes for whoever has hit him, too")
+	await until_free()
+	check(near(count.hp, count.stats.hp * (1.0 - Rescue.BURN)) and count.only_shovel, "and a win by shovel stays one %s" % [[count.hp / count.stats.hp, count.only_shovel]])
+	world.gerald_hit = false
+	world.daily = "2026-01-01"
+	world.start(3)
+	player = world.player
+	check(world.rescue != null and world.rescue.stage == "", "he comes in the Daily Grave as well")
+	world.daily = ""
+	Ledger.daily = {}
+	world.progress.strata = 0
+	world.start(3)
+	check(world.rescue == null and not world.held(), "but to no other fight")
+	player = world.player
+
+
+func until_free() -> void:
+	await frames(2)
+	for i in 900:
+		if not world.held():
+			return
+		await physics_frame
 
 
 func _blame() -> void:
@@ -2150,6 +2513,55 @@ func _farewell() -> void:
 	world.progress.seeds = 0
 
 
+## A boss you lost to says so when you are back, and each has a last line.
+func _boss_words() -> void:
+	const Words := preload("res://words.gd")
+	Ledger.grudges = {}
+	Ledger.stopped_before = ""
+	check(Words.greeting("duke") == "", "a boss who has never beaten you has nothing to say")
+	var heard := []
+	for i in 5:
+		Ledger.killed_by("duke", "duke")
+		heard.append(Words.greeting("duke"))
+	check(heard.slice(0, 2) == Words.GREETINGS.duke.slice(0, 2) and heard[2] == Words.THIRD_TIME.duke and heard[3] == Words.GREETINGS.duke[2] and heard[4] == Words.GREETINGS.duke[0], "another line after each loss, and one for the third running")
+	Ledger.killed_by("wasp", "duke", true)
+	check(Words.greeting("duke") == Words.NEVER_ARRIVED.duke, "he has heard that vermin got you on the way back")
+	Ledger.killed_by("geyser", "duke")
+	check(Words.greeting("duke") == Words.GREETINGS.duke[0] and Words.greeting("widow") == "", "a geyser is nobody's vermin, and the others know nothing")
+	for boss in Ledger.BOSSES:
+		check(Words.GREETINGS[boss].size() == 3 and [Words.THIRD_TIME, Words.NEVER_ARRIVED, Words.LAST, Words.SPEAKERS].all(func(list): return list.has(boss)), "%s has all his lines" % boss)
+	Ledger.path = save
+	Ledger.save_file()
+	Ledger.open(save)
+	check(Ledger.grudges == {"duke": 5}, "grudges are kept")
+	var old := FileAccess.open(save, FileAccess.WRITE)
+	old.store_string('{"counts": {"runs": 4}, "killer": "duke", "killer_again": 2}')
+	old.close()
+	Ledger.open(save)
+	check(Ledger.grudges == {"duke": 2} and Ledger.count("runs") == 4, "a file from before knows who beat you last")
+	Ledger.open("")
+	Ledger.grudges = {"duke": 1}
+
+	await fresh(3, false)
+	world.seals = 3
+	await frames(2)
+	player.position = world.level.places[1].pos + Vector2(0, 7.0 * world.TILE)
+	player.hp = 1000.0
+	await frames(3)
+	check(world.boss.awake and world.caption.get("text") == Words.GREETINGS.duke[0], "he greets you as the fight starts")
+	var before: Vector2 = player.position
+	await hold("up", 0.2)
+	check(player.position != before, "and you can move all the while")
+	await seconds(0.5 + world.CAPTION_TIME)
+	check(world.caption.is_empty(), "then the slip is gone")
+	world.boss.hurt(100000.0, Vector2.ZERO)
+	check(world.caption.get("text") == Words.LAST.duke and Ledger.grudges.is_empty(), "he has the last word, and no grudge any more")
+	await seconds(world.CAPTION_TIME + 0.6)
+	check(world.caption.is_empty() and world.pulled() == 0.0, "which is over before the hand comes")
+	world.progress.keys = [] as Array[String]
+	world.progress.seeds = 0
+
+
 func _gerald() -> void:
 	world.progress.gerald_due = 0
 	world.progress.runs = 0
@@ -2214,6 +2626,247 @@ func _gerald() -> void:
 	world.progress.runs = 0
 
 
+## His own bowler, humming, and the post.
+func _gerald_alone() -> void:
+	Ledger.last = {}
+	await fresh(3, false)
+	world.enemies.clear()
+	var gerald = world.gerald
+	player.position = gerald.pos + Vector2(80, 0)
+	await seconds(1.0)
+	check(gerald.eyed < 0.0 and not gerald.humming, "Gerald minds his own business")
+	await seconds(gerald.HUM_AFTER)
+	check(gerald.humming, "and hums once you have been there for a while")
+	Ledger.wearing = {"hat": "gerald_bowler"}
+	await frames(2)
+	check(gerald.eyed >= 0.0, "he notices his bowler")
+	player.position = gerald.pos + Vector2(900, 0)
+	await frames(2)
+	var eyed: float = gerald.eyed
+	player.position = gerald.pos + Vector2(80, 0)
+	await frames(2)
+	check(not gerald.humming and gerald.eyed > eyed, "far away nobody hums, and he looks only once")
+	Ledger.wearing = {}
+	Ledger.last = {"result": "lost", "by": "wasp", "hit_gerald": true}
+	await fresh(3, false)
+	world.enemies.clear()
+	player.position = world.gerald.pos + Vector2(300, 0)
+	await frames(2)
+	check(world.gerald.humming, "whoever hit him last time hears it from afar")
+	player.position = world.gerald.pos + Vector2(80, 0)
+	await seconds(world.gerald.HUM_AFTER + 0.5)
+	check(not world.gerald.humming, "but not from close by")
+	Ledger.last = {}
+	await fresh(3, false)
+	world.enemies.clear()
+	world.descended = 3
+	var cards: int = Ledger.count("postcards")
+	var piles: int = world.piles.size()
+	player.position = world.gerald.pos + Vector2(60, 0)
+	await hold("play_dead", 2.0)
+	await frames(2)
+	check(Ledger.count("postcards") == cards + 1 and world.piles.size() == piles and world.gerald_gave, "after three worlds his present is a postcard")
+
+
+## What the last run leaves beside the shaft, and an outfit that goes together.
+func _left_over() -> void:
+	var whats := func() -> Array: return world.left_over.map(func(thing): return thing.what)
+	Ledger.last = {}
+	await fresh(3, false)
+	check(world.left_over.is_empty(), "nothing lies there before the first run")
+	for ending: Array in [["won", "sprout_bloom"], ["lost", "sprout_rotten"], ["gave_up", "sprout_burrow"]]:
+		Ledger.last = {"result": ending[0], "by": ""}
+		var worlds := 0
+		for i in 8:
+			await fresh(40 + i, false)
+			var all: Array = whats.call()
+			worlds += int(all.size() > 0 and all.all(func(what): return what == ending[1]) and world.left_over.all(func(thing): return not world.level.blocked(thing.pos, 20.0) and not world.level.trail.has(Level.tile_of(thing.pos))))
+		check(worlds == 8, "%s: %d of 8 worlds show it, off the trail" % [ending[0], worlds])
+	Ledger.last = {"result": "lost", "by": "wasp"}
+	Ledger.killer = "wasp"
+	Ledger.killer_again = 2
+	await fresh(3, false)
+	check("trophy" not in whats.call(), "twice is no reason to celebrate")
+	Ledger.killer_again = 3
+	await fresh(3, false)
+	var enemies: int = world.enemies.size()
+	check("trophy" in whats.call() and world.left_over[0].kind == "wasp", "three times running is")
+	player.position = world.left_over[0].pos
+	await seconds(1.0)
+	check(player.hp == player.max_hp() and world.enemies.size() == enemies, "and it does nothing but stand there")
+	Ledger.last = {"result": "won", "by": "count"}
+	await fresh(3, false)
+	check("count_hat" in whats.call() and world.left_over[-1].pos.distance_to(world.gerald.pos) < 70.0, "the Count's hat has found its way to Gerald")
+	Ledger.last = {"result": "won", "by": "duke"}
+	await fresh(3, false)
+	check("count_hat" not in whats.call(), "but not after any other")
+	for id: String in Ledger.SETS:
+		check(Ledger.SLOTS.all(func(slot): return Ledger.SETS[id][slot].all(func(treat): return Ledger.TREATS[treat].slot == slot)), "the outfit for %s is made of things that exist" % id)
+	Ledger.sets.clear()
+	Ledger.wearing = {"hat": "iron_cap", "coat": "dress_uniform"}
+	await fresh(3, false)
+	check(Ledger.sets.is_empty(), "two pieces are no outfit")
+	Ledger.wearing.shovel = "soup_ladle"
+	await fresh(3, false)
+	var hp: float = player.max_hp()
+	check(Ledger.sets == ["morell"], "three are, and the Ledger notes it")
+	Ledger.wearing = {}
+	Ledger.sets.clear()
+	Ledger.last = {}
+	Ledger.killer = ""
+	Ledger.killer_again = 0
+	await fresh(3, false)
+	check(player.max_hp() == hp, "without making anybody stronger")
+
+
+## With two seals the boss sends one of his moves out: announced, twice at most, and to be stepped aside from.
+func _scouts() -> void:
+	for i in 4:
+		world.progress.keys.assign(Ledger.BOSSES)
+		world.progress.strata = i
+		var who: String = Ledger.BOSSES[i]
+		await fresh(3, false)
+		for enemy in world.enemies.duplicate():
+			if enemy != world.boss:
+				world.enemies.erase(enemy)
+				enemy.queue_free()
+		world.wires.clear()
+		world.cocoons.clear()
+		world.watchers.clear()
+		var wild := Vector2.ZERO
+		for tile: Vector2i in world.level.trail:
+			if world.level.place_at(Level.middle(tile)) < 0 and range(8).all(func(k): return not world.level.blocked(Level.middle(tile) + Vector2.from_angle(TAU * k / 8.0) * 130.0, 20.0)):
+				wild = Level.middle(tile)
+				break
+		player.position = wild
+		await seconds(1.0)
+		var scouts = world.scouts
+		scouts.wait = 0.5
+		world.seals = 1
+		await seconds(1.0)
+		check(scouts.sent == 0, "%s: one seal is beneath his notice" % who)
+		world.seals = 2
+		Input.action_press("play_dead")
+		await seconds(1.0)
+		check(scouts.sent == 0, "%s: nobody bothers a corpse" % who)
+		Input.action_release("play_dead")
+		await seconds(1.2)
+		check(scouts.sent == 1 and world.banner == scouts.NEWS[who][0] and world.blasts.is_empty() and world.wires.is_empty(), "%s: it is announced first" % who)
+		player.hp = 100.0
+		player.grace_left = 0.0
+		await seconds(scouts.NOTICE)
+		var came: bool = not world.blasts.is_empty() or not scouts.mole.is_empty() or world.wires.size() > 0
+		check(came, "%s: and then it comes" % who)
+		if who != "widow":
+			for k in 300:
+				if not world.blasts.is_empty() and world.blasts[0].left < 0.7:
+					break
+				await physics_frame
+			var away := Vector2.ZERO
+			for k in 16:  # the best way out, as somebody who looks would take it
+				var at := player.position + Vector2.from_angle(TAU * k / 16.0) * 170.0
+				if world.blasts.all(func(blast): return blast.pos.distance_to(at) > blast.radius + 14.0) and world.level.clear_line(player.position, at, 14.0):
+					away = Vector2.from_angle(TAU * k / 16.0)
+					break
+			Bot.push("", away)
+			await seconds(0.72)
+			Bot.release_all()
+			await seconds(1.2)
+			check(player.hp == 100.0, "%s: whoever walks off is not hit (%d)" % [who, player.hp])
+		else:
+			check(world.wires.all(func(wire): return Geometry2D.get_closest_point_to_segment(player.position, wire.a, wire.b).distance_to(player.position) > 60.0) and world.cocoons.size() == 1, "widow: no wire is strung through you")
+		for list: Array in [world.blasts, world.wires, world.cocoons, world.piles]:
+			list.clear()
+		scouts.wait = 0.1
+		await seconds(0.3)
+		scouts.wait = 0.0
+		var second: int = scouts.sent
+		await seconds(scouts.NOTICE + 1.0)
+		scouts.wait = 0.0
+		await seconds(1.0)
+		check(second == 2 and scouts.sent == 2, "%s: twice in a world, and that is all" % who)
+	world.progress.keys = [] as Array[String]
+	world.progress.strata = 0
+	world.progress.seeds = 0
+
+
+## One grave a day, the same for everybody, once.
+func _daily() -> void:
+	const Daily := preload("res://daily.gd")
+	Ledger.daily = {}
+	Ledger.path = save
+	var kept: Array = [world.progress.seeds, world.progress.keys.duplicate(), world.progress.bought.duplicate()]
+	check(Daily.is_open() and Daily.dice("2026-12-24", 0) != Daily.dice("2026-12-25", 0) and Daily.dice("2026-12-24", 0) != Daily.dice("2026-12-24", 1), "every day and every world of it has dice of its own")
+	var first := []
+	for go in 2:
+		Ledger.daily = {}
+		randomize()
+		var other: Node2D = Daily.dig()
+		root.add_child(other)
+		await frames(2)
+		var here := [other.level.tiles.duplicate(), other.enemies.map(func(enemy): return [enemy.kind, enemy.home]), other.things.map(func(thing): return [thing.kind, thing.get("id", "")]), other.player.max_hp(), other.progress.difficulty]
+		if go == 0:
+			first = here
+			check(Ledger.daily[Daily.today()].result == "left" and not Daily.is_open() and Daily.dig() == null, "it is used up as soon as it starts")
+			Ledger.open(save)
+			check(not Daily.is_open(), "and stays used when the game is opened again")
+		else:
+			check(here == first, "the same land, vermin, finds and kit for everybody")
+			other.progress.seeds = 99
+			other.time = 65.0
+			other.boss.awake = true
+			other.boss.hurt(1000000.0, Vector2.ZERO)
+			other.finish("lost")  # skips the way down
+			await frames(3)
+			check(Ledger.daily[Daily.today()].result == "won" and Ledger.daily[Daily.today()].time >= 65.0, "a win is written down")
+			other.go_down()
+			other.get_node("HudLayer/Hud")._new_grave()
+			check(other.strata.boss == "widow" and Ledger.daily[Daily.today()].world == 2 and Ledger.daily[Daily.today()].time >= 65.0, "it goes on below, on the same clock")
+			var deep: Array = other.level.tiles.duplicate()
+			var land := Level.new()
+			land.strata = other.strata
+			var dice := RandomNumberGenerator.new()
+			dice.seed = Daily.dice(Daily.today(), 1)
+			land.generate(dice)
+			check(deep == Array(land.tiles), "in the same second world for everybody")
+			other.player.hp = 1.0
+			other.player.hurt(500.0, null, "wasp")
+			await seconds(1.5)
+			var hud: Control = other.get_node("HudLayer/Hud")
+			check(Ledger.daily[Daily.today()].result == "lost" and hud.screen != null and hud.screen.planks.size() == 1, "and ends with one way out")
+			await hold("restart", 0.1)
+			await frames(3)
+			check(other.over == "lost", "nobody digs it again")
+		other.queue_free()
+		await frames(2)
+	check([world.progress.seeds, world.progress.keys, world.progress.bought] == kept, "your own shelves know nothing of it")
+	Ledger.daily = {"2999-01-01": {"result": "won", "world": 1, "seals": 3, "time": 1.0}}
+	check([Daily.date_at(1798156800.0, 0), Daily.date_at(1798156799.0, 0), Daily.date_at(1798156800.0, -300), Daily.date_at(1798156800.0 + 17999.0, -300), Daily.date_at(1798156800.0 + 18000.0, -300), Daily.date_at(1798156799.0, 60)]
+			== ["2026-12-25", "2026-12-24", "2026-12-24", "2026-12-24", "2026-12-25", "2026-12-25"], "the date changes at midnight where you are: %s" % Daily.date_at(1798156800.0, 0))
+	var ahead: Dictionary = Ledger.daily
+	var noon := 43200 - int(fposmod(Time.get_unix_time_from_system() + Time.get_time_zone_from_system().bias * 60, 86400.0))
+	Daily.later = noon
+	Ledger.daily = {Daily.today(): {"result": "lost", "world": 1, "seals": 0, "time": 1.0}}
+	var here := Daily.is_open()
+	Daily.later = noon - 10800
+	var west := Daily.is_open()
+	Daily.later = noon - 64800
+	check(not here and not west and Daily.is_open(), "three hours further west today's is still used; where it is still yesterday, yesterday's is not")
+	Daily.later = 0
+	Ledger.daily = ahead
+	check(Daily.is_open(), "a clock that ran ahead once costs that day and no other")
+	Ledger.daily[Daily.today()] = Ledger.daily["2999-01-01"]
+	check(not Daily.is_open(), "and today's is used once it is dug")
+	Ledger.daily = {}
+	for i in 15:
+		Ledger.dug_daily("2999-01-%02d" % (i + 1), "lost", 1, 0, 5.0)
+	check(Ledger.daily.size() == Ledger.DAYS, "the last %d days are kept" % Ledger.DAYS)
+	Ledger.dug_daily(Daily.today(), "lost", 1, 0, 5.0)
+	check(Ledger.daily.size() == Ledger.DAYS and not Daily.is_open(), "and today's is among them even after a clock that ran ahead")
+	Ledger.open("")
+	player = world.player
+
+
 ## Everything worth a treat is counted.
 func _ledger() -> void:
 	await fresh(3, false)
@@ -2260,6 +2913,282 @@ func _ledger() -> void:
 	check(gained.call("wins") == 1 and gained.call("beat_duke") == 1 and world.over == "" and gained.call("deaths") == 0, "the win is written down while he still falls")
 	world.progress.keys = [] as Array[String]
 	world.progress.seeds = 0
+
+
+## The name on the headstone, and books from before there was one.
+func _name() -> void:
+	const BOOK := "user://test_name_ledger.json"
+	Ledger.open("")
+	check(Ledger.name_or_not() == "the undertaker", "nameless he is the undertaker")
+	DirAccess.remove_absolute(BOOK)
+	Ledger.open(BOOK)
+	check(not Ledger.asked and Ledger.paper_read == Ledger.version(), "somebody new is asked for a name, and has missed no news")
+	var file := FileAccess.open(BOOK, FileAccess.WRITE)
+	file.store_string('{"counts": {"deaths": 26}, "difficulty": "hard", "wearing": {"hat": "halo"}}')
+	file.close()
+	Ledger.open(BOOK)
+	check(Ledger.count("deaths") == 26 and Ledger.difficulty == "hard" and Ledger.wearing == {"hat": "halo"}, "an old book opens as before")
+	check(not Ledger.asked and Ledger.paper_read == "", "and its owner is asked too, and gets the news")
+	Ledger.name_him("  A very long name, this one\n ")
+	Ledger.open(BOOK)
+	check(Ledger.name_or_not() == "A very long name" and Ledger.asked and Ledger.count("deaths") == 26, "a name is cut to fit and kept: " + Ledger.name_or_not())
+	Ledger.name_him(" ")
+	check(Ledger.name_or_not() == "the undertaker" and Ledger.asked, "no name is an answer too")
+	Ledger.open("")
+	DirAccess.remove_absolute(BOOK)
+
+
+## Every tenth grave keeps what did it. Older books do not know, and say so.
+func _layers() -> void:
+	const BOOK := "user://test_layers_ledger.json"
+	const OwnDig := preload("res://ui/own_dig.gd")
+	var file := FileAccess.open(BOOK, FileAccess.WRITE)
+	file.store_string('{"counts": {"runs": 38, "deaths": 30}, "killer": "wasp"}')
+	file.close()
+	Ledger.open(BOOK)
+	check(Ledger.layers.is_empty() and Ledger.pages.is_empty(), "an old book has no layers and no pages")
+	Ledger.run_over("lost", 1, 60.0, "hog")
+	check(Ledger.layers.is_empty(), "the 39th grave is no layer")
+	Ledger.run_over("lost", 2, 60.0, "geyser")
+	for i in 9:
+		Ledger.run_over("lost", 1, 60.0, "turnip")
+	Ledger.run_over("won", 1, 60.0, "duke")
+	Ledger.run_over("gave_up", 1, 60.0)
+	Ledger.open(BOOK)
+	check(Ledger.layers == {"40": {"result": "lost", "by": "geyser"}, "50": {"result": "won", "by": "duke"}}, "the 40th and the 50th are, on disk too: %s" % Ledger.layers)
+	var bands := OwnDig.layers(Ledger.count("runs"), Ledger.layers)
+	check(bands.map(func(band): return [band.kind, band.from, band.to]) == [["loose", 51, 51], ["known", 50, 50], ["known", 40, 40], ["undated", 1, 30], ["last", 0, 0]], "from the lawn down: loose, two layers, undated soil")
+	check(OwnDig.layers(0, {}).size() == 1 and OwnDig.layers(9, {}).size() == 2 and OwnDig.layers(10, {}).size() == 3, "0, 9 and 10 graves")
+	Ledger.open("")
+	DirAccess.remove_absolute(BOOK)
+	check("--audio-driver" in Settings._line() and AudioServer.get_driver_name() == "Dummy", "a silent game starts again silent")
+
+
+## Torn pages: in hidden places only, one to a run, never one you have, and nothing gained by it.
+## One picture in every world, behind a wall, and what the one in it wears.
+func _portraits() -> void:
+	Ledger.open("")
+	var hanging := func() -> Array: return world.things.filter(func(thing): return thing.kind == "portrait")
+	for strata in Content.STRATA.size():
+		world.progress.keys.assign(Content.STRATA.map(func(entry): return entry.boss))
+		world.progress.strata = strata
+		var boss: String = Content.STRATA[strata].boss
+		var treat: String = Portraits.PICTURES[boss].treat
+		var name: String = Portraits.PICTURES[boss].name
+		await fresh(40 + strata, false)
+		_alone(world.boss)
+		var level = world.level
+		check(hanging.call().size() == 1 and not level.portrait.is_empty() and level.portrait.clues.size() == 2, "%s hangs somewhere, and two things lie on the way" % name)
+		if level.portrait.is_empty():
+			continue
+		check(world.secrets_total == level.tiles.count(Level.CRACKED) - 1 + level.places.filter(func(place): return place.type == "nook").size(), name + " is not one of the secrets that are counted")
+		check(level.portrait.clues.all(func(clue): return world.things.all(func(thing): return thing.pos.distance_to(clue.pos) > 40.0) and world.plants.all(func(plant): return plant.pos.distance_to(clue.pos) > 40.0)), name + ": nothing stands on what lies on the way")
+		var glanced := 0
+		for i in 660:
+			world.gerald.clock = i / 60.0
+			glanced += int(world.gerald.glances())
+		check(glanced > 60 and glanced < 130, name + ": Gerald glances that way for %.1f s of 11" % (glanced / 60.0))
+		var door: Vector2i = level.portrait.door
+		var side: Vector2 = level.portrait.pos.direction_to(Level.middle(door))
+		var before := [world.secrets_found, player.hp, player.relics.size(), player.pack_total()]
+		player.position = Level.middle(door) + side * 60.0
+		player.facing = -side
+		check(not level.blocked(player.position, 10.0) and not Ledger.has(treat), name + ": you can stand in front of the wall")
+		Bot.push("", -side)
+		await frames(2)
+		await hold("shovel", 0.1)
+		await seconds(0.4)
+		check(level.tile_at(door) == Level.FLOOR, name + ": the shovel opens it")
+		for i in 200:
+			if Ledger.has(treat):
+				break
+			await physics_frame
+		Bot.release_all()
+		check(Ledger.has(treat) and hanging.call().is_empty(), name + ": walking on is enough: " + player.news)
+		check([world.secrets_found, player.hp, player.relics.size(), player.pack_total()] == before, name + " makes nobody stronger")
+		var tiles: PackedByteArray = level.tiles.duplicate()
+		var marks: Array = level.marks.map(func(mark): return [mark.kind, mark.pos])
+		await fresh(40 + strata, false)
+		check(hanging.call().is_empty() and world.level.portrait.is_empty() and not world.gerald.glances(), name + " does not hang there twice")
+		for tile: Vector2i in level.vaults[-1][1] + [door]:
+			tiles[tile.y * level.size.x + tile.x] = Level.WALL
+		check(Array(tiles) == Array(world.level.tiles) and marks == world.level.marks.map(func(mark): return [mark.kind, mark.pos]), name + ": the rest of the world is the same without it")
+	Ledger.open("")
+	world.progress.strata = 0
+	for run_seed in range(1000, 1040):  # what is written on a page
+		await fresh(run_seed, false)
+		var pages: Array = world.things.filter(func(thing): return thing.kind == "page")
+		if pages.is_empty():
+			continue
+		check(world.level.place_at(pages[0].pos) != world.level.place_at(world.level.portrait.pos) and pages[0].pos.distance_to(world.level.portrait.pos) > 300.0, "a page and a picture do not share a room")
+		_alone(world.boss)
+		player.position = pages[0].pos
+		await frames(3)
+		check(world.caption.get("text", "") == Portraits.whisper(world.level), "the page says: " + world.caption.get("text", ""))
+		break
+	world.daily = "2026-01-01"
+	world.start(1000)
+	check(world.level.portrait.is_empty() and world.things.all(func(thing): return thing.kind not in ["portrait", "page"]), "nothing to take home hangs or lies in a Daily Grave")
+	world.daily = ""
+	Ledger.open("")
+	player = world.player
+
+
+## One room in the first world still looks like the first evening. In there everything is as anywhere else.
+func _evening() -> void:
+	const BOOK := "user://test_evening_ledger.json"
+	Ledger.open(BOOK)
+	world.progress.keys.assign(Content.STRATA.map(func(entry): return entry.boss))
+	for strata in [1, 2, 3]:
+		world.progress.strata = strata
+		await fresh(60 + strata, false)
+		check(not world.level.evening.has_area() and world.level.places.all(func(place): return place.type != "evening"), "world %d has no first evening" % (strata + 1))
+	world.progress.strata = 0
+	for run_seed in [60, 61, 701]:  # the last one once found no room for it
+		await fresh(run_seed, false)
+		var level = world.level
+		var view = world.view
+		var room: Rect2i = level.evening
+		var index: int = level.places.find_custom(func(place): return place.type == "evening")
+		var name := "evening of seed %d" % run_seed
+		check(room.has_area() and index > 0, name + " is there")
+		if index < 0:
+			continue
+		var turnips: Array = world.enemies.filter(func(enemy): return enemy.home_place == index)
+		check(turnips.size() in [1, 2, 3] and turnips.all(func(enemy): return enemy.kind == "turnip" and room.has_point(Level.tile_of(enemy.position)) and view._is_round(enemy)), "%s: %d round turnips" % [name, turnips.size()])
+		var other: Node2D = world.spawn("turnip", player.position + Vector2(90, 0))
+		check(turnips[0].stats == other.stats and turnips[0].hp == other.hp and turnips[0].get_script() == other.get_script() and not view._is_round(other), name + ": ordinary turnips in everything but their looks, and nobody outside is round")
+		other.position = level.places[index].pos
+		check(view._is_round(other), name + ": whoever runs in there is round as well")
+		turnips[0].position = player.position
+		check(view._is_round(turnips[0]), name + ": and those who live there stay so outside")
+		_alone(world.boss)
+		view.step = 0
+		view._open_places(1.0)
+		var trees: Array = level.props.keys().filter(func(tile): return level.props[tile] == "tree_evening")
+		check(trees.size() >= 3 and trees.all(func(tile): return room.has_point(tile) and level.tile_at(tile) == Level.TREE and view._is_covered(Level.middle(tile))), name + ": %d trees, unseen from the front" % trees.size())
+
+		# In by the mouth and out again, on foot.
+		var out := Vector2(level.mouths[index][1])
+		var outside: Vector2 = Level.middle(level.mouths[index][0]) + out * Level.TILE
+		player.position = outside
+		await frames(3)
+		check(not level.places[index].visited and Ledger.count("evening") == (0 if run_seed == 60 else 1), name + ": not found from outside")
+		var before := [world.secrets_found, world.secrets_total, player.hp, player.relics.size(), player.pack_total(), world.seals]
+		player.news = ""
+		for i in 300:
+			if room.grow(-1).has_point(Level.tile_of(player.position)):
+				break
+			Bot.push("", -out)
+			await physics_frame
+		check(room.grow(-1).has_point(Level.tile_of(player.position)) and level.places[index].visited and world.banner == Level.EVENING[0], name + ": you can walk in, and it has a name")
+		check(Ledger.count("evening") == 1 and (player.news != "") == (run_seed == 60), name + ": the Ledger notes it the first time only")
+		check([world.secrets_found, world.secrets_total, player.hp, player.relics.size(), player.pack_total(), world.seals] == before, name + " makes nobody stronger")
+		for i in 300:
+			if player.position.distance_to(outside) < 40.0:
+				break
+			Bot.push("", player.position.direction_to(level.next_step(player.position, outside, 14.0)))
+			await physics_frame
+		Bot.release_all()
+		check(player.position.distance_to(outside) < 40.0, name + ": and out again")
+
+		# One of them fights and falls like any other.
+		player.position = level.places[index].pos + out * Level.TILE * 2.0
+		var one: Node2D = world.spawn("turnip", player.position - out * 150.0)
+		one.home_place = index
+		player.grace_left = 0.0
+		var health: float = player.hp
+		for i in 400:
+			if player.hp < health:
+				break
+			await physics_frame
+		check(player.hp < health and one.alert, name + ": a round turnip sees you and bites")
+		player.hp = player.max_hp()
+		var heaps: int = world.piles.size()
+		var slain := Ledger.count("slain_turnip")
+		one.hp = 1.0
+		one.position = level.slide(player.position, -out * 40.0, 10.0)
+		one.recover_left = 1000.0
+		one.hurt(5.0, Vector2.ZERO)
+		await frames(2)
+		check(world.piles.size() == heaps + 1 and Ledger.count("slain_turnip") == slain + 1, name + ": it leaves mulch, and counts as a turnip")
+	Ledger.open("")
+	check(Ledger.count("evening") == 0, "a book without it opens as before")
+	Ledger.open(BOOK)
+	check(Ledger.count("evening") == 1, "and the line is still there the next day")
+
+	# In a Daily Grave it is the same for everybody, whatever is in their book, and nothing comes home.
+	var lands := []
+	for file: String in [BOOK, ""]:
+		Ledger.open(file)
+		if file == "":
+			Ledger.add("portrait_duke")
+		world.daily = "2026-01-01"
+		world.start(77)
+		player = world.player
+		lands.append([world.level.tiles.duplicate(), world.level.evening, str(world.level.marks)])
+	_alone(world.boss)
+	player.position = world.level.places[world.level.places.find_custom(func(place): return place.type == "evening")].pos
+	await frames(3)
+	check(lands[0] == lands[1] and lands[0][1].has_area(), "the same one in everybody's Daily Grave")
+	check(world.banner == Level.EVENING[0] and Ledger.count("evening") == 0, "which has its name, but no line in the Ledger")
+	world.daily = ""
+	Ledger.open("")
+	DirAccess.remove_absolute(BOOK)
+	await fresh()
+
+
+func _pages() -> void:
+	const Pages := preload("res://pages.gd")
+	world.progress.runs = 0
+	world.progress.keys.assign([])
+	world.progress.strata = 0
+	Ledger.pages.clear()
+	var all: Array = Pages.PAGES.keys()
+	check(all.size() == 12 and all.all(func(id): return ResourceLoader.exists("res://ui/pages/%s.png" % id)), "twelve pages, and their pictures")
+	var lying := func() -> Array: return world.things.filter(func(thing): return thing.kind == "page")
+	var with := 0
+	var run_seed := -1
+	for i in 32:
+		var land := Level.new()
+		land.strata = Content.STRATA[i % 4]
+		land.with_portrait = true
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 1000 + i
+		land.generate(dice)
+		var state := dice.state
+		var page := Pages.hide(land)
+		check(Pages.hide(land) == page and dice.state == state, "world %d: the same page again, and the world's dice lie still" % i)
+		if page.is_empty():
+			continue
+		with += 1
+		run_seed = 1000 + i if i % 4 == 0 else run_seed
+		var at := land.place_at(page.pos)
+		check(land.places[at].type in ["nook", "hollow"] and not land.blocked(page.pos, 10.0), "world %d: in %s, on free ground" % [i, land.places[at].name])
+		check(land.marks.all(func(mark): return mark.pos.distance_to(page.pos) > 34.0), "world %d: and not under anything" % i)
+	check(with >= 9 and with <= 23 and run_seed >= 0, "in about every other world (%d of 32)" % with)
+	await fresh(run_seed, false)
+	check(lying.call().size() == 1 and not world.page_found, "one lies there")
+	var thing: Dictionary = lying.call()[0]
+	for enemy in world.enemies.duplicate():
+		world.enemies.erase(enemy)
+		enemy.queue_free()
+	var before := [player.hp, player.relics.size(), player.pack_total()]
+	player.position = thing.pos
+	check(world.usable().get("kind", "") != "page", "it needs no button")
+	await frames(3)
+	check(lying.call().is_empty() and Ledger.pages == [thing.id] and world.page_found, "walking over it is enough: " + player.news)
+	check([player.hp, player.relics.size(), player.pack_total()] == before, "and it makes nobody stronger")
+	world.start(run_seed)
+	check(lying.call().size() == 1 and lying.call()[0].id != thing.id, "the next run has another one")
+	world.page_found = true
+	world.over = "descended"
+	world.start(run_seed, false, world.player)
+	check(lying.call().is_empty(), "deeper down in the same run there is no second one")
+	Ledger.pages.assign(all)
+	world.start(run_seed)
+	check(lying.call().is_empty() and Pages.missing().is_empty(), "and none once all are found")
+	Ledger.pages.clear()
 
 
 func _difficulty() -> void:

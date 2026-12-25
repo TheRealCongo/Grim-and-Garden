@@ -21,7 +21,7 @@ func _run() -> void:
 		if "," in stop:
 			world.player.position = Level.middle(Vector2i(int(stop.get_slice(",", 0)), int(stop.get_slice(",", 1))))
 		for place in world.level.places:
-			if stop in ["hollow", "nook"] and place.type == stop:  # as you would pass it, some way out from its mouth
+			if stop in ["hollow", "nook", "evening"] and place.type == stop:  # as you would pass it, some way out from its mouth
 				var mouth: Array = world.level.mouths[world.level.places.find(place)]
 				world.player.position = world.level.slide(Level.middle(mouth[0]), Vector2(mouth[1]) * 2.6 * Level.TILE, 12.0)
 				break

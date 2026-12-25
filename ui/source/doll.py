@@ -143,7 +143,8 @@ def doll_hands_back():
 
 class Cut:
     """What makes one coat different from the next."""
-    def __init__(self, color, dark, lapel, button=BRASS, tails="tails", detail=None, shirt=True, cuffs=True):
+    def __init__(self, color, dark, lapel, button=BRASS, tails="tails", detail=None, shirt=True, cuffs=True, wide=11.0, under=None, last=None, end=None):
+        self.wide, self.under, self.last, self.end = wide, under, last, end
         self.color, self.dark, self.lapel, self.button, self.tails, self.detail, self.shirt, self.cuffs = color, dark, lapel, button, tails, detail, shirt, cuffs
 
 
@@ -152,6 +153,8 @@ def sleeve(s, cut, a, b, c, wide=11.0):
 
 
 def wrist(s, cut, x, y, turn, w=10):
+    if cut.end:
+        return cut.end(s, cut, x, y, turn)
     at = place(x, y, 1, turn)
     if cut.cuffs:
         s.form([at([(4, -w + 1), (9, 0), (4, w - 1)]), at([(4, w - 1), (-4, w - 2)]), at([(-4, w - 2), (-4, -w + 2)]), at([(-4, -w + 2), (4, -w + 1)])], SHIRT, SHIRT2, 4, 0, (0.8, 2.2))
@@ -175,12 +178,18 @@ SKIRTS = {  # from the waist on his right (our left) round the hem to the button
     "swallow": both([[(172, 300), (162, 316)], [(162, 316), (138, 396), (90, 476)], [(90, 476), (138, 440), (170, 378), (180, 326)], [(180, 326), (192, 330), (202, 330)], [(202, 330), (202, 308)]]),
     "uneven": ([[(172, 300), (160, 344), (144, 392)], [(144, 392), (150, 398), (158, 393), (190, 404)], [(190, 404), (200, 352), (202, 308)]],
                [[(202, 308), (214, 390), (226, 494)], [(226, 494), (246, 482), (258, 490), (286, 474)], [(286, 474), (264, 404), (242, 350), (228, 300)]]),
+    "bell": both([[(172, 300), (150, 336), (124, 400), (106, 474)], [(106, 474), (134, 488), (162, 478), (184, 490), (202, 482)], [(202, 482), (203, 400), (202, 308)]]),
+    "cutaway": both([[(172, 300), (158, 340), (134, 412), (112, 484)], [(112, 484), (128, 498), (150, 492)], [(150, 492), (170, 440), (188, 372), (202, 308)]]),
+    "short": both([[(172, 300), (164, 322), (160, 348)], [(160, 348), (182, 358), (202, 350)], [(202, 350), (202, 330), (202, 308)]]),
+    "coach": both([[(172, 300), (150, 360), (126, 440), (110, 518)], [(110, 518), (134, 530), (160, 522), (178, 531)], [(178, 531), (182, 450), (192, 372), (202, 308)]]),
 }
 
 
 def coat(s, cut, back=False):
     left, right = SKIRTS[cut.tails]
-    parts = [sleeve(s, cut, (160, 236), (112, 322), (120, 396)), sleeve(s, cut, (238, 234), (284, 326), (318, 266))]
+    if cut.under:
+        cut.under(s, back)
+    parts = [sleeve(s, cut, (160, 236), (112, 322), (120, 396), cut.wide), sleeve(s, cut, (238, 234), (284, 326), (318, 266), cut.wide)]
     torso = [[(178, 214), (160, 222), (152, 240), (160, 268), (172, 300)]]
     up = [[(228, 300), (240, 268), (248, 240), (240, 222), (222, 214)], [(222, 214), (200, 206), (178, 214)]]
     if back:
@@ -213,6 +222,8 @@ def coat(s, cut, back=False):
                 s.form([m([(186, 204), (170, 216), (164, 232)]), m([(164, 232), (176, 233)]), m([(176, 233), (171, 243)]), m([(171, 243), (186, 268), (202, 292)]), m([(202, 292), (194, 248), (190, 206)]), m([(190, 206), (186, 204)])], cut.lapel, cut.dark, 5, 1.0, (0.9, 3.2))
     if not back and cut.button:
         dot(s, 202, 302, 3.4, cut.button)
+    if cut.last:
+        cut.last(s, body, parts, back)
     wrist(s, cut, 120, 396, 84)
     wrist(s, cut, 318, 266, -38)
     return body
@@ -377,6 +388,274 @@ def ribs(s, body, parts, back):
             dot(s, x + 3, y, 3.6, BONE, body)
 
 
+def frock(s, body, parts, back):
+    """The gardener's: honeycomb stitching, a neckerchief, and the beds up to the knees."""
+    whole = ImageChops.lighter(body, ImageChops.lighter(*parts))
+    mud = ImageChops.multiply(s.mask(spline([(60, 560), (90, 440), (118, 452), (136, 448), (158, 424), (178, 452), (206, 460), (232, 438), (250, 462), (282, 434), (300, 440), (330, 560), (60, 560)])), body)
+    s.lay(mud, "7a6246")
+    s.lay(ImageChops.multiply(ImageChops.subtract(body, s.moved(body, -6, -9)), mud), "57442f")
+    for x, y in ((130, 430), (152, 424), (178, 428), (228, 426), (252, 432), (276, 430)):
+        dot(s, x, y, 2.4, "7a6246", body)
+    for x0, x1, y in ((176, 146, 470), (186, 168, 478), (196, 190, 474), (208, 214, 476), (218, 238, 478), (226, 262, 470)):
+        s.line([(x0, 316), ((x0 + x1) / 2 - 1, 380), (x1, y)], 1.8, 1.2, 0.3, clip=body)
+    for x in (178, 188, 198, 208, 218, 226):
+        s.line([(x, 268), (x + (202 - x) * 0.1, 296)], 0.5, 1.6, 1.0, clip=body)
+    for r, y in enumerate((226, 238, 250, 262)):
+        up = 5 if r % 2 else -5
+        pts = [(160 + k * 7, y + (up if k % 2 else -up)) for k in range(13)]
+        for a, b in zip(pts, pts[1:]):
+            s.line([a, b], 4.0, 4.0, clip=body)
+        for a, b in zip(pts, pts[1:]):
+            s.line([a, b], 2.0, 2.0, ink="efe6cc", clip=body)
+    s.line([(170, 303), (200, 311), (230, 303)], 7.5, 7.5, 7.5)
+    s.line([(170, 303), (200, 311), (230, 303)], 4.6, 4.6, 4.6, ink="9a7446")
+    for i in range(9):
+        s.line([(173 + i * 6.6, 300 + 3 * math.sin(i * 0.4)), (177 + i * 6.6, 310 + 3 * math.sin(i * 0.4))], 1.1, 0.8)
+    if not back:
+        for pts in ([(210, 310), (216, 332), (212, 352)], [(210, 310), (204, 328), (207, 342)]):
+            s.line(pts, 6.0, 6.0, 5.4)
+            s.line(pts, 3.4, 3.4, 2.8, ink="9a7446")
+        dot(s, 210, 310, 6.4, INK)
+        dot(s, 210, 309.5, 4.4, "9a7446")
+        # a pot he forgot about, in a pocket somebody else sewed on
+        at = place(240, 388, 1, 8)
+        for a, n in ((-38, 26), (4, 32), (40, 24)):
+            q = place(*at([(0, -30)])[0], 1, a + 8)
+            s.lock(q([(0, 4), (3, -n * 0.5), (0, -n)]), 11, "7f9a48", "56703a")
+        poly(s, at([(-13, -34), (13, -34), (10, -4), (-10, -4)]), "a85f42", "7c4432", 4, 0.8)
+        poly(s, at([(-16, -39), (16, -39), (15, -30), (-15, -30)]), "a85f42", "7c4432", 3, 0.8)
+        s.form([at([(-22, -14), (0, -11), (22, -15)]), at([(22, -15), (21, 18)]), at([(21, 18), (0, 24), (-21, 19)]), at([(-21, 19), (-22, -14)])], "a98a5a", "806640", 5, 1, (0.9, 3.0))
+        stitches(s, at([(-17, 14), (0, 19), (17, 13)]), None, 7, 2, w=1.2)
+    at = place(150, 392, 1, 14) if not back else place(236, 372, 1, -10)
+    poly(s, at([(-15, -17), (15, -15), (16, 16), (-14, 17)]), "a98a5a", "806640", 4, 0, (0.8, 2.2))
+    for a, b in (((-15, -17), (15, -15)), ((15, -15), (16, 16)), ((16, 16), (-14, 17)), ((-14, 17), (-15, -17))):
+        stitches(s, at([a, b]), None, 8, 3.6, ink="efe6cc", w=1.6)
+
+
+def frock_neck(s, body, parts, back):
+    for side in (1, -1):
+        m = lambda pts: [(200.5 + (x - 200.5) * side, y) for x, y in pts]
+        if back:
+            continue
+        s.form([m([(184, 206), (164, 214), (150, 232)]), m([(150, 232), (166, 244), (184, 246)]), m([(184, 246), (196, 232), (200, 216)]), m([(200, 216), (192, 210), (184, 206)])], "d9caa0", "ab9870", 5, 1.2, (0.9, 3.2))
+    if back:
+        s.form([[(152, 216), (200, 204), (248, 216)], [(248, 216), (244, 240), (228, 250)], [(228, 250), (200, 244), (172, 250)], [(172, 250), (156, 240), (152, 216)]], "d9caa0", "ab9870", 5, 1.2, (0.9, 3.2))
+        s.form([[(172, 206), (200, 214), (228, 206)], [(228, 206), (216, 232), (201, 256)], [(201, 256), (186, 232), (172, 206)]], "64784a", "465636", 5, 1, (0.9, 3.0))
+    s.form([[(174, 216), (175, 206)], [(175, 206), (200, 213), (226, 206)], [(226, 206), (227, 216)], [(227, 216), (200, 227), (174, 216)]], "64784a", "465636", 5, 1, (0.9, 3.2))
+    if not back:
+        s.form([[(200, 222), (184, 244), (182, 262)], [(182, 262), (194, 256), (204, 226)], [(204, 226), (200, 222)]], "64784a", "465636", 4, 1, (0.9, 3.0))
+        s.form([[(202, 222), (214, 240), (222, 254)], [(222, 254), (224, 238), (210, 220)], [(210, 220), (202, 222)]], "64784a", "465636", 4, 1, (0.9, 3.0))
+        blob(s, 203, 220, 8, 7, "64784a", "465636", 3)
+
+
+def tins(s, back):
+    """Tied on behind, as is the custom."""
+    for (x0, y0), (x1, y1), t in (((190, 320), (180, 462), 14), ((206, 320), (205, 494), -8), ((214, 320), (229, 452), -20)) if not back else ():
+        tin(s, (x0, y0), (x1, y1), t)
+
+
+def tin(s, a, b, t):
+    s.line([a, ((a[0] + b[0]) / 2 + 5, (a[1] + b[1]) / 2), b], 3.6, 3.6, 3.6)
+    s.line([a, ((a[0] + b[0]) / 2 + 5, (a[1] + b[1]) / 2), b], 1.7, 1.7, 1.7, ink="cdbb90")
+    at = place(b[0], b[1], 1, t)
+    s.form([at([(-13, 0), (-13, 28)]), at([(-13, 28), (0, 33), (13, 28)]), at([(13, 28), (13, 0)]), at([(13, 0), (0, 4), (-13, 0)])], "9fa5ad", "727985", 5, 1.2, (0.9, 3.2))
+    s.form([at([(-13, 8), (0, 12), (13, 8)]), at([(13, 8), (13, 21)]), at([(13, 21), (0, 26), (-13, 21)]), at([(-13, 21), (-13, 8)])], "945148", "6b3a36", 5, 0, (0.5, 1.2))
+    blob(s, *at([(0, 0)])[0], 13, 4.4, "5a606b", None, 0, t, (0.9, 2.2), 0)
+
+
+def frills(s, body, parts, back):
+    if back:
+        for side in (1, -1):
+            s.line([(200 + side * 4, 322), (200 + side * 24, 312), (200 + side * 40, 316)], 0.5, 1.8, 0.4, clip=body)
+        for (x0, y0), b, t in (((190, 326), (160, 474), 12), ((201, 326), (203, 502), -6), ((212, 326), (246, 464), -16)):
+            tin(s, (x0, y0), b, t)
+        return
+    s.form([[(184, 210), (190, 250), (200, 304)], [(200, 304), (206, 304)], [(206, 304), (213, 250), (218, 210)], [(218, 210), (200, 206), (184, 210)]], "e9e0c6", "b8aa88", 5, 0, (0.8, 2.0))
+    for side in (1, -1):
+        for i in range(6):
+            y, wide = 232 + i * 11.5, 15 - i * 1.7
+            x = 201.5 + side * 1.5
+            s.form([[(x, y - 7), (x + side * wide * 0.7, y - 6), (x + side * wide, y + 1)], [(x + side * wide, y + 1), (x + side * wide * 0.6, y + 7), (x, y + 6)], [(x, y + 6), (x, y - 7)]], "efe7d0", "bcae8c", 3, 0, (0.8, 2.2), clip=body, skip=(2,))
+            s.line([(x + side * 2, y), (x + side * wide * 0.7, y + 1)], 1.3, 0.4, clip=body)
+
+
+def groom_top(s, body, parts, back):
+    for x, y, r in ((146, 440, 5), (136, 452, 3), (252, 392, 4)) if not back else ((166, 268, 4), (228, 372, 5), (238, 384, 3)):
+        dot(s, x, y, r + 1.4, INK, body)
+        dot(s, x, y, r, "39424d", body)
+    at = place(252, 436, 1, -10) if not back else place(150, 420, 1, 12)
+    poly(s, at([(-12, -13), (13, -12), (12, 13), (-13, 12)]), "9a8f7c", "6f6658", 4, 0, (0.8, 2.2))
+    for a, b in (((-12, -13), (13, -12)), ((13, -12), (12, 13)), ((12, 13), (-13, 12)), ((-13, 12), (-12, -13))):
+        stitches(s, at([a, b]), None, 7, 3, w=1.3)
+    if back:
+        return
+    # the bow, not straight, and nobody has said so
+    at = place(202, 226, 0.94, -13)
+    for side in (1, -1):
+        m = lambda pts: at([(x * side, y) for x, y in pts])
+        s.form([m([(3, -4), (16, -14), (30, -15)]), m([(30, -15), (26, 0), (31, 13)]), m([(31, 13), (16, 11), (3, 4)]), m([(3, 4), (3, -4)])], "47505f", "2d343f", 5, 1.2, (0.9, 3.2))
+        s.line(m([(7, 0), (18, -3)]), 1.6, 0.4)
+    blob(s, *at([(0, 0)])[0], 6, 7, "47505f", "2d343f", 3)
+    # a white rose, some time ago
+    s.lock([(238, 262), (232, 276), (238, 294)], 5, "6f7d48", "515d36")
+    s.lock([(236, 266), (252, 272), (262, 286)], 13, "6f7d48", "515d36")
+    for dx, dy, r, c in ((-9, 5, 9, "d8caa2"), (9, 6, 9, "cdbd92"), (0, 9, 9, "c6b487"), (-6, -5, 9, "e6dcc0"), (7, -4, 9, "dfd3b2"), (0, 1, 8, "ece3ca")):
+        blob(s, 238 + dx, 252 + dy, r, r * 0.9, c, "b59f74", 3, dx * 4, (0.8, 2.4), 0)
+    s.line([(234, 253), (238, 248), (243, 252), (239, 257), (235, 255)], 1.6, 1.4, 0.5)
+    for a, b in (((262, 292), (258, 304)),):
+        s.lock([a, b], 6, "d8caa2", "b59f74")
+
+
+STAIN, SOUP = "93734a", "84874f"
+
+
+def splash(s, x, y, r, color, clip, seed=0):
+    pts = [(x + math.cos(a) * r * (1 + 0.28 * math.sin(a * 3 + seed) + 0.16 * math.sin(a * 5 + seed * 2)), y + math.sin(a) * r * 0.9 * (1 + 0.28 * math.sin(a * 3 + seed) + 0.16 * math.sin(a * 5 + seed * 2))) for a in [k * math.pi / 8 for k in range(17)]]
+    s.lay(ImageChops.multiply(s.mask(spline(pts)), clip), color)
+    s.line(pts, 0.8, 1.6, 0.8, ink="5d4630", clip=clip)
+    for k in range(3):
+        dot(s, x + math.cos(seed + k * 2.2) * r * 1.6, y + math.sin(seed + k * 2.2) * r * 1.5, r * 0.18, color, clip)
+
+
+def apron_behind(s, back):
+    if back:
+        s.form([[(168, 304), (142, 380), (126, 462)], [(126, 462), (160, 474), (200, 464), (240, 474), (278, 460)], [(278, 460), (260, 380), (232, 304)], [(232, 304), (168, 304)]], "b9ae93", "93886e", 8, 0, (1.1, 4.0))
+
+
+def stripes(s, body, parts, back):
+    for k in range(12):
+        x = 156 + k * 8.4
+        s.line([(x, 206), (x * 0.86 + 28, 262), (x * 0.72 + 56, 304), (x * 0.9 + 20, 366)], 3.4, 3.4, 3.0, 3.6, ink="ddcfae", clip=body)
+    for (a, b, c), arm in ((((160, 236), (112, 322), (120, 396)), parts[0]), (((238, 234), (284, 326), (318, 266)), parts[1])):
+        for off in (-9, -1, 7):
+            s.line([(a[0] + off, a[1] + 4), (b[0] + off * 0.8, b[1])], 3.0, 3.0, ink="ddcfae", clip=arm)
+    # sleeves turned up: the forearm is what he wears below
+    for poly_, arm, at in (([(84, 336), (150, 326), (150, 420), (84, 420)], parts[0], place(116, 332, 0.96, 2)), ([(286, 330), (276, 296), (300, 240), (350, 250), (330, 340)], parts[1], place(289, 312, 1, 34))):
+        q = ImageChops.multiply(s.mask(poly_), arm)
+        s.lay(q, "d8caa6")
+        s.lay(ImageChops.multiply(ImageChops.subtract(arm, s.moved(arm, -2.5 * 2, -4.3 * 2)), q), "ab9c7a")
+        s.form([at([(-13, -7), (0, -9), (15, -7)]), at([(15, -7), (18, 0), (15, 7)]), at([(15, 7), (0, 9), (-13, 7)]), at([(-13, 7), (-15, 0), (-13, -7)])], "d8caa6", "ab9c7a", 4, 1, (0.9, 3.2))
+        s.line(at([(-13, 1), (0, -1), (14, 2)]), 0.5, 1.6, 0.5)
+    if back:
+        s.line([(182, 204), (190, 250), (228, 303)], 8, 8, 8)
+        s.line([(182, 204), (190, 250), (228, 303)], 5, 5, 5, ink="e9e2cf")
+        s.line([(219, 204), (211, 250), (172, 303)], 8, 8, 8)
+        s.line([(219, 204), (211, 250), (172, 303)], 5, 5, 5, ink="e9e2cf")
+
+
+def cook_front(s, body, parts, back):
+    neck = "d8caa6"
+    s.form([[(177, 217), (175, 205)], [(175, 205), (200, 212), (225, 205)], [(225, 205), (224, 217)], [(224, 217), (200, 226), (177, 217)]], neck, "ab9c7a", 4, 1, (0.9, 3.0))
+    if back:
+        s.line([(170, 303), (200, 311), (230, 303)], 9, 9, 9)
+        s.line([(170, 303), (200, 311), (230, 303)], 6, 6, 6, ink="e9e2cf")
+        for side in (1, -1):
+            m = lambda pts: [(201 + x * side, 309 + y) for x, y in pts]
+            s.lock(m([(3, 2), (12, 40), (22, 96), (18, 124)]), 17, "e9e2cf", "b3a98f")
+            s.form([m([(2, 0), (20, -18), (38, -14)]), m([(38, -14), (42, 2), (30, 12)]), m([(30, 12), (14, 10), (2, 0)])], "e9e2cf", "b3a98f", 5, 1.2, (0.9, 3.2))
+            s.line(m([(8, 0), (24, -3)]), 1.6, 0.4)
+        blob(s, 201, 309, 7, 8, "e9e2cf", "b3a98f", 3)
+        return
+    for side in (1, -1):
+        s.line([(200.5 + side * 24, 234), (200.5 + side * 20, 212)], 8.4, 8.4)
+        s.line([(200.5 + side * 24, 234), (200.5 + side * 20, 210)], 5.4, 5.4, ink="e9e2cf")
+    a = s.form([[(170, 230), (200, 236), (231, 230)], [(231, 230), (230, 268), (234, 304)], [(234, 304), (258, 372), (280, 470)], [(280, 470), (246, 482), (204, 474), (160, 484), (118, 470)], [(118, 470), (142, 372), (167, 304)], [(167, 304), (172, 268), (170, 230)]], "e9e2cf", "bcb196", 9, 2, (1.2, 4.4))
+    for pts in ([(180, 312), (164, 390), (150, 474)], [(196, 314), (192, 400), (190, 470)], [(222, 312), (236, 380), (246, 440)]):
+        s.line(pts, 2.4, 1.4, 0.3, clip=a)
+    for x, y, r, c, k in ((190, 262, 11, STAIN, 1), (219, 284, 6, SOUP, 2), (236, 366, 13, SOUP, 3), (180, 372, 9, STAIN, 5), (184, 442, 15, SOUP, 4), (250, 436, 9, STAIN, 6)):
+        splash(s, x, y, r, c, a, k)
+    # fingers, wiped
+    for k in range(4):
+        s.line([(203 + k * 7, 336 + abs(k - 1) * 3), (199 + k * 7, 362 + k * 2)], 5, 4, 1.2, ink=STAIN, clip=a)
+    s.line([(165, 303), (200, 311), (236, 303)], 9, 9, 9)
+    s.line([(165, 303), (200, 311), (236, 303)], 6, 6, 6, ink="e9e2cf")
+    at = place(158, 306, 0.92, 2)
+    s.line(at([(4, 0), (8, -12), (0, -16), (-4, -8)]), 7, 7, 6, 5)
+    s.line(at([(4, 0), (8, -12), (0, -16), (-4, -8)]), 3.8, 3.8, 3.2, 2.4, ink="9ea3ab")
+    s.line(at([(4, -2), (2, 40), (4, 80)]), 7.4, 6.6, 7.4)
+    s.line(at([(4, -2), (2, 40), (4, 80)]), 4.4, 3.8, 4.4, ink="9ea3ab")
+    s.form([at([(-15, 82), (-12, 102), (4, 108), (20, 102), (23, 82)]), at([(23, 82), (4, 87), (-15, 82)])], "9ea3ab", "6f757f", 6, 1.4, (1, 3.4))
+
+
+def plain_wrist(s, cut, x, y, turn):
+    at = place(x, y, 1, turn)
+    s.form([at([(1, -10), (4.5, 0), (1, 10)]), at([(1, 10), (-13, 9)]), at([(-13, 9), (-13, -9)]), at([(-13, -9), (1, -10)])], "d8caa6", "ab9c7a", 5, 0, (0.9, 3.0), skip=(2,))
+
+
+BRAID, CLARET, CLARET2 = "cfc7b4", "7a3a48", "522631"
+
+
+def saucer(s, cut, x, y, turn):
+    """A cuff turned back as far as it goes."""
+    at = place(x - 1, y, 1, turn)
+    s.form([at([(3, -9), (8, 0), (3, 9)]), at([(4, 10), (-2, 10)]), at([(-2, 10), (-2, -10)]), at([(-2, -10), (4, -10)])], "e8dfc8", "bdb093", 4, 0, (0.8, 2.2))
+    s.form([at([(2, -13), (5, 0), (2, 13)]), at([(2, 13), (-25, 17)]), at([(-25, 17), (-29, 0), (-25, -17)]), at([(-25, -17), (2, -13)])], CLARET, CLARET2, 6, 1.2, (1, 3.6))
+    s.line(at([(-22, -14), (-25.5, 0), (-22, 14)]), 3.4, 3.4, 3.4, ink=BRAID)
+    for k in (-8, 0, 8):
+        dot(s, *at([(-11, k)])[0], 3.2, INK)
+        dot(s, *at([(-11, k)])[0], 2.0, BRAID)
+
+
+def braid(s, pts, clip=None):
+    s.line(pts, *[5.6] * 4, clip=clip)
+    s.line(pts, *[3.2] * 4, ink=BRAID, clip=clip)
+
+
+def liveried(s, body, parts, back):
+    if back:
+        for x in (176, 226):
+            s.line([(x, 312), (x + (x - 201) * 0.6, 400), (x + (x - 201) * 1.3, 520)], 1.8, 1.6, 0.4, clip=body)
+        braid(s, [(108, 508), (134, 519), (160, 511), (184, 520)], body)
+        braid(s, [(219, 507), (241, 498), (268, 506), (294, 495)], body)
+        for x, t in ((178, 6), (224, -6)):
+            at = place(x, 330, 1, t)
+            poly(s, at([(-9, -14), (9, -14), (12, 22), (0, 30), (-12, 22)]), CLARET, CLARET2, 4, 0.8)
+            for k in (-6, 6, 17):
+                dot(s, *at([(0, k)])[0], 3.6, INK)
+                dot(s, *at([(0, k)])[0], 2.3, BRAID)
+        return
+    v = s.form([[(184, 210), (178, 252), (176, 300)], [(176, 300), (188, 330), (201, 316)], [(201, 316), (216, 330), (228, 300)], [(228, 300), (222, 252), (218, 210)], [(218, 210), (200, 206), (184, 210)]], "ac9250", "7b663a", 6, 0, (0.9, 2.6))
+    for k in range(9):
+        s.line([(170, 238 + k * 11), (201, 241 + k * 11), (234, 238 + k * 11)], 5.4, 5.4, 5.4, ink="3b303c", clip=v)
+    s.line([(201, 238), (202, 316)], 1.2, 2.2, clip=v)
+    for k in range(4):
+        dot(s, 205, 262 + k * 13, 2.8, INK)
+        dot(s, 205, 262 + k * 13, 1.8, BRAID)
+    for side in (1, -1):
+        m = lambda pts: [(201 + (x - 201) * side, y if side > 0 else 300 + (y - 300) * 0.94) for x, y in pts]
+        braid(s, m([(188, 334), (184, 400), (180, 460), (180, 530)]), body)
+        braid(s, m([(176, 520), (152, 513), (134, 519), (110, 508)]), body)
+        at = place(*m([(150, 366)])[0], 1, 12 * side)
+        poly(s, at([(-17, -9), (17, -9), (15, 8), (0, 13), (-15, 8)]), CLARET, CLARET2, 4, 0.8)
+        for k in (-9, 0, 9):
+            dot(s, *at([(k, 1)])[0], 3.0, INK)
+            dot(s, *at([(k, 1)])[0], 1.9, BRAID)
+    # moths have been here
+    for x, y, r in ((142, 470, 5), (150, 484, 3), (256, 420, 4)):
+        dot(s, x, y, r + 1.4, INK, body)
+        dot(s, x, y, r, "43202a", body)
+
+
+def liveried_top(s, body, parts, back):
+    if not back:
+        for y, w in ((262, 15), (244, 17), (226, 15)):
+            s.form([[(196, y - 20), (201 - w, y - 4), (201 - w - 3, y + 6)], [(201 - w - 3, y + 6), (201 - w * 0.5, y + 12), (201, y + 7), (201 + w * 0.5, y + 13), (201 + w + 3, y + 5)], [(201 + w + 3, y + 5), (201 + w, y - 4), (207, y - 20)], [(207, y - 20), (196, y - 20)]], "e8dfc8", "b3a688", 5, 0, (0.9, 2.8))
+            for k in (-0.5, 0.05, 0.55):
+                s.line([(201 + k * w * 0.6, y - 10), (201 + k * w * 1.2, y + 6)], 0.5, 1.6)
+        s.form([[(184, 214), (184, 205)], [(184, 205), (200, 210), (217, 205)], [(217, 205), (217, 214)], [(217, 214), (200, 221), (184, 214)]], "e8dfc8", "b3a688", 4, 0, (0.8, 2.6))
+    x, turn = (246, 24) if not back else (154, -24)          # the knot on his left shoulder
+    at = place(x, 224, 1, turn)
+    for pts in ([(0, 0), (-10, 26), (-4, 46), (2, 20), (0, 0)], [(0, 0), (12, 22), (10, 40), (3, 18), (0, 0)]):
+        s.line(at(pts), *[5.6] * 5)
+        s.line(at(pts), *[3.0] * 5, ink=BRAID)
+    for x0, n in ((-3, 62), (6, 54)):
+        s.line(at([(0, 6), (x0, n)]), 5.0, 5.0)
+        s.line(at([(0, 6), (x0, n)]), 2.6, 2.6, ink=BRAID)
+        q = place(*at([(x0, n)])[0], 1, turn * 0.3)
+        poly(s, q([(-4, 0), (4, 0), (6, 16), (-6, 16)]), CLARET, CLARET2, 3, 0.5, (0.8, 2.2))
+    blob(s, *at([(0, 0)])[0], 8, 7, BRAID, "9b9280", 3)
+
+
 CUTS = {
     "coat": Cut(COAT, COAT2, "966390"),
     "pumpkin_husk": Cut("b86a33", "7c3f24", None, "454d2a", "peel", husk),
@@ -385,6 +664,10 @@ CUTS = {
     "shroud": Cut("a79dac", "766b80", None, None, "rags", wraps, shirt=False, cuffs=False),
     "dress_uniform": Cut("4d6b52", "2f4637", None, tails="swallow", detail=frogs, shirt=False),
     "skeleton_suit": Cut("3d3646", "241f2c", None, "6d5668", detail=ribs, shirt=False),
+    "gardener_smock": Cut("cfbf96", "a08e68", None, None, "bell", frock, shirt=False, cuffs=False, wide=14.0, last=frock_neck),
+    "groom_tails": Cut("7d8c98", "56636f", "47505f", None, "cutaway", frills, under=tins, last=groom_top),
+    "cook_apron": Cut("94584c", "693b38", None, None, "short", stripes, shirt=False, cuffs=False, under=apron_behind, last=cook_front, end=plain_wrist),
+    "old_livery": Cut("b08345", "7c5630", CLARET, None, "coach", liveried, last=liveried_top, end=saucer),
 }
 
 for n, (name, cut) in enumerate(CUTS.items()):
@@ -837,6 +1120,8 @@ def parasol(s, at):
 
 
 # ---------------------------------------------------------------- saving
+LIKE = dict.fromkeys(("gardener_smock", "groom_tails", "cook_apron", "old_livery"), "merchant")
+
 
 def silhouette(image):
     """Flat grey-mauve with a hint of paper: enough to guess by, and no more."""
@@ -853,6 +1138,12 @@ def save(name):
     img = img.convert("RGBa").resize((W * 2, H * 2), Image.LANCZOS).convert("RGBA")
     box = img.getchannel("A").point(lambda v: 255 if v > 3 else 0).getbbox()
     box = (box[0] // 2 * 2, box[1] // 2 * 2, (box[2] + 1) // 2 * 2, (box[3] + 1) // 2 * 2)
+    like = LIKE.get(name.replace("_back", ""))
+    if like:  # cut out exactly as another coat, whatever lies outside is lost
+        x, y, w, h = json.loads((OUT / "x_places.json").read_text())[like + ("_back" if name.endswith("_back") else "")]
+        if box[0] < x * 2 or box[1] < y * 2 or box[2] > (x + w) * 2 or box[3] > (y + h) * 2:
+            print("WARNING", name, "reaches out of the picture:", box, (x * 2, y * 2, (x + w) * 2, (y + h) * 2))
+        box = (x * 2, y * 2, (x + w) * 2, (y + h) * 2)
     img = img.crop(box)
     img.save(OUT / f"x_{name}.png", optimize=True)
     if not name.endswith("_back") and not name.startswith("doll"):

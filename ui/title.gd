@@ -4,17 +4,22 @@ extends Control
 const Ink := preload("res://ui/ink.gd")
 const Plank := preload("res://ui/plank.gd")
 const Dig := preload("res://ui/dig.gd")
-const Bench := preload("res://ui/bench.gd")
 const Book := preload("res://ui/book.gd")
+const Greenhouse := preload("res://ui/greenhouse.gd")
+const Extras := preload("res://ui/extras.gd")
 const Settings := preload("res://ui/settings.gd")
 const Tag := preload("res://ui/tag.gd")
 const Difficulty := preload("res://ui/difficulty.gd")
-const LedgerBook := preload("res://ui/ledger_book.gd")
-const Wardrobe := preload("res://ui/wardrobe.gd")
-const Credits := preload("res://ui/credits.gd")
-const Timelapse := preload("res://ui/timelapse.gd")
 const HowTo := preload("res://ui/how_to.gd")
+const NameCard := preload("res://ui/name_card.gd")
+const UpdateCard := preload("res://ui/update_card.gd")
+const Updater := preload("res://updater.gd")
+const News := preload("res://ui/news.gd")
+const Report := preload("res://ui/report.gd")
 const Outfit := preload("res://ui/outfit.gd")
+const Daily := preload("res://daily.gd")
+const DailyLeaf := preload("res://ui/daily_leaf.gd")
+const DailyCard := preload("res://ui/daily_card.gd")
 const Ledger := preload("res://ledger.gd")
 const Sound := preload("res://sound.gd")
 const Progress := preload("res://progress.gd")
@@ -25,24 +30,44 @@ const Content := preload("res://content.gd")
 
 const WORLD := "res://world.tscn"
 const BED := Vector2(1066, 588)  # the middle of what sleeps there
+const DEV_MENU := "res://dev/menu.gd"  # on ~; releases are built without it
 const LEAVES := [Color("a04526"), Color("c99b48"), Color("a04526"), Color("80577a")]
+
+## The version, on a slip of paper in the corner of the sky: pressing it opens the newspaper.
+class Corner extends "res://ui/plank.gd":
+	func _init(text: String) -> void:
+		var wide := Ink.width(text, 20) + 44.0
+		super(text, Rect2(1270 - wide, 8, wide, 36))
+
+	func _draw() -> void:
+		Ink.strip(self, "slip", Rect2(Vector2.ZERO, size), 18, Color(0.86, 0.84, 0.82).lerp(Color.WHITE, lit))
+		Ink.write(self, label, Vector2(21, 25), 20, Ink.INK.lerp(Ink.BLOOD, lit))
+		if lit > 0.0:
+			Ink.draw(self, "hand", Vector2(-62.0 + sin(Time.get_ticks_msec() / 160.0) * 3.0, 0), 0.5, Color(Ink.BONE, lit))
+
 
 var progress: RefCounted = Progress.new()
 var waiting: Node2D = null  # a paused run
 var menu := Control.new()
 var planks := {}
-var screen: Control = null  # the bench, the settings or one of the others, while one is open
+var screen: Control = null  # the greenhouse, the settings or the form, while one is open
 var outfit: Array[String] = ["undertaker"]  # what he digs in
-var _calling := false  # there are seeds to spend, and the bench has not been looked at
+var _calling := false  # there are seeds to spend, and the greenhouse has not been looked at
+var updater := Updater.new()
 var clock := 0.0
 var _dark := ColorRect.new()
 var _falling: Array[Dictionary] = []
 var _leaving := false
+var _daily := false  # it is the Daily Grave we are off to
 
 
 func _ready() -> void:
 	Ink.add_inputs()
+	if ResourceLoader.exists(DEV_MENU) and not get_tree().root.has_node("DevMenu"):
+		get_tree().root.add_child.call_deferred(load(DEV_MENU).new())
+	add_child(updater)
 	if waiting == null:
+		Updater.arrived()
 		progress.load_file()
 	if progress.path != "":  # tests keep their hands off the real files
 		Settings.open(Settings.FILE)
@@ -67,46 +92,102 @@ func _ready() -> void:
 		part.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_dark.color = Ink.INK
 	create_tween().tween_property(_dark, "color:a", 0.0, 0.6)
-	planks.dig = Dig.new(progress, "Dig a Grave" if waiting == null else "Back to your Grave", Rect2(314, 456, 380, 86), -0.045, waiting != null)
+	planks.dig = Dig.new(progress, "Dig a Grave" if waiting == null else "Back to your Grave", Rect2(318, 462, 380, 86), -0.045, waiting != null)
 	planks.dig.dug.connect(_dig)
-	planks.bench = Plank.new("Potting Bench", Rect2(404, 545, 304, 58), 0.045)
-	planks.settings = Plank.new("Settings", Rect2(346, 601, 246, 54), -0.03)
-	planks.quit = Plank.new("Quit", Rect2(462, 657, 206, 52), 0.035)
+	planks.greenhouse = Plank.new("The Greenhouse", Rect2(368, 560, 330, 62), 0.035)
+	planks.greenhouse.fresh = func(): return Ledger.fresh.size()
+	planks.settings = Tag.new("Settings", Rect2(330, 646, 142, 46), -0.025)
+	planks.extras = Tag.new("Extras", Rect2(488, 650, 124, 46), 0.02)
+	planks.quit = Tag.new("Quit", Rect2(628, 645, 104, 46), -0.02)
 	if _is_deadly():
-		planks.quit = Plank.new("Quit, and be buried", Rect2(414, 656, 290, 54), 0.03)
-	planks.how_to = Tag.new("How to Play", Rect2(720, 456, 172, 46), -0.02)
-	planks.ledger = Tag.new("The Ledger", Rect2(726, 506, 168, 46), 0.03)
-	planks.wardrobe = Tag.new("The Wardrobe", Rect2(716, 556, 178, 46), -0.03)
-	planks.wardrobe.fresh = func(): return Ledger.fresh.size()
-	planks.credits = Tag.new("The Credits", Rect2(726, 606, 162, 46), 0.02)
-	planks.timelapse = Tag.new("How it was dug", Rect2(716, 656, 178, 46), -0.025)
+		planks.quit = Tag.new("Quit, and be buried", Rect2(628, 645, 210, 46), -0.02)
+	planks.daily = DailyLeaf.new("", Rect2(26, 446, 158, 112), 0.025)
+	planks.news = Corner.new(Ledger.version())
+	if Report.is_open():
+		planks.report = Tag.new("Bugs and ideas", Rect2(1102, 50, 164, 44), -0.02)
 	_calling = waiting == null and progress.UPGRADES.keys().any(func(id): return progress.price(id) > 0 and progress.price(id) <= progress.seeds)
 	for what: String in planks:
 		menu.add_child(planks[what])
 		if what != "dig":
 			planks[what].pressed.connect(_choose.bind(what))
-	planks.dig.focus_neighbor_top = planks.dig.get_path_to(planks.quit)
-	planks.quit.focus_neighbor_bottom = planks.quit.get_path_to(planks.dig)
+	_order()
 	planks.dig.grab_focus()
+	_greet()
+	if waiting == null and Settings.now.updates:
+		updater.look()
+
+
+## The coffins, the labels below them, the leaf to their left, and in the corner whatever hangs there today.
+func _order() -> void:
+	var corner := ["news", "report", "update"].filter(func(what): return planks.has(what))
+	for i in corner.size():
+		_lead(corner[i], "dig", corner[i - 1] if i > 0 else corner[i], corner[i], corner[i + 1] if i + 1 < corner.size() else "dig")
+	_lead("dig", "dig", "quit", "dig", "greenhouse")  # to the side it only leafs through the worlds
+	_lead("greenhouse", "daily", "dig", corner[-1], "settings")
+	_lead("settings", "daily", "greenhouse", "extras", "dig")
+	_lead("extras", "settings", "greenhouse", "quit", "dig")
+	_lead("quit", "extras", "greenhouse", corner[-1], "dig")
+	_lead("daily", "daily", "dig", "dig", "greenhouse")
+
+
+func _lead(from: String, left: String, up: String, right: String, down: String) -> void:
+	for way in [[SIDE_LEFT, left], [SIDE_TOP, up], [SIDE_RIGHT, right], [SIDE_BOTTOM, down]]:
+		planks[from].set_focus_neighbor(way[0], planks[from].get_path_to(planks[way[1]]))
+
+
+## What has to be said before anything else: whose grave it will be, and what is new. One after the other.
+func _greet() -> void:
+	if waiting != null or Ledger.path == "":
+		return
+	if not Ledger.asked:
+		Ink.lay_over(self, NameCard.new(true), _greet)
+	elif News.is_due():
+		Ink.lay_over(self, News.new())
+	move_child(_dark, -1)
+
+
+## There is a newer version: a note under the labels in the corner says so, and nothing else happens.
+func _tell() -> void:
+	planks.update = Tag.new(updater.found.version + " is out", Rect2(1068, 98 if planks.has("report") else 52, 196, 44), 0.03)
+	menu.add_child(planks.update)
+	planks.update.pressed.connect(_choose.bind("update"))
+	_order()
 
 
 func _choose(what: String) -> void:
 	if _leaving:
 		return
 	match what:
-		"bench":
+		"greenhouse":
+			screen = Greenhouse.new(progress, waiting != null)
+			screen.calling = _calling
 			_calling = false
-			screen = Bench.new(progress, "", waiting != null)
-			screen.dig.connect(_teach)
-			screen.leave.connect(_close.bind("bench"))
+			screen.leave.connect(_close.bind("greenhouse"))
 			_show_screen()
+		"extras":
+			Ink.lay_over(self, Extras.new())
+			move_child(_dark, -1)
 		"settings":
 			screen = Book.new("Settings", {"settings": "Settings", "controls": "Controls", "close": "Back"}, "settings")
 			screen.may_restart = waiting == null
 			screen.chose.connect(func(_answer): _close("settings"))
 			_show_screen()
-		"how_to", "ledger", "wardrobe", "credits", "timelapse":
-			screen = {"how_to": HowTo, "ledger": LedgerBook, "wardrobe": Wardrobe, "credits": Credits, "timelapse": Timelapse}[what].new()
+		"news":
+			Ink.lay_over(self, News.new())
+			move_child(_dark, -1)
+		"update":
+			Ink.lay_over(self, UpdateCard.new(updater))
+			move_child(_dark, -1)
+		"daily":
+			var card := DailyCard.new(waiting != null)
+			Ink.lay_over(self, card)
+			move_child(_dark, -1)
+			card.dig.connect(func():
+				card.leave.emit()
+				_daily = true
+				_teach())
+		"report":
+			screen = Report.new(waiting)
 			screen.leave.connect(_close.bind(what))
 			_show_screen()
 		"quit":
@@ -126,7 +207,6 @@ func _close(from: String) -> void:
 	screen.queue_free()
 	screen = null
 	menu.show()
-	Sound.music("title")  # the credits have their own
 	planks.dig.shown = progress.strata
 	_dress()
 	planks[from].grab_focus()
@@ -167,7 +247,8 @@ func _go() -> void:
 		return
 	_leaving = true
 	if waiting == null:
-		World.prepare(_strata())
+		if not _daily:  # that one is made by its date
+			World.prepare(_strata())
 		add_child(Digging.new(_strata(), _enter, [WORLD]))
 		return
 	_dark.mouse_filter = MOUSE_FILTER_STOP
@@ -178,12 +259,20 @@ func _go() -> void:
 
 
 func _strata() -> Dictionary:
+	if _daily:
+		return Content.STRATA[0]
 	return Content.STRATA[clampi(progress.strata, 0, progress.open_strata() - 1)]
 
 
 func _enter() -> void:
 	var world := waiting
-	if world == null:
+	if _daily:
+		world = Daily.dig()
+		if world == null:  # somebody has put the clock back in the meantime
+			_daily = false
+			_leaving = false
+			return
+	elif world == null:
 		world = load(WORLD).instantiate()
 		world.progress = progress
 	waiting = null
@@ -211,7 +300,9 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	if waiting == null and clock > 0.7:  # the grave is got ready while you look around
+	if not updater.found.is_empty() and not planks.has("update"):
+		_tell()
+	if waiting == null and clock > 0.7 and not updater.is_busy():  # the grave is got ready while you look around
 		View.fetch(_strata(), [WORLD])
 		if not _leaving:
 			World.prepare(_strata())
@@ -220,8 +311,8 @@ func _process(delta: float) -> void:
 		if leaf.at.y > 415.0:
 			leaf.at = Vector2(randf_range(700, 1400), -12)
 	if _calling:  # it nods, now and then
-		planks.bench.tilt = 0.045 + 0.05 * sin(clock * 16.0) * maxf(0.0, 1.0 - fmod(clock, 2.6) / 0.8)
-	if screen == null or screen is Book:  # the others cover everything
+		planks.greenhouse.tilt = 0.035 + 0.05 * sin(clock * 16.0) * maxf(0.0, 1.0 - fmod(clock, 2.6) / 0.8)
+	if screen == null or screen is Book or screen is Report:  # the others cover everything
 		queue_redraw()
 
 
@@ -253,13 +344,11 @@ func _draw() -> void:
 	if screen == null:
 		Ink.draw(self, "logo", Vector2(30, 14), 1.02)
 		_draw_kept()
-		var version: String = ProjectSettings.get_setting("application/config/version")
-		Ink.write(self, version, Vector2(1264 - Ink.width(version, 18), 28), 18)
 
 
 ## What survived so far, on a luggage label.
 func _draw_kept() -> void:
-	draw_set_transform(Vector2(34, 562), -0.05)
+	draw_set_transform(Vector2(34, 564), -0.05)
 	Ink.draw(self, "tag", Vector2.ZERO, 0.94)
 	var buried := "never buried yet" if progress.runs == 0 else "buried once" if progress.runs == 1 else "buried %d times" % progress.runs
 	if progress.difficulty == "hardcore":
@@ -267,10 +356,3 @@ func _draw_kept() -> void:
 	Ink.write_middle(self, buried, Vector2(106, 34), Ink.fitting(buried, 186, 21))
 	Ink.write_middle(self, "%d heirloom %s" % [progress.seeds, "seed" if progress.seeds == 1 else "seeds"], Vector2(106, 59), 21)
 	draw_set_transform(Vector2.ZERO)
-	var many: bool = progress.keys.size() > 2
-	var y := 645.0 if many else 662.0
-	for strata in Content.STRATA:
-		if strata.boss in progress.keys:
-			Ink.draw(self, "key", Vector2(42, y - 11), 0.56)
-			Ink.write(self, strata.key, Vector2(90, y + 6), 18, Ink.BONE)
-			y += 21.0 if many else 24.0

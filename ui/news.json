@@ -1,0 +1,139 @@
+{
+	"issues": [
+		{
+			"version": "BETA 1.1",
+			"price": "Price: one turnip, washed",
+			"headline": "Undertaker gets a name",
+			"lead": "Firm admits it never asked. Stonemason: \"I just wrote what was on the hat.\"",
+			"picture": "standing",
+			"caption": "The man himself, before anyone asked.",
+			"stories": [
+				{
+					"title": "What do we call you?",
+					"text": "The game now asks for the name on the headstone. It turns up on the stone, in this paper and in the Ledger. Leave it empty and you stay \"the undertaker\". Second thoughts go in the settings, under Playing."
+				},
+				{
+					"title": "Complaints welcome",
+					"if": "report",
+					"text": "A form for bugs and ideas hangs on the title and on the pause screen. No account needed. It shows you all that it sends. Your name is not on it."
+				},
+				{
+					"title": "Local paper prints itself",
+					"text": "This paper now comes with every update. Click the version number on the title to read it again. Old issues are at the back, under the fish."
+				},
+				{
+					"title": "Game digs up its successor",
+					"text": "A note under the version number says when a new one is out. Say yes and the game swaps itself. The settings can forbid it."
+				}
+			]
+		},
+		{
+			"version": "BETA 1.1",
+			"price": "Page two. No refunds",
+			"headline": "Career found in layers",
+			"lead": "Expert: \"The deeper you go, the worse he was at it.\"",
+			"picture": "drift_boot",
+			"caption": "Found in the layer where he gave up.",
+			"stories": [
+				{
+					"title": "Every tenth grave settles",
+					"text": "The last pages of the Ledger show what you have dug as layers of earth. Whatever got you in every tenth grave is still in there. Older graves are undated: nobody wrote it down at the time, and we are not going to guess."
+				},
+				{
+					"title": "Somebody tore up a book",
+					"text": "Twelve pages from the making of this game are missing. They lie in places that look like solid wall, never more than one to a grave. Found ones hang in \"How it was dug\". They are worth nothing. That is not why you will look for them."
+				},
+				{
+					"title": "One grave a day",
+					"text": "The leaf on the title is the Daily Grave. Same grave for all, same tools, one chance. Jumping in uses it up. The Ledger keeps the score."
+				}
+			]
+		},
+		{
+			"version": "BETA 1.1",
+			"price": "Page three. You are still here",
+			"headline": "Gentry learns to hold a grudge",
+			"lead": "Landlords have started to count how often they buried you. One is having a bench put in.",
+			"picture": "killer_duke",
+			"caption": "The Duke, remembering your face.",
+			"stories": [
+				{
+					"title": "They know you by now",
+					"text": "Lose to a landlord and he will bring it up next time. He may also send for you on the way. And they no longer go quietly: each has last words now, said out loud."
+				},
+				{
+					"title": "Music for the bereaved",
+					"text": "There is a gramophone in the Greenhouse, next to the bench, the Wardrobe and the Ledger. Every landlord you bury leaves one record. The others are not for sale."
+				},
+				{
+					"title": "Musicians flee sinking ship",
+					"text": "When your health runs low, the band leaves one by one. The bones stay. They always do. Heal, and the rest come back as if nothing had happened."
+				},
+				{
+					"title": "Gerald keeps a guest book",
+					"text": "Lie down beside him and he writes it in. He also hums. He has had post. We are not at liberty to say from whom."
+				}
+			]
+		},
+		{
+			"version": "BETA 1.1",
+			"price": "Page four. Nobody gets this far",
+			"headline": "Widow steps out",
+			"lead": "New dress, new veil, same eight legs. \"I dressed for a funeral,\" she says. \"Not mine.\"",
+			"picture": "killer_widow",
+			"caption": "The Widow. Do not stare. She will.",
+			"stories": [
+				{
+					"title": "Four pictures, badly hidden",
+					"text": "One hangs in every world, behind a wall with a pale patch. Find it and you may keep what the sitter is wearing. Gerald knows where. He looks that way and says nothing."
+				},
+				{
+					"title": "Shovel now points somewhere",
+					"text": "The shovel swings at the mouse, and he turns to look at what he hits. If you liked it the old way, the settings know the old way."
+				},
+				{
+					"title": "Mulch refuses to vanish",
+					"text": "What does not fit in the jar now stays on the ground. Come back for it. In the last world, hurry: there it gets up."
+				},
+				{
+					"title": "Time resumes",
+					"text": "Clicking away from the game could stop it for good. Now it pauses, as it was told to. Left Alt turns the view the other way."
+				},
+				{
+					"title": "Candle maker owns up",
+					"text": "The Trimmed Wick now shows you more of the land, the Black Candle less. Until today neither did a thing. A reader noticed."
+				}
+			]
+		},
+		{
+			"version": "BETA 1.0",
+			"price": "Price: whatever is in your pockets",
+			"headline": "Man digs hole, falls in",
+			"lead": "Undertaker vows to reach the bottom. The bottom has asked him not to.",
+			"picture": "killer_turnip",
+			"caption": "A resident. He says you started it.",
+			"stories": [
+				{
+					"title": "Four worlds, all of them down",
+					"text": "Under the graveyard lie four worlds, and no two graves are dug the same. Each has a landlord: a Duke, a Widow, a General and a Count. None of them ordered a funeral."
+				},
+				{
+					"title": "Lying down on the job",
+					"text": "Play dead and most vermin lose interest. Do it with mulch in the jar and you heal, or something grows on you. Doctors are against it. Doctors also end up here."
+				},
+				{
+					"title": "Death: is it worth it?",
+					"text": "You keep the seeds you find, and the Potting Bench sells better shovels for them. On Hardcore you keep nothing but the hats."
+				},
+				{
+					"title": "Hats",
+					"text": "The Wardrobe holds 22 hats, coats and shovels. None of them helps."
+				},
+				{
+					"title": "Lost and found",
+					"text": "Found beside the trail: one turnip in a bowler hat, drinking tea. Answers to Gerald. Please do not hit him."
+				}
+			]
+		}
+	]
+}
