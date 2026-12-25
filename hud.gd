@@ -370,14 +370,14 @@ func _process(delta: float) -> void:
 		_flash = 1.0
 	_last_hp = _player.hp
 	_flash = move_toward(_flash, 0.0, delta * 2.5)
-	_shown = move_toward(_shown, 0.0 if world.pulled() > 0.0 or world.farewell > 0.0 else 1.0, delta / 0.3)
+	_shown = move_toward(_shown, 0.0 if world.snatched() or world.farewell > 0.0 else 1.0, delta / 0.3)
 	_tag.modulate.a = _shown
 	_tag.set_process(_shown > 0.0)  # or it would announce a treat to nobody
 	# Once all is gone, only the word "skip" is left, from the moment it is true.
 	var scene: float = world.FAREWELL_TIME - world.farewell if world.farewell > 0.0 else world.GRAB_TIME - world.descent
 	if world.farewell > 0.0:  # and gone again before the picture is all sun
 		scene = minf(scene, world.farewell)
-	self_modulate.a = _shown if _shown > 0.0 else clampf((scene - world.GRAB_SKIP) / 0.3, 0.0, 0.8)
+	self_modulate.a = _shown if _shown > 0.0 else clampf((scene - (world.FAREWELL_SKIP if world.farewell > 0.0 else world.GRAB_SKIP)) / 0.3, 0.0, 0.8)
 	var said: float = world.caption.left if screen == null and not world.caption.is_empty() and (world.banner_left <= 0.0 or world.over != "") else 0.0
 	_caption.visible = said > 0.0
 	if said > 0.0:  # slides in from the top edge and out again
@@ -507,7 +507,7 @@ func _draw() -> void:
 			_draw_turn_hint(minf(world.view.hint_left / 0.6, 1.0))
 		y = _draw_prompt(y)
 		y = _draw_state(y)
-		if _lesson != "" and world.usable().is_empty() and not _player.bloated:
+		if _lesson != "" and world.usable().is_empty() and not _player.bloated and not world.peered:
 			y -= 50.0
 			_say(LESSONS[_lesson][0], LESSONS[_lesson][1], y, minf(_lesson_left * 2.0, 1.0))
 	_draw_news(y)
@@ -759,9 +759,12 @@ func _draw_prompt(bottom: float) -> float:
 		if thing.cursed:
 			color = Ink.BLOOD
 		if bound:
-			text += "\n" + world.BOUND[world.level.places[thing.place].type]
+			text += "\n" + world.bond(thing)
 		elif world.things.any(func(other): return other != thing and other.get("group", 0) == thing.group):
 			text += "\nThe other one crumbles."
+	elif thing.kind == "abyss":
+		title = "Peer into the abyss"
+		text = "Take what you want from up here first"
 	else:
 		title = "Feed the thorn gate"
 		text = "It wants %d mulch" % world.THORN_MULCH if _player.pack_total() >= world.THORN_MULCH else "Not enough mulch. It takes %d health instead" % world.THORN_BLOOD

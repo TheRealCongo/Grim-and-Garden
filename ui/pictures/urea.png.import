@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lpaaj3303gm5"
-path="res://.godot/imported/corpse.png-6bbd7b5179402cc398e001da7beb7b4b.ctex"
+uid="uid://dri1ivr5kv6h0"
+path="res://.godot/imported/urea.png-2022060cc9a7b4f349a5e3b295207a24.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/pictures/corpse.png"
-dest_files=["res://.godot/imported/corpse.png-6bbd7b5179402cc398e001da7beb7b4b.ctex"]
+source_file="res://ui/pictures/urea.png"
+dest_files=["res://.godot/imported/urea.png-2022060cc9a7b4f349a5e3b295207a24.ctex"]
 
 [params]
 

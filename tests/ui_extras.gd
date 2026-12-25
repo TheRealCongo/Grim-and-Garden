@@ -610,7 +610,7 @@ func _daily() -> void:
 	await key(KEY_ESCAPE)
 	await wait(0.3)
 	world.kill(world.boss)
-	await until(func(): return world.over == "descended", 12.0)
+	await until(func(): return is_down(world), 12.0)
 	await wait(3.6)
 	await picture("daily_between")
 	hud.screen.down.emit()
@@ -2189,6 +2189,8 @@ func _worn() -> void:
 			await wait(0.3)
 	world.kill(world.boss)
 	world.descent = world.GRAB_TIME
+	await wait(world.ABYSS_OPEN + 0.1)
+	Bot.look_down(world)
 	for i in 4:
 		await wait(0.65)
 		await picture("x_worn_pulled_%d" % i)
@@ -2228,7 +2230,9 @@ func _suits() -> void:
 			await wait(0.4)
 		world.kill(world.boss)
 		world.descent = world.GRAB_TIME
-		await wait(1.95)
+		await wait(world.ABYSS_OPEN + 0.1)
+		Bot.look_down(world)
+		await wait(2.7)
 		await picture("x_suit_%s_pulled_0" % suit[1])
 		await wait(0.65)
 		await picture("x_suit_%s_pulled_1" % suit[1])
@@ -2340,7 +2344,7 @@ func _quitters() -> void:
 					await wait(1.0)
 					check(world.is_inside_tree() and paused and hud.screen != null and once.call(), story + "his grave comes back, still paused")
 					await key(KEY_ESCAPE)
-					await until(func(): return hud.is_inside_tree() and world.over == "descended", 14.0)
+					await until(func(): return hud.is_inside_tree() and is_down(world), 14.0)
 					await wait(0.5)
 					check(world.over == "descended", story + "back in the grave he is pulled down")
 				"close":
@@ -2349,7 +2353,7 @@ func _quitters() -> void:
 				"down":
 					await wait(1.5)
 					await picture("x_quit_tag_" + difficulty)
-					await until(func(): return world.over == "descended", 14.0)
+					await until(func(): return is_down(world), 14.0)
 					await wait(0.5)
 					check(Ledger.count("runs") == 1 and Ledger.count("deaths") == 0, story + "one run, no death")
 					world.go_down()
@@ -2497,7 +2501,8 @@ func _hints() -> void:
 		clear.call()
 		check(world.secrets_found == before + 1, "a secret found (%s)" % way)
 		earned.call("pumpkin_husk", "a %s counts" % way)
-		earned.call("merchant", "and there is a seed in it")
+		world.earn_seal()
+		earned.call("merchant", "and a wax seal has seeds in it")
 	for boss: String in Portraits.PICTURES:
 		nearly.call(Portraits.PICTURES[boss].treat)
 		world.things.append({"kind": "portrait", "id": boss, "pos": player.position})

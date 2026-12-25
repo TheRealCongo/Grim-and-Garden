@@ -147,7 +147,18 @@
 						"Shovel swings are drawn in ink and throw up soil. Hits show a star and flying bits.",
 						"The spray is thick and gloopy, in the colors of the mulch in your jar.",
 						"Vermin fall over and burst into mulch. Before, they changed into it at once.",
+						"After a boss the floor opens and waits. The arena doors open again, so take what you need, then go to the hole and press Use to peer into the abyss. Was: a hand pulled you down after 6 seconds.",
 						"This list, for every version."
+					]
+				},
+				{
+					"title": "Seeds and composting",
+					"lines": [
+						"Seeds come only from what you beat: 3 for each wax seal, 3 for a hidden dungeon, 12 for a boss, the same in every world. Gerald still gives one now and then. Was: also for places, secrets, spare relics and half-beaten bosses, and up to four times as many further down.",
+						"Composting is half as fast again for everybody: 24 mulch a second. Was: 16.",
+						"Sack of Urea, new at the Potting Bench: 10 levels, each composts 10% faster, for 4 to 22 seeds. With all ten it is 48 mulch a second.",
+						"It takes the place of the Practised Corpse, which made you look dead sooner. You keep as many levels as you had, and what you paid above today's price comes back.",
+						"A relic you have already crumbles into 40 mulch. Was: 2 seeds or more."
 					]
 				},
 				{
@@ -199,7 +210,6 @@
 						"Whetted Shovel: 3 levels, +15%, +25%, +35% damage. Was: 5 levels, up to +35%.",
 						"Compost Gut: 3 levels, up to 60% more healing. Was: 5 levels, up to 50%.",
 						"Bigger Satchel: 2 levels, 20 more mulch each. With both you start with a quarter of a jar. Was: 4 levels of 10.",
-						"Practised Corpse: composting goes 25% faster a level. Was: you looked dead 12% sooner.",
 						"Resoled Boots: 2 levels, 6% faster walking each. Gas and scooping slow you half as much, then you step over tripwires. Was: 4 levels of 3%.",
 						"Daily Grave: you are lent +15 health and +15% shovel damage. Was: +10 and +10%."
 					]

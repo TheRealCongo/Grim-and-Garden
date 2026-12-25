@@ -314,7 +314,7 @@ func _hidden_places() -> void:
 		for thing in world.things.filter(func(thing): return thing.kind == "relic" and thing.place == hollow):
 			world.use(thing)
 		check(player.relics.size() == before[0] + 2, "%s: you keep both relics" % name)
-		check(world.earned == before[1] + world.SEEDS.hollow * (strata + 1) and world.seals == before[2], "%s: seeds once, and no seal" % name)
+		check(world.earned == before[1] + world.SEEDS.hollow and world.seals == before[2], "%s: seeds once, and no seal" % name)
 		var found: int = world.secrets_found
 		player.position = level.places[nook].pos
 		await frames(3)
@@ -982,7 +982,7 @@ func _choices() -> void:
 	check(most == 2, "a secret room never offers relics twice")
 	world.things.clear()
 	player.relics.assign([id])
-	check(player.relics.count(id) == 1 and world.earned == world.SEEDS.spare and world.things.is_empty(), "a relic you own already is only worth seeds")
+	check(player.relics.count(id) == 1 and world.earned == 0 and world.piles.back().amount == world.SPARE and world.things.is_empty(), "a relic you own already is only worth mulch")
 
 
 func _power_ups() -> void:
@@ -1296,16 +1296,16 @@ func _repairs() -> void:
 		check((gap < 40.0) == (times == 2) and world.piles[1].pos.distance_to(player.position) > 690.0 and player.pack_total() == 0.0, "tier %d: %s" % [times + 1, "the worms bring it, but he has to scoop it" if times == 2 else "mulch stays where it is"])
 	world.level.set_tile(Level.tile_of(player.position + Vector2(48, 0)), Level.CRACKED)
 	world.break_wall(Level.tile_of(player.position + Vector2(48, 0)))
-	check(world.earned - seeds == world.SEEDS.secret, "a secret pays once, whatever grows on you")
+	check(world.earned == seeds, "a secret is its own reward: no seeds")
 	# --- the bench
-	for levels in [0, 1, 4]:
+	for levels in [0, 1, 4, 10]:
 		await fresh()
-		world.progress.bought = {"corpse": levels}
+		world.progress.bought = {"urea": levels}
 		player.pack.bloom = 100.0
 		picks = false
 		await hold("play_dead", 1.5)
 		picks = true
-		check(near(100.0 - player.pack_total(), 16.0 * (1.0 + 0.25 * levels), 1.0), "Practised Corpse %d: %.1f mulch in a second" % [levels, 100.0 - player.pack_total()])
+		check(near(100.0 - player.pack_total(), 24.0 * (1.0 + 0.1 * levels), 1.2 + 0.15 * levels), "Sack of Urea %d: %.1f mulch in a second" % [levels, 100.0 - player.pack_total()])
 	world.progress.bought = {"satchel": 2, "boots": 1}
 	await fresh()
 	check(near(player.pack_total(), 35.0, 0.01) and player.pack_max() == 140.0, "Bigger Satchel 2: a quarter of a jar to start with")
@@ -1425,10 +1425,11 @@ func _old_shelves() -> void:
 			for hard in [false, true]:
 				write.call(OLD_HARD if hard else OLD_FILE, {"seeds": 7, "runs": 3, "strata": 1, "keys": ["duke"], "bought": {id: had, "map": 1}})
 				var shelves = read.call(hard)
-				var worth: int = Progress.UPGRADES[id].prices.slice(0, shelves.level(id)).reduce(func(sum, price): return sum + price, 0)
+				var today: String = "urea" if id == "corpse" else id
+				var worth: int = Progress.UPGRADES[today].prices.slice(0, shelves.level(today)).reduce(func(sum, price): return sum + price, 0)
 				check(shelves.seeds == 7 + maxi(paid - worth, 0) and shelves.level("map") == 1 and shelves.keys == ["duke"] and shelves.runs == 3 and shelves.strata == 1,
-					"%s %d, %s: %d seeds paid, today's %d are worth %d, %d back" % [id, had, "hardcore" if hard else "usual", paid, shelves.level(id), worth, shelves.seeds - 7])
-				check(shelves.gives(id) >= did[id][had - 1] if did.has(id) else shelves.level(id) == had, "and it is no weaker")
+					"%s %d, %s: %d seeds paid, today's %d are worth %d, %d back" % [id, had, "hardcore" if hard else "usual", paid, shelves.level(today), worth, shelves.seeds - 7])
+				check(shelves.gives(id) >= did[id][had - 1] if did.has(id) else player.COMPOST_RATE * (1.0 + shelves.gives("urea") / 100.0) >= 16.0 * (1.0 + 0.25 * had), "and it is no weaker")
 				var now := [shelves.seeds, shelves.bought.duplicate()]
 				shelves = read.call(hard)
 				check([shelves.seeds, shelves.bought] == now, "read again before anything was saved, it is the same")
@@ -1439,7 +1440,13 @@ func _old_shelves() -> void:
 				check([shelves.seeds, shelves.bought] == now and shelves.returned == 0, "and once saved it is never changed again")
 	write.call(OLD_FILE, {"seeds": 0, "bought": {"coat": 5, "blade": 5, "gut": 5, "satchel": 4, "corpse": 4, "boots": 4, "map": 1, "keepsake": 1}})
 	var all = read.call()
-	check(all.seeds == 0 and Progress.UPGRADES.keys().all(func(id): return all.price(id) == 0), "who had everything has everything")
+	check(all.seeds == 12 and all.level("urea") == 4 and Progress.UPGRADES.keys().all(func(id): return id == "urea" or all.price(id) == 0), "who had everything has everything, but for the rest of the Urea")
+	write.call(OLD_FILE, {"shelves": 2, "seeds": 1, "bought": {"corpse": 3, "coat": 2}})
+	all = read.call()
+	check(all.level("urea") == 3 and all.level("coat") == 2 and all.seeds == 1 + 24 - 18, "the Practised Corpse of the newer shelves too: %d seeds" % all.seeds)
+	all.save_file()
+	all = read.call()
+	check(all.level("urea") == 3 and all.seeds == 7 and all.returned == 0, "and only once")
 	write.call(OLD_FILE, {"seeds": 5})
 	check(read.call().seeds == 5 and read.call().bought.is_empty(), "a file without shelves")
 	write.call(OLD_FILE, {"seeds": "many", "runs": null, "strata": [1], "keys": {"duke": 1}, "bought": {"coat": "x", "blade": -3, "gut": 99, "cellar": 2, "boots": null}, "shelves": "two"})
@@ -2791,13 +2798,47 @@ func _descent() -> void:
 	var before: Vector2 = player.position
 	await hold("left", 0.5)
 	check(player.position != before and world.pulled() == 0.0, "you have a moment to yourself")
+	await seconds(world.PEACE_TIME - 1.1)
+	check(world.abyss != Vector2.INF and world.gape < world.ABYSS_OPEN and world.usable().is_empty(), "then the floor opens (%.2f)" % world.gape)
+	world.add_pile(player.position + Vector2(40, 0), 10.0, "bloom")
+	var full: float = player.pack_total()
+	await hold("scoop", 1.0)
+	await seconds(30.0)
+	check(world.pulled() == 0.0 and world.over == "" and player.pack_total() > full, "and waits, half a minute and longer, while you pick up what lies there")
+	var sides := 0
+	check(world.level.places[1].doors.all(func(tile): return world.level.tile_at(tile) == Level.FLOOR), "the way out of the arena is open again")
+	player.position = world.level.places[0].pos
+	player.hp = 10.0
+	world.things.append({"kind": "jar", "pos": player.position})
+	world.things.append({"kind": "page", "id": world.Pages.PAGES.keys()[0], "pos": player.position})
+	await seconds(0.1)
+	check(player.hp > 10.0 and world.page_found, "jars and torn pages can still be picked up")
+	player.hp = 50.0
+	check(world.over == "" and world.abyss.distance_to(world.remains.pos) < 900.0, "and it stays where it is")
+	for i in 16:  # from every side
+		player.position = world.abyss + View.flat(Vector2.from_angle(TAU * i / 16.0) * (world.ABYSS + Vector2(40, 30)))
+		if world.level.blocked(player.position, player.RADIUS):
+			continue
+		sides += 1
+		for step in 40:
+			player._move((world.abyss - player.position).limit_length(8.0))
+		check(world.beside_abyss(player.position).distance_to(player.position) < 1.0 and ((View.iso(player.position) - View.iso(world.abyss)) / world.ABYSS).length() > 0.99, "nobody walks over the hole, side %d" % i)
+		check(world.usable().get("kind", "") == "abyss", "and from its edge you can look into it, side %d: %s" % [i, world.usable()])
+	check(sides >= 10, "there is room around it: %d of 16 sides" % sides)
+	player.position = world.abyss + Vector2(500, 0)
+	await hold("use", 0.05)
+	check(world.usable().is_empty() and not world.peered, "not from far away")
+	player.position = world.abyss + View.flat(Vector2(0, world.ABYSS.y + 20.0))
 	Input.action_press("play_dead")
-	await seconds(world.PEACE_TIME - 1.2)
-	check(world.pulled() > 0.0 and world.over == "" and not player.lying, "then a hand has you, even a dead you")
+	await seconds(1.0)
+	check(player.looks_dead() and world.pulled() == 0.0, "nor does it come for the dead")
 	Input.action_release("play_dead")
+	await seconds(0.5)
+	await hold("use", 0.05)
+	check(world.peered and world.pulled() > 0.0 and world.over == "" and player.news == "The abyss looks like a hand...", "you look, and it looks like a hand")
 	before = player.position
 	await hold("left", 0.3)
-	check(player.position == before, "and holds you")
+	check(player.position == before, "which has you")
 	await seconds(world.GRAB_TIME)
 	check(world.over == "descended" and world.progress.runs == 0, "below, the game waits for you")
 	player.pack.burrow = 20.0
@@ -2823,7 +2864,9 @@ func _descent() -> void:
 	check(player.seed_left > 0.0, "a drifting seed")
 	world.boss.hurt(100000.0, Vector2.ZERO)
 	check(player.seed_left == 0.0 and player.hp > 0.0, "resprouts when the boss falls")
-	await seconds(world.PEACE_TIME + 0.2)
+	await seconds(world.PEACE_TIME + world.ABYSS_OPEN + 0.2)
+	Bot.look_down(world)
+	await seconds(0.2)
 	await hold("dash", 0.02)
 	check(world.over == "", "the pull cannot be skipped by accident")
 	await seconds(world.GRAB_SKIP)

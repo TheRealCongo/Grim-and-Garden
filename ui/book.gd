@@ -405,7 +405,7 @@ func _about(cell: Cell) -> Array:
 		return [ware.name, _sentence(ware.text), ("Bought. It stays for every run." if cell.most == 1 else "Level %d of %d. The levels add up and stay for every run." % [cell.count, cell.most]) if cell.count > 0 else "Not bought yet. The potting bench sells it for seeds."]
 	var relic: Dictionary = Content.CURSED.get(id, Content.RELICS.get(id))
 	var cursed := "Cursed. " if Content.CURSED.has(id) else ""
-	return [relic.name, _sentence(relic.text), cursed + ("You have 1, for this run. Relics work once: a second one turns into seeds." if cell.count > 0 else "Not found yet.")]
+	return [relic.name, _sentence(relic.text), cursed + ("You have 1, for this run. Relics work once: a second one turns into mulch." if cell.count > 0 else "Not found yet.")]
 
 
 static func _sentence(text: String) -> String:

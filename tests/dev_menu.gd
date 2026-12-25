@@ -282,8 +282,8 @@ func _in_the_middle_of_a_real_grave() -> void:
 	check(world().over == "" and world().player.hp > 0.0 and world().get_node("HudLayer/Hud").screen == null, "and get up again in another world")
 	world().get_node("HudLayer/Hud")._to_title(false)
 	await wait(0.6)
-	check(current_scene.progress.seeds == 11, "what you had found before the first switch is yours, nothing after it")
-	_files_hold(11, 3)
+	check(current_scene.progress.seeds == 10, "what you had found before the first switch is yours, nothing after it")
+	_files_hold(10, 3)
 
 
 func _files_hold(seeds: int, deaths: int) -> void:

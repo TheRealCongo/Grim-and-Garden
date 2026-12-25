@@ -294,7 +294,6 @@ func _switch(new_mode: String, time: float) -> void:
 
 func _break_chariot() -> void:
 	broken = true
-	world.earn_seeds("boss_half")
 	windup_left = 0.0
 	world.shake = 14.0
 	world.player.tell("The wheelbarrow breaks. The Duke goes underground!")

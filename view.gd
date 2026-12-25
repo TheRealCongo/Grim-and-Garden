@@ -28,12 +28,12 @@ const SHOVEL_SWING := 0.3
 const TRAP_JUMPS := 0.45  # the handle of the rake, into somebody
 
 # The way down, in seconds. The same times stand as numbers in world.gd (_run_descent) and sound.gd (_way_down).
-const STAGGER := 0.5  # the ground shakes, and he is thrown aside
-const JERKS := [0.32, 0.6, 0.88]  # the floor opens in three
-const PULL_RISE := 0.95  # the crack is open, and the hand comes up
-const PULL_GRAB := 1.72  # it closes over him
-const PULL_DOWN := 3.03  # after 0.3 s in which he looks at you: down
-const PULL_HAT := 3.58  # it is back
+const JERKS := [0.32, 0.6, 0.88]  # the floor opens in three, and stays open: seconds since it began to
+const STEPS_UP := 0.8  # from the moment he looks: he goes to the middle of the near edge
+const PULL_RISE := 1.7  # the hand comes up
+const PULL_GRAB := 2.47  # it closes over him
+const PULL_DOWN := 3.78  # after 0.3 s in which he looks at you: down
+const PULL_HAT := 4.33  # it is back
 
 # The end of the last boss, in seconds after his death. As numbers in world.gd (_run_farewell) and sound.gd too.
 const SWAYS := 0.5  # he has clutched his hat; now he reels
@@ -1601,8 +1601,10 @@ func _late() -> float:
 func _shown(body: Node2D) -> Vector2:
 	var seen = motion.get(body)
 	var at: Vector2 = body.position if seen == null else seen.was.lerp(seen.now, Engine.get_physics_interpolation_fraction())
-	if body == world.player and _stage != Vector2.INF:
-		at += _stage * (smoothstep(0.0, STAGGER, _pull_time()) if _farewell_time() < 0.0 else smoothstep(STEPS_BACK, SINKS[0], _farewell_time()))
+	if body == world.player and _farewell_time() >= 0.0 and _stage != Vector2.INF:
+		at += _stage * smoothstep(STEPS_BACK, SINKS[0], _farewell_time())
+	elif body == world.player and _pull_time() >= 0.0:
+		return _round_abyss(at, smoothstep(0.0, STEPS_UP, _pull_time()))
 	return at
 
 
@@ -1664,6 +1666,8 @@ func _draw() -> void:
 	_draw_ground_marks()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	# On the same spot, what comes later in here is drawn in front.
+	if world.abyss != Vector2.INF:
+		standing.append([_depth(world.abyss) - 60.0, _draw_crack, world.abyss])  # below whoever stands at its far edge
 	if not world.remains.is_empty():
 		standing.append([_depth(world.remains.pos), _draw_remains, world.remains])
 	for pile in world.piles:
@@ -2933,7 +2937,7 @@ func _draw_sun() -> void:
 
 # ---------------------------------------------------------------- the way down
 
-## Seconds since the floor began to open, or -1.
+## Seconds since he looked into the abyss, or -1.
 func _pull_time() -> float:
 	return -1.0 if world.pulled() == 0.0 else world.GRAB_TIME if world.over != "" else world.pulled() * world.GRAB_TIME
 
@@ -2948,13 +2952,11 @@ func close_in(delta: float) -> float:
 	var t := _pull_time()
 	near = smoothstep(0.0, 0.9, t) if t >= 0.0 else move_toward(near, 0.0, delta / 1.2)
 	get_node("../Darkness").color = _daylight.lerp(Color(0.13, 0.11, 0.2), near)
-	abyss.visible = t >= 0.0
+	abyss.visible = world.abyss != Vector2.INF
 	if abyss.visible:
-		if _stage == Vector2.INF:
-			_set_stage()
-		var open := clampf((t - JERKS[0]) / (PULL_RISE - JERKS[0]), 0.0, 1.0)
+		var open := clampf((world.gape - JERKS[0]) / (world.ABYSS_OPEN - JERKS[0]), 0.0, 1.0)
 		abyss.color = _depths()
-		abyss.position = iso(_crack_at()) + Vector2(0, 26)
+		abyss.position = iso(world.abyss) + Vector2(0, 26)
 		abyss.scale = Vector2(1.7, 1.0) * (0.4 + 0.6 * open)
 		abyss.energy = 0.62 * open + 0.05 * sin(world.time * 9.0) + 0.03 * sin(world.time * 23.0)
 	_sight = move_toward(_sight, sight(), delta * 0.5)
@@ -2998,51 +3000,35 @@ func _depths() -> Color:
 	return {"widow": Color("a796f2"), "morell": Color("9fd98a"), "count": Color("78c0e0")}.get(next, Color("9fb4e8"))
 
 
-func _crack_at() -> Vector2:
-	return world.player.position + _stage + Vector2.from_angle(deg_to_rad(225.0) - turn) * 1.9 * TILE
+## On his way round the edge to where he looks into it: `far` from 0 to 1. Never across.
+func _round_abyss(from: Vector2, far: float) -> Vector2:
+	var stand := Vector2(0, iso(Vector2.ONE.rotated(-turn) * world.ABYSS_STAND * TILE).y)
+	var off: Vector2 = (iso(from) - iso(world.abyss)) / world.ABYSS
+	var angle := lerp_angle(off.angle(), PI / 2.0, far)
+	return flat(iso(world.abyss) + Vector2.from_angle(angle) * lerpf(off.length(), stand.y / world.ABYSS.y, far) * world.ABYSS)
 
 
-## The crack needs room, and the heap that was a boss is not to lie in the picture: the shaking makes him stagger to the
-## nearest spot where both are so. Only what you see moves, the rules leave him where he was.
-func _set_stage() -> void:
-	_stage = Vector2.ZERO
-	var heap := iso(world.remains.pos) if world.remains.has("pos") else Vector2.INF
-	var from := iso(world.player.position)
-	var lamps: Array = world.level.marks.filter(func(mark): return mark.kind == "L").map(func(mark): return iso(mark.pos))
-	for tries in 32:  # first for a spot where the heap is out of the picture, then for one where it only keeps its distance
-		var ring := tries % 16
-		var clear := Vector2(-235, 165) if tries < 16 else Vector2(-195, 125)
-		for i in 1 if ring == 0 else 16:
-			var spot := from + Vector2.from_angle(TAU * i / 16.0) * Vector2(1.0, 0.6) * ring * 32.0
-			var gap := heap - spot
-			if absf(gap.x) < 345.0 and gap.y > clear.x and gap.y < clear.y:
-				continue
-			if lamps.any(func(lamp): return absf(lamp.x - spot.x) < (270.0 if lamp.y < spot.y else 60.0) and lamp.y - spot.y > -130.0 and lamp.y - spot.y < 100.0):
-				continue
-			var room := [Vector2(-90, 60), Vector2(0, 60), Vector2(90, 60)]
-			for x in [-240, -120, 0, 120, 240]:
-				room.append_array([Vector2(x, -145), Vector2(x, -88), Vector2(x, -25)])
-			if room.all(func(point): return world.level.tile_at(Level.tile_of(flat(spot + point))) == Level.FLOOR):
-				_stage = flat(spot) - world.player.position
-				return
+## The crack itself. It opens in three jerks and then waits.
+func _draw_crack(at: Vector2) -> void:
+	var burst := 0
+	for jerk: Array in [[JERKS[0], 1], [JERKS[0] + 0.07, 2], [JERKS[1], 3], [JERKS[1] + 0.07, 4], [JERKS[2], 5], [JERKS[2] + 0.06, 6], [JERKS[2] + 0.12, 7]]:
+		burst = jerk[1] if world.gape >= jerk[0] else burst
+	if burst > 0:
+		_draw_character("crack", at, {"facing": 0.0, "walked": 0.0, "moving": false}, "open", (burst + 0.5) / 8.0, Color.WHITE, Color("0c0709"), 10.0, 0.0, 0.0, 2.5)
+		_draw_depths(iso(at), burst / 7.0, world.gape)
 
 
-## The floor bursts open behind you, the next boss's hand rises, closes over you, holds you for one look, and pulls you
-## down. Your hat stays. Then it comes back for the hat.
+## He looks into the crack, the next boss's hand rises, closes over him, holds you for one look, and pulls you
+## down. His hat stays. Then it comes back for the hat.
 func _draw_pull(player: Node2D) -> void:
 	const FPS := 15.0
 	const PALM := {"grab_widow": Vector2(18, 97), "grab_morell": Vector2(21, 104), "grab_count": Vector2(55, 137)}  # from his hat to where each hand is drawn from
 	var t := _pull_time()
 	var at := _shown(player)
-	var crack := _crack_at()
+	var crack: Vector2 = world.abyss
 	var hand: String = "grab_" + Content.STRATA[world.progress.strata + 1].boss
 	var still := {"facing": 0.0, "walked": 0.0, "moving": false}
 	var plain := Color("3a2230")
-	var burst := 0  # it opens in three jerks
-	for jerk: Array in [[JERKS[0], 1], [JERKS[0] + 0.07, 2], [JERKS[1], 3], [JERKS[1] + 0.07, 4], [JERKS[2], 5], [JERKS[2] + 0.06, 6], [JERKS[2] + 0.12, 7]]:
-		burst = jerk[1] if t >= jerk[0] else burst
-	if burst > 0:
-		_draw_character("crack", crack, still, "open", (burst + 0.5) / 8.0, Color.WHITE, Color("0c0709"), 10.0, 0.0, 0.0, 2.5)
 	var hole := flat(iso(crack) + Vector2(0, 34))  # just inside its nearer edge
 	var palm: Vector2 = PALM[hand]
 	var from := iso(hole) - palm
@@ -3057,10 +3043,10 @@ func _draw_pull(player: Node2D) -> void:
 		closing.call("grab", (t - PULL_GRAB) * FPS, 10, below[hand] * held_low, iso(crack) if reaching or held_low > 0.0 else Vector2.INF)
 	if t >= PULL_GRAB and reaching:
 		grab.call()
-	_draw_depths(iso(crack), burst / 7.0, t)
 	if t < PULL_GRAB:
-		var staggers := t < STAGGER and _stage.length() > 8.0
-		_draw_undertaker(at, {"facing": rad_to_deg(_stage.angle()) if staggers else 45.0 - rad_to_deg(turn), "walked": t, "moving": staggers}, "walk" if staggers else "idle", -1.0, Color.WHITE)
+		var goes := _round_abyss(player.position, smoothstep(0.0, STEPS_UP, t + 0.05)) - at
+		var walks := t < STEPS_UP and goes.length() > 2.0
+		_draw_undertaker(at, {"facing": rad_to_deg(goes.angle()) if walks else (225.0 if t < PULL_GRAB - 0.25 else 45.0) - rad_to_deg(turn), "walked": t, "moving": walks}, "walk" if walks else "idle", -1.0, Color.WHITE)
 		return
 	at = at.lerp(hole, smoothstep(0.35, 0.6, t - PULL_GRAB))  # off his feet, over the edge
 	var frame := minf(floorf((t - PULL_GRAB) * FPS), 15.0)  # of the 24 in which he is grabbed; in the 15th he looks at you

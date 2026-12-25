@@ -17,14 +17,15 @@ const UPGRADES := {
 	"gut": {"name": "Compost Gut", "text": "each level: composting heals 20% more", "levels": 3, "prices": [15, 25, 35], "gives": [20, 40, 60]},
 	"satchel": {"name": "Bigger Satchel", "text": "each level: the jar holds 20 more. With both, every grave starts with a quarter of a jar", "levels": 2, "prices": [15, 25], "gives": [20, 40],
 		"steps": ["the jar holds 20 more", "20 more, and a quarter of a jar to start with"]},
-	"corpse": {"name": "Practised Corpse", "text": "each level: composting goes a quarter faster", "levels": 4, "prices": [4, 8, 12, 16], "gives": [25, 50, 75, 100]},
+	"urea": {"name": "Sack of Urea", "text": "each level: composting goes 10% faster", "levels": 10, "prices": [4, 6, 8, 10, 12, 14, 16, 18, 20, 22], "gives": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]},
 	"boots": {"name": "Resoled Boots", "text": "+6% walking speed a level. First gas and scooping slow you half as much, then you step over tripwires", "levels": 2, "prices": [20, 30], "gives": [6, 12],
 		"steps": ["+6% speed; gas and scooping slow you half as much", "+6% speed; you step over tripwires"]},
 	"map": {"name": "Surveyor's Map", "text": "landmarks start on the map", "levels": 1, "prices": [12], "gives": [1]},
 	"keepsake": {"name": "Keepsake Box", "text": "start with a choice of two relics", "levels": 1, "prices": [25], "gives": [1]},
 }
 
-const SHELVES := 2  # which shelves a file was written with; 1.0 and 1.1 did not say
+const SHELVES := 3  # which shelves a file was written with; 1.0 and 1.1 did not say. 2 still had the Practised Corpse
+const CORPSE_PAID := [4, 12, 24, 40]  # what so many levels of that had cost in all. As many of the Urea are at least as fast
 
 ## The shelves of 1.0 and 1.1: what so many levels had cost in all, and how many of today's do at least as much.
 const OLD_SHELVES := {
@@ -121,8 +122,13 @@ func load_file() -> void:
 			var id: Variant = saved.carried.get(place)
 			if id is String and Tools.TOOLS.has(id) and Tools.TOOLS[id].place == place and owns(id):
 				carried[place] = id
-	if _number(saved.get("shelves")) < SHELVES:
+	returned = 0
+	if _number(saved.get("shelves")) < 2:
 		_change_old_shelves()
+	if _number(saved.get("shelves")) < 3 and had is Dictionary and _number(had.get("corpse")) > 0:
+		bought.urea = mini(_number(had.corpse), CORPSE_PAID.size())
+		_give_back(CORPSE_PAID[bought.urea - 1], "urea")
+	seeds += returned
 	for id: String in bought:
 		bought[id] = mini(bought[id], UPGRADES[id].levels)
 
@@ -133,14 +139,16 @@ static func _number(value: Variant) -> int:
 
 ## Nobody loses by it: never less than he had, and what he paid beyond today's price comes back.
 func _change_old_shelves() -> void:
-	returned = 0
 	for id: String in OLD_SHELVES:
 		if bought.has(id):
 			var had: int = mini(bought[id], OLD_SHELVES[id].paid.size()) - 1
 			bought[id] = OLD_SHELVES[id].now[had]
-			var worth: int = UPGRADES[id].prices.slice(0, bought[id]).reduce(func(sum, cost): return sum + cost, 0)
-			returned += maxi(OLD_SHELVES[id].paid[had] - worth, 0)
-	seeds += returned
+			_give_back(OLD_SHELVES[id].paid[had], id)
+
+
+func _give_back(paid: int, id: String) -> void:
+	var worth: int = UPGRADES[id].prices.slice(0, bought[id]).reduce(func(sum, cost): return sum + cost, 0)
+	returned += maxi(paid - worth, 0)
 
 
 func save_file() -> void:

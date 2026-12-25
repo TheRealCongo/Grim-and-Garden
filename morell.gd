@@ -35,7 +35,6 @@ func _physics_process(delta: float) -> void:
 	honours_wait = maxf(honours_wait - delta, 0.0)
 	if not broken and hp <= stats.hp * 0.5:
 		broken = true
-		world.earn_seeds("boss_half")
 		world.shake = 14.0
 		world.player.tell("He tears the medals off his chest. \"All of you! Now!\"")
 		_fall_in(4)

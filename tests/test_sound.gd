@@ -674,13 +674,13 @@ func _run() -> void:
 	world.progress.strata = 2  # from the last one there is no way down
 	world.remains = {"pos": Vector2.ZERO, "boss": "widow"}
 	expect("the way down", world, [
-		[func(): world.descent = world.GRAB_TIME + 1.0, "floor_crack"], [func(): world.descent = world.GRAB_TIME - 1.3, "grab_morell"], [func(): world.descent = world.GRAB_TIME - 3.1, "yanked"],
-		[func(): world.descent = world.GRAB_TIME - 3.5, "hat_drops_in"], [func(): world.descent = world.GRAB_TIME - 3.95, "hat_taken"], [func(): world.over = "descended", "long_fall"]])
+		[func(): world.descent = world.GRAB_TIME + 1.0, "floor_crack"], [func(): world.descent = world.GRAB_TIME - 2.05, "grab_morell"], [func(): world.descent = world.GRAB_TIME - 3.85, "yanked"],
+		[func(): world.descent = world.GRAB_TIME - 4.25, "hat_drops_in"], [func(): world.descent = world.GRAB_TIME - 4.7, "hat_taken"], [func(): world.over = "descended", "long_fall"]])
 	for boss: String in Sound.GRABS:
 		var hand: String = Sound.GRABS[boss]
 		world.over = ""
 		world.remains.boss = boss
-		world.descent = world.GRAB_TIME - Sound.REACHES[hand] + 0.02
+		world.descent = world.GRAB_TIME - Sound.REACHES[hand] - 0.75 + 0.02
 		expect("the hand after " + boss, world, [[func(): world.descent -= 0.04, hand]])
 	world.over = "descended"
 	Sound.follow(world)

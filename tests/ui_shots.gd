@@ -118,7 +118,12 @@ func _pulled() -> void:
 	await wait(0.6)
 	check(hud._shown == 1.0 and hud.self_modulate.a == 1.0, "the display is there")
 	world.descent = world.GRAB_TIME + 0.05
-	await wait(0.2)
+	await wait(1.2)
+	check(hud._shown == 1.0 and world.pulled() == 0.0, "it stays while the abyss waits")
+	Bot.look_down(world)
+	await wait(1.0)
+	check(world.pulled() > 0.0 and hud._shown == 1.0 and world.player.news == "The abyss looks like a hand...", "and while he looks into it, or nobody could read what he sees")
+	await wait(0.6)
 	check(hud._shown > 0.0 and hud._shown < 1.0, "it fades when a hand has you")
 	await wait(0.22)
 	check(hud._shown == 0.0 and hud._tag.modulate.a == 0.0 and (hud.self_modulate.a == 0.0 or world.descent < world.GRAB_TIME - world.GRAB_SKIP), "all of it, and nothing says skip before you can")
@@ -318,6 +323,13 @@ func _epitaphs() -> void:
 	Ledger.open("")
 
 
+## Below, after a look into the abyss as soon as there is one.
+func is_down(world: Node2D) -> bool:
+	if is_instance_valid(world):
+		Bot.look_down(world)
+	return is_instance_valid(world) and world.over == "descended"
+
+
 func until(done: Callable, longest: float) -> void:
 	for i in int(longest * 60.0):
 		if done.call():
@@ -407,7 +419,7 @@ func _title_and_bench() -> void:
 	progress.seeds = 27
 	progress.runs = 9
 	progress.keys.assign(["duke"])
-	progress.bought = {"coat": 1, "gut": 1, "corpse": 4, "boots": 1}
+	progress.bought = {"coat": 1, "gut": 1, "urea": 10, "boots": 1}
 	var title := _open_title(progress)
 	Settings.open(SETTINGS)
 	Settings.change("pause_away", false)  # another test may take the focus
@@ -505,7 +517,7 @@ func _title_and_bench() -> void:
 	check(focus() == bench.wares[4], "arrows walk the shelves")
 	progress.seeds = 60
 	await pad(JOY_BUTTON_A)
-	check(progress.level("corpse") == 4 and progress.seeds == 60 and bench._word.begins_with("You have all"), "nothing goes past its last level")
+	check(progress.level("urea") == 10 and progress.seeds == 60 and bench._word.begins_with("You have all"), "nothing goes past its last level")
 	await wait(0.4)
 	await picture("bench_full")
 	await click(bench.wares[3].global_position + Vector2(100, 100))
@@ -660,7 +672,7 @@ func _run_and_pause() -> void:
 			world.progress.keys = after.keys
 			hud = world.get_node("HudLayer/Hud")
 			break
-		await until(func(): return world.over == "descended", 12.0)
+		await until(func(): return is_down(world), 12.0)
 		await wait(0.25)
 		check(hud.screen is Between and beaten in world.progress.keys, "beating %s leads to the way down" % beaten)
 		check(Ledger.count("wins") == wins + 1, "and is one win in the ledger")
@@ -682,7 +694,7 @@ func _run_and_pause() -> void:
 	await wait(0.2)
 	runs = world.progress.runs
 	world.kill(world.boss)
-	await until(func(): return world.over == "descended", 12.0)
+	await until(func(): return is_down(world), 12.0)
 	await wait(0.4)
 	await pad(JOY_BUTTON_DPAD_DOWN)
 	await pad(JOY_BUTTON_A)
@@ -738,7 +750,7 @@ func _hardcore() -> void:
 		await wait(0.1)
 	progress.bought = {"coat": 2}
 	world.kill(world.boss)
-	await until(func(): return world.over == "descended", 12.0)
+	await until(func(): return is_down(world), 12.0)
 	hud.close()
 	check(progress.bought == {"coat": 2} and "duke" in progress.keys, "hardcore: closing the game between two worlds loses nothing")
 	progress.choose("medium")

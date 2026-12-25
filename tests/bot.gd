@@ -63,6 +63,12 @@ static func shed(world: Node2D, words: PackedStringArray) -> void:
 			world.progress.carry(id)
 
 
+## Looks into the abyss once it is there, wherever he stands, and after so many seconds of picking things up.
+static func look_down(world: Node2D, after := 0.0) -> void:
+	if world.abyss != Vector2.INF and not world.peered and world.gape > maxf(after, world.ABYSS_OPEN):
+		world.use({"kind": "abyss", "pos": world.abyss})
+
+
 ## Takes any of the growths on offer.
 static func pick(world: Node2D) -> void:
 	if not world.player.choices.is_empty():
@@ -72,6 +78,7 @@ static func pick(world: Node2D) -> void:
 func step(world: Node2D) -> void:
 	release_all()
 	pick(world)
+	look_down(world, 8.0)
 	_tap = not _tap
 	var player = world.player
 	if player.seed_left > 0.0:

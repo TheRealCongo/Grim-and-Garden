@@ -182,6 +182,7 @@ func _duke() -> void:
 	await _walk_to(aside, 36)
 	world.descent = world.GRAB_TIME + 1.45
 	while world.pulled() == 0.0:
+		Bot.look_down(world, 1.5)
 		await physics_frame
 	_mark("pull")
 	while world.over == "":

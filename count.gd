@@ -346,7 +346,6 @@ func _grow(mouthfuls: int) -> void:
 
 func _second_course() -> void:
 	broken = true
-	world.earn_seeds("boss_half")
 	world.shake = 14.0
 	_say("throw", "Second course!")
 	world.player.tell("He claps his hands twice. Dinner gets up.")

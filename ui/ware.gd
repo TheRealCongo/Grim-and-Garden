@@ -50,7 +50,7 @@ func _draw() -> void:
 		Ink.draw(self, "label_lit", Vector2(-101, -32), 1.0, Color(1, 1, 1, lit))
 	var color := Ink.WRITTEN.lerp(Ink.BONE, lit)
 	Ink.write_middle(self, label, Vector2(-2, -5), 22, color)
-	Ink.tally(self, Vector2(-86, 18), progress.level(id), most, color)
+	Ink.tally(self, Vector2(-86, 18), progress.level(id), most, color, 13.0 if most < 6 else 11.0)
 	if price == 0:
 		Ink.write_middle(self, "full", Vector2(62, 23), 21, Ink.LEAF.darkened(0.3).lerp(Ink.BONE, lit))
 	else:

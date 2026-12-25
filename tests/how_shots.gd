@@ -222,7 +222,7 @@ func _seeds() -> void:
 	var progress = load("res://progress.gd").new()
 	progress.path = ""
 	progress.seeds = 28  # so that the shovel is the first he can pay
-	progress.bought = {"coat": 1, "corpse": 2}
+	progress.bought = {"coat": 1, "urea": 2}
 	var bench: Control = load("res://ui/bench.gd").new(progress, "", false)
 	root.add_child(bench)
 	for i in 80:

@@ -694,8 +694,8 @@ func _way_down(world: Node2D) -> void:
 	var left: float = world.descent - world.GRAB_TIME
 	var hand: String = GRABS.get(world.remains.get("boss"), "grab_widow")
 	# from view.gd's JERKS and PULL_ times: the ground bursts 1.65 s into its sound
-	var stage := "fall" if world.over == "descended" else "" if world.descent <= 0.0 or left > 1.33 else "crack" if left > -REACHES[hand] else "grab" if left > -2.65 \
-		else "look" if left > -2.98 else "down" if left > -3.42 else "hat" if left > -3.88 else "gone"
+	var stage := "fall" if world.over == "descended" else "" if world.descent <= 0.0 or left > 1.33 else "crack" if left > -REACHES[hand] - 0.75 else "grab" if left > -3.4 \
+		else "look" if left > -3.73 else "down" if left > -4.17 else "hat" if left > -4.63 else "gone"
 	_turned("way down", stage, {"crack": "floor_crack", "grab": hand, "down": "yanked", "hat": "hat_drops_in", "gone": "hat_taken", "fall": "long_fall"}, null)
 	if stage == "look":  # he looks at you, and nobody says anything
 		stop(hand)

@@ -138,7 +138,7 @@ func buy(ware: Ware) -> void:
 			_seeds.append({"wait": i * 0.022, "way": 0.0, "to": ware.position + Vector2(102, 90), "bend": randf_range(-90, 60)})
 		_say("Yours for good." if progress.price(ware.id) > 0 else "Yours for good, and there is no more of it.")
 		return
-	_say("Finish the grave you are in first." if waiting else "You have all there is of it." if price == 0 else "Not enough seeds. Every grave holds a few more.")
+	_say("Finish the grave you are in first." if waiting else "You have all there is of it." if price == 0 else "Not enough seeds. Win a wax seal or beat a boss for more.")
 	ware.shudder = 1.0
 	Ink.sound("menu_refused")
 	_no = 1.0
@@ -197,7 +197,7 @@ static func total(id: String, level: int) -> String:
 	var sum: int = Progress.UPGRADES[id].gives[level - 1] if level > 0 else 0
 	match id:
 		"coat", "satchel": return "+%d" % sum
-		"blade", "gut", "corpse", "boots": return "+%d%%" % sum
+		"blade", "gut", "urea", "boots": return "+%d%%" % sum
 		"map": return "marked" if level > 0 else "blank"
 	return "2 relics" if level > 0 else "empty"
 
@@ -255,7 +255,7 @@ func _draw_bar() -> void:
 		Ink.write(self, "level %d of %d" % [level, info.levels], Vector2(56 + info.levels * 15, 702), 19, Ink.PALE)
 		var prices: Array = progress.UPGRADES.keys().map(progress.price).filter(func(what): return what > 0)
 		if not prices.is_empty() and prices.min() > progress.seeds:
-			Ink.write(self, "Wax seals and secrets bring seeds.", Vector2(170 + info.levels * 15, 702), 19, Ink.OCHRE)
+			Ink.write(self, "Wax seals and bosses bring seeds.", Vector2(170 + info.levels * 15, 702), 19, Ink.OCHRE)
 		var now := total(picked.id, level)
 		if price == 0:
 			Ink.poster(self, now, Vector2(664, 666), 60, Ink.BONE, true)

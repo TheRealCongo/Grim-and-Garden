@@ -34,11 +34,11 @@ const SLIDES := [
 		["growths", "Growths", "", "Compost enough and you pick one of three growths. Which kinds are on offer depends on the colour of the mulch."],
 		["relics", "Relics", "use", "Two on offer, and you may take one. Like growths, they last until you die."]]],
 	["Between graves", [
-		["seeds", "Seeds", "", "You will die. The seeds you found stay yours, unless you play Hardcore. Spend them at the Potting Bench."],
+		["seeds", "Seeds", "", "Wax seals, hidden dungeons and bosses pay in seeds. You keep them when you die, except in Hardcore. Spend them at the Potting Bench."],
 		["shed", "Tool Shed", "", "In the Greenhouse. Two tools go with you, one in hand and one on your back. Choose them before you dig, and buy others with seeds."]]],
 	["Finding the boss", [
 		["seals", "Wax seals", "", "Every world has five: three mini-bosses carry one, two odd places hide one. Red wax marks them on your map."],
-		["gate", "The boss's gate", "", "Any three seals open it. Beat what waits behind it and the way down to the next world opens."]]],
+		["gate", "The boss's gate", "", "Any three seals open it. Beat what waits behind it and the floor opens. Take what you want, then peer into the abyss."]]],
 	["Finding secrets", [
 		["crack", "Cracked rock", "shovel", "Not every rock is just a rock. Hit a cracked one with the shovel: there is a room behind it."],
 		["thorns", "Thorns", "use", "Feed them mulch and they let you through. If you are short of mulch, they take blood instead."],

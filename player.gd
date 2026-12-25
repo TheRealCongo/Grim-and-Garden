@@ -54,7 +54,7 @@ const GAS_SLOW := 0.6
 
 const SETTLE_TIME := 0.5  # lying still this long makes you look dead
 const RISE_TIME := 0.35
-const COMPOST_RATE := 16.0  # mulch per second
+const COMPOST_RATE := 24.0  # mulch per second
 const CHOICES := 3  # growths to pick from when the root is full
 const HEAL_PER_MULCH := 0.5
 const FIRST_MUTATION := 45.0  # mulch; each one after costs more
@@ -324,7 +324,7 @@ func _physics_process(delta: float) -> void:
 				if held.has("springs") and trap.is_empty():  # once a nap, however often he flinches
 					_lay_trap()
 			Ledger.add("lain", delta)
-			_compost(COMPOST_RATE * (1.0 + bench("corpse") / 100.0) * delta)
+			_compost(COMPOST_RATE * (1.0 + bench("urea") / 100.0) * delta)
 			if tier("worm") == TIERS:
 				_call_worms(delta)
 		if grew("thorns") and _prick_left <= 0.0:
@@ -516,7 +516,7 @@ func let_go() -> void:
 
 
 func _move(step: Vector2) -> void:
-	position = world.level.slide(position, step, RADIUS)
+	position = world.beside_abyss(world.level.slide(position, step, RADIUS))
 
 
 func _update_aim(move: Vector2) -> void:

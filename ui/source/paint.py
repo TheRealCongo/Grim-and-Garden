@@ -221,21 +221,33 @@ def satchel(p, x, y, on):
         p.outline(lf, 2)
 
 
-def corpse(p, x, y, on):
-    body(p, [(x - 34, y), (x - 50, y - 108), (x - 24, y - 158), (x + 22, y - 160), (x + 48, y - 110), (x + 32, y)], "8a5b3c", 84, on=on)
-    p.fill([(x - 25, y - 6), (x - 39, y - 106), (x - 18, y - 147), (x + 17, y - 149), (x + 38, y - 108), (x + 23, y - 6)], INK)
-    face = curve([(x - 20, y - 122), (x, y - 134), (x + 19, y - 122), (x + 14, y - 88), (x + 1, y - 74), (x - 13, y - 88)], True)
-    p.fill(face, BONE)
-    p.outline(face, 1.6)
-    for s in (-1, 1):  # two coins on the eyes
-        p.fill(ellipse(x + s * 9, y - 108, 7, 7), OCHRE)
-        p.outline(ellipse(x + s * 9, y - 108, 7, 7), 1.6)
-        p.pen(curve([(x + s * 26, y - 58), (x + s * 8, y - 50), (x - s * 10, y - 58)]), 8, BONE, taper=(0, 0), press=0.1)
-    p.pen([(x - 1, y - 104), (x + 3, y - 93)], 1.8)
-    p.pen(curve([(x - 7, y - 85), (x, y - 88), (x + 8, y - 84)]), 1.8)
-    p.pen(curve([(x + 2, y - 20), (x - 2, y - 46), (x + 4, y - 70)]), 3, MOSS)
-    fl = move([(-9, 2), (-7, -14), (-2, -5), (1, -16), (4, -5), (10, -13), (8, 3)], x + 4, y - 66)
-    p.fill(fl, RUST)
+def urea(p, x, y, on):
+    """A sack of it, tied up and too full, and some that got out."""
+    sack = curve([(x - 40, y), (x - 57, y - 30), (x - 50, y - 84), (x - 30, y - 116), (x - 15, y - 128), (x + 15, y - 130), (x + 32, y - 114), (x + 53, y - 80), (x + 57, y - 26), (x + 38, y + 1)])
+    body(p, sack, SAND, 70, on=on)
+    ears = [(x - 15, y - 127), (x - 36, y - 158), (x - 17, y - 153), (x - 5, y - 168), (x + 8, y - 152), (x + 32, y - 161), (x + 15, y - 129)]
+    body(p, ears, SAND, 40, on=on)
+    for k in (-3, 3):  # string
+        p.pen([(x - 19, y - 127 + k), (x + 19, y - 130 + k)], 3.4, RUST if on else INK)
+    p.pen(curve([(x + 17, y - 128), (x + 34, y - 122), (x + 30, y - 104)]), 2.6, RUST if on else INK)
+    for a, b in ((-8, -30), (9, 26), (0, 2)):  # folds below it
+        p.pen(curve([(x + a, y - 122), (x + (a + b) / 2, y - 108), (x + b, y - 92)]), 1.7)
+    patch = [(x - 38, y - 42), (x - 20, y - 45), (x - 18, y - 16), (x - 37, y - 13)]
+    p.fill(patch, MOSS if on else PAPER)
+    p.outline(patch, 2)
+    for q in patch:
+        p.pen([(q[0] - 4, q[1] - 3), (q[0] + 4, q[1] + 3)], 1.6)
+    for word, wx, wy, s in (("U", -34, -76, 1), ("R", -14, -78, 1), ("E", 8, -78, 1), ("A", 29, -76, 1)):  # stencilled on by hand
+        strokes = {"U": [[(-6, -12), (-6, 6), (0, 12), (6, 6), (6, -12)]], "R": [[(-6, 12), (-6, -12), (4, -10), (5, -3), (-5, 1), (7, 12)]],
+                   "E": [[(6, -12), (-6, -12), (-6, 12), (7, 12)], [(-6, 0), (4, 0)]], "A": [[(-8, 12), (0, -13), (8, 12)], [(-5, 4), (5, 4)]]}[word]
+        for line in strokes:
+            p.pen([(x + wx + a * s, y + wy + b * s) for a, b in line], 4.2, INK, taper=(0.05, 0.05), press=0.15)
+    heap = curve([(x + 6, y + 2), (x + 26, y - 15), (x + 42, y - 21), (x + 58, y - 12), (x + 74, y + 2)], True)
+    p.fill(heap, BONE)
+    p.outline(heap, 2.2)
+    for dx, dy in ((24, -6), (36, -13), (48, -6), (58, -4), (40, -3), (16, -1), (-2, 3)):
+        p.fill(ellipse(x + dx, y + dy, 2.6, 2.3), INK)
+        p.fill(ellipse(x + dx, y + dy, 1.6, 1.4), BONE)
 
 
 def boots(p, x, y, on):
@@ -1200,7 +1212,7 @@ def earth():
     return p
 
 
-WARES = {"coat": coat, "blade": blade, "gut": gut, "satchel": satchel, "corpse": corpse, "boots": boots, "map": chart, "keepsake": box}
+WARES = {"coat": coat, "blade": blade, "gut": gut, "satchel": satchel, "urea": urea, "boots": boots, "map": chart, "keepsake": box}
 PICTURES = {f.__name__.strip("_"): f for f in (title_back, sleeper, sleeper_eyes, sleeper_leaves, open_grave, logo,
     coffin_plain, coffin_lit, coffin_dull, hand, label_plain, label_dear, label_lit, slip, tag, sheet, key_, lock, seed_, scratch, dot, arrow,
     keycap, pad_button, mouse_left, mouse_right, mouse_move, mouse_wheel, tick_box, tick, bench_back, hole, seed_jar, boards,

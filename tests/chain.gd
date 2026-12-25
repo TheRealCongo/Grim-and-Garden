@@ -60,6 +60,7 @@ func _run() -> void:
 		while world.over == "" and world.time < LIMIT:
 			if world.descent > 0.0:
 				Bot.release_all()
+				Bot.look_down(world)
 			else:
 				bot.step(world)
 			player.hp = maxf(player.hp, player.max_hp() * 0.45)
@@ -130,6 +131,7 @@ func _mortal(world: Node2D, hud: Control) -> void:
 			while world.over == "" and world.time < LIMIT:
 				if world.descent > 0.0:
 					Bot.release_all()
+					Bot.look_down(world)
 				else:
 					bot.step(world)
 				await physics_frame
@@ -157,6 +159,7 @@ func _mortal(world: Node2D, hud: Control) -> void:
 			world.boss.hurt(1000000.0, Vector2.ZERO)
 			await physics_frame
 		while world.over == "":
+			Bot.look_down(world)
 			await physics_frame
 		await _wait(3.0)
 		hud.screen.down.emit()

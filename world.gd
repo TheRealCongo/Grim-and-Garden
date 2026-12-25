@@ -83,10 +83,15 @@ const PUFF_TIME := 0.9
 const SHELL_ON := 190.0  # with Flat Side a batted shell hops on so far
 const TEA_TIME := 4.0  # a puddle of tea stays hot
 
-const PEACE_TIME := 6.0  # after a boss, before the floor cracks open
-const GRAB_TIME := 4.1  # and how long you are pulled down
-const GRAB_SKIP := 0.5  # after this much of it you may skip the rest
+const PEACE_TIME := 3.0  # after a boss, before the floor cracks open. Then it waits until you look into it
+const ABYSS_OPEN := 0.95  # so long it takes to open
+const ABYSS := Vector2(205.0, 46.0)  # how far it reaches from its middle, on the screen
+const ABYSS_STAND := 1.34  # this many tiles towards the bottom of the screen, on both axes, you stand while you look into it
+const LOOK_TIME := 1.7  # you look, and it looks like a hand
+const GRAB_TIME := LOOK_TIME + 3.15  # from the look until you are gone
+const GRAB_SKIP := 1.3  # after this much of it you may skip the rest
 const CAPTION_TIME := 4.6  # what a boss says to you can be read this long
+const FAREWELL_SKIP := 0.5  # the same for the end of the last boss
 const FAREWELL_TIME := 5.6  # the end of the last boss, until the picture is all sun
 const FALL_TOUGH := [1.0, 1.2, 1.3, 1.45]  # vermin are this much stronger after so many strata in one run: you bring everything with you
 const FALL_HP := 0.5  # you land in the next strata with at least this share of your health
@@ -111,8 +116,9 @@ const BOUND := {
 	"pendulum": "Locked in the clock. Hit all four weights before it strikes.",
 }
 
-## Heirloom seeds for what you find and beat, twice as many in the second strata, and so on. They are kept when you die.
-const SEEDS := {"place": 1, "seal": 2, "secret": 1, "hollow": 4, "spare": 2, "boss_half": 3, "boss": 12}
+## Heirloom seeds for what you beat, in every strata the same: a mini-boss or a trial (their wax seal), a hollow, a boss. They are kept when you die.
+const SEEDS := {"seal": 3, "hollow": 3, "boss": 12}
+const SPARE := 40.0  # the mulch in a relic you have already
 
 var progress := Progress.new()
 var earned := 0  # seeds this run
@@ -152,7 +158,10 @@ var gerald_gave := false  # his present for this run
 var gerald_hit := false  # in this run
 var gerald_sulks := false  # he sits further away the next time
 var left_over: Array[Dictionary] = []  # {pos, what}: beside the shaft, by how the last run ended. Only to be looked at.
-var descent := 0.0  # runs down once a boss is beaten: first some peace, then the pull
+var descent := 0.0  # runs down once a boss is beaten: first some peace, then it stands still at GRAB_TIME until you look, then the pull
+var abyss := Vector2.INF  # the middle of the crack, once it is there
+var gape := 0.0  # seconds since it began to open
+var peered := false  # you have looked
 var remains := {}  # {pos, boss}: the heap a beaten boss leaves; the last one's {size} too
 var farewell := 0.0  # seconds of the last boss's end still to come; the run is won and booked from its first moment
 var _won_at := 0.0
@@ -238,6 +247,9 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	time = 0.0
 	over = ""
 	descent = 0.0
+	abyss = Vector2.INF
+	gape = 0.0
+	peered = false
 	farewell = 0.0
 	remains = {}
 	descended = descended + 1 if faller != null else 0
@@ -395,7 +407,7 @@ func offer_relics(at: Vector2, pool: Dictionary, both := false) -> void:
 	var choices := pool.keys().filter(func(id): return id not in player.relics and id not in offered)
 	if choices.size() < 2:
 		choices = pool.keys().filter(func(id): return id not in player.relics)
-	if choices.is_empty():  # you own them all: a spare is worth seeds
+	if choices.is_empty():  # you own them all: a spare is worth mulch
 		choices = pool.keys()
 	_groups += 1
 	for side: float in [-1.0, 1.0]:
@@ -489,6 +501,9 @@ func _begin_descent(fallen: Enemy) -> void:
 	_clear_away(fallen)
 	descent = PEACE_TIME + GRAB_TIME
 	shake = 12.0
+	if level.places.size() > 1:
+		level.places[1].state = "done"
+		_shut(1, false)  # there may be something left out there
 	player.tell("It is over. Take what is left, and catch your breath.")
 
 
@@ -532,28 +547,96 @@ func _run_farewell(delta: float) -> void:
 	for jerk: Array in [[1.5, 8.0], [1.9, 11.0], [2.3, 17.0], [3.1, 6.0]]:  # he sinks in three, then the hat lands: see view.gd
 		if was < jerk[0] and was + delta >= jerk[0]:
 			shake = jerk[1]
-	if was > GRAB_SKIP and _skips():
+	if was > FAREWELL_SKIP and _skips():
 		farewell = 0.0
 	if farewell == 0.0:
 		time = _won_at
 
 
 func _run_descent(delta: float) -> void:
-	var was := descent
-	descent = maxf(descent - delta, 0.0)
-	if descent > GRAB_TIME:
-		if descent < GRAB_TIME + 1.2:
+	if abyss != Vector2.INF:
+		for jerk: Array in [[0.32, 12.0], [0.6, 15.0], [0.88, 20.0]]:  # it opens further: see view.gd
+			if gape < jerk[0] and gape + delta >= jerk[0]:
+				shake = jerk[1]
+		gape += delta
+	if not peered:
+		descent = maxf(descent - delta, GRAB_TIME)
+		if abyss != Vector2.INF:
+			player.position = beside_abyss(player.position)
+		elif descent == GRAB_TIME:
+			_open_abyss()
+		elif descent < GRAB_TIME + 1.2:
 			shake = maxf(shake, 5.0)
 		return
-	if was > GRAB_TIME:
-		shake = 14.0
-		player.let_go()
-	for jerk: Array in [[0.32, 12.0], [0.6, 15.0], [0.88, 20.0], [3.03, 9.0]]:  # the crack opens further, and down you go: see view.gd
+	var was := descent
+	descent = maxf(descent - delta, 0.0)
+	for jerk: Array in [[LOOK_TIME, 9.0], [LOOK_TIME + 2.08, 9.0]]:  # the hand comes up, and down you go
 		if was > GRAB_TIME - jerk[0] and descent <= GRAB_TIME - jerk[0]:
 			shake = jerk[1]
 	if descent == 0.0 or descent < GRAB_TIME - GRAB_SKIP and _skips():
 		descent = 0.0
 		over = "descended"
+
+
+## The floor breaks open near you, or near the heap if you have wandered off: on bare ground, with room around it for the hand.
+func _open_abyss() -> void:
+	var View := Player.View
+	var heap: Vector2 = remains.get("pos", player.position)
+	var from: Vector2 = View.iso(player.position if player.position.distance_to(heap) < 700.0 else heap)
+	var up := Vector2(0, -View.iso(Vector2.ONE.rotated(-View.turn) * ABYSS_STAND * Level.TILE).y)
+	var lamps: Array = level.marks.filter(func(mark): return mark.kind == "L").map(func(mark): return View.iso(mark.pos))
+	var solid: Array = (pots + things.map(func(thing): return thing.pos) + geysers.map(func(geyser): return geyser.pos)).map(func(at): return View.iso(at))
+	abyss = View.flat(from + up)
+	for tries in 48:  # first where nothing at all is in the way, then where the heap only keeps its distance, then wherever there is ground
+		var ring := tries % 16
+		var clear := Vector2(-235, 165) if tries < 16 else Vector2(-195, 125)
+		var found := false
+		for i in 1 if ring == 0 else 16:
+			var spot := from + Vector2.from_angle(TAU * i / 16.0) * Vector2(1.0, 0.6) * ring * 32.0  # where you would stand
+			var gap: Vector2 = View.iso(heap) - spot
+			if tries < 32 and absf(gap.x) < 345.0 and gap.y > clear.x and gap.y < clear.y:
+				continue
+			if tries < 32 and lamps.any(func(lamp): return absf(lamp.x - spot.x) < (270.0 if lamp.y < spot.y else 60.0) and lamp.y - spot.y > -130.0 and lamp.y - spot.y < 100.0):
+				continue
+			if solid.any(func(at): return ((at - spot - up) / (ABYSS * 1.25)).length() < 1.0):
+				continue
+			var room := [Vector2(-90, 60), Vector2(0, 60), Vector2(90, 60)]
+			for x in [-240, -120, 0, 120, 240]:
+				room.append_array([Vector2(x, -145), Vector2(x, -88), Vector2(x, -25)])
+			if room.all(func(point): return level.tile_at(Level.tile_of(View.flat(spot + point))) == Level.FLOOR):
+				abyss = View.flat(spot + up)
+				found = true
+				break
+		if found:
+			break
+	for pile in piles:
+		pile.pos = beside_abyss(pile.pos)
+	gape = 0.0
+	player.tell("The floor has opened. It can wait until you are ready.")
+
+
+## Where somebody at `at` stands who cannot stand on nothing.
+func beside_abyss(at: Vector2) -> Vector2:
+	if abyss == Vector2.INF:
+		return at
+	var off: Vector2 = Player.View.iso(at) - Player.View.iso(abyss)
+	var far := (off / ABYSS).length()
+	if far >= 1.0:
+		return at
+	var beside: Vector2 = Player.View.flat(Player.View.iso(abyss) + (off / far if far > 0.01 else Vector2(0, ABYSS.y)))
+	return at if level.blocked(beside, player.RADIUS) else beside
+
+
+## You looked. It is not empty.
+func _peer() -> void:
+	peered = true
+	player.let_go()
+	player.tell("The abyss looks like a hand...")
+
+
+## The hand has you: from here on the screen is its own.
+func snatched() -> bool:
+	return over == "descended" or peered and descent < GRAB_TIME - LOOK_TIME + 0.3
 
 
 static func _skips() -> bool:
@@ -600,7 +683,7 @@ func go_home() -> void:
 
 
 func earn_seeds(what: String) -> void:
-	var found := roundi(SEEDS[what] * (progress.strata + 1) * progress.factor("seeds"))
+	var found := roundi(SEEDS[what] * progress.factor("seeds"))
 	earned += found
 	progress.seeds += found
 	Ledger.add("seeds", found)
@@ -625,6 +708,17 @@ func _physics_process(delta: float) -> void:
 	_look_around()
 	if descent > 0.0:
 		_run_descent(delta)
+		if not peered and over == "":  # whatever cannot hurt anybody goes on while the floor waits for you
+			if gerald != null:
+				gerald.run(delta)
+			_run_blasts(delta)
+			_run_clouds(delta)
+			_run_raked(delta)
+			_run_truffles(delta)
+			_run_darts(delta)
+			_run_looms()
+			_run_gourds(delta)
+			_pick_up()
 		return
 	if gerald != null:
 		gerald.run(delta)
@@ -645,6 +739,11 @@ func _physics_process(delta: float) -> void:
 	for geyser in geysers:
 		if geyser.pos.distance_to(player.position) < 27.0 and geyser_state(geyser) == "on":
 			player.hurt(GEYSER_DAMAGE, null, "geyser")
+	_pick_up()
+
+
+## What you only have to walk over.
+func _pick_up() -> void:
 	for thing in things:
 		if thing.kind == "jar" and player.hp < player.max_hp() and thing.pos.distance_to(player.position) < 34.0:
 			player.heal(JAR_HEAL)
@@ -683,8 +782,6 @@ func _look_around() -> void:
 	if here >= 0:
 		if not level.places[here].visited:
 			level.places[here].visited = true
-			if level.places[here].type != "start":
-				earn_seeds("place")
 			if level.places[here].type == "nook":
 				secrets_found += 1
 				Ledger.add("secrets")
@@ -1297,6 +1394,10 @@ func usable() -> Dictionary:
 		if thing.kind not in ["jar", "page", "portrait", "tool"] and thing.pos.distance_to(player.position) < REACH + (12.0 if thing.kind == "thorns" else 0.0) \
 				and (best.is_empty() or thing.pos.distance_to(player.position) < best.pos.distance_to(player.position)):
 			best = thing
+	if best.is_empty() and abyss != Vector2.INF and gape > ABYSS_OPEN and not peered:
+		var off: Vector2 = Player.View.iso(player.position) - Player.View.iso(abyss)
+		if (off / (ABYSS + Vector2(60, 40))).length() < 1.0:
+			return {"kind": "abyss", "pos": abyss}
 	return best
 
 
@@ -1306,22 +1407,32 @@ func is_bound(thing: Dictionary) -> bool:
 		return false
 	match level.places[thing.place].type:
 		"loom": return looms.any(func(loom): return not loom.quiet)
-		"nursery": return cocoons.any(func(cocoon): return cocoon.get("place", -1) == thing.place) or enemies.any(func(enemy): return enemy.home_place == thing.place)
+		"nursery": return cocoons.any(func(cocoon): return cocoon.get("place", -1) == thing.place) or enemies.any(func(enemy): return enemy.home_place == thing.place) or _is_too_late(thing)
 		"colours": return level.places[thing.place].state == ""
 		"range": return not targets.is_empty()
 		"banquet", "pendulum": return level.places[thing.place].state == ""
 	return false
 
 
+## The cradles and the flag crumble with the boss, and that is not your doing.
+func _is_too_late(thing: Dictionary) -> bool:
+	return descent > 0.0 and level.places[thing.place].type in ["nursery", "colours"] and level.places[thing.place].state != "done"
+
+
+## What holds it.
+func bond(thing: Dictionary) -> String:
+	return "Too late. This one had to be won while they lived." if _is_too_late(thing) else BOUND[level.places[thing.place].type]
+
+
 func use(thing: Dictionary) -> void:
 	if is_bound(thing):
 		Sound.play("relic_bound")
-		player.tell(BOUND[level.places[thing.place].type])
+		player.tell(bond(thing))
 	elif thing.kind == "relic":
 		Sound.play("relic_cursed" if thing.get("cursed", false) else "relic_taken")
 		if thing.id in player.relics:
-			earn_seeds("spare")
-			player.tell("You have one of these. The seed merchant will want it.")
+			add_pile(thing.pos, SPARE, Content.MUTATIONS.values()[rng.randi() % Content.MUTATIONS.size()].family)
+			player.tell("You have one of these. It crumbles into mulch.")
 		else:
 			player.take_relic(thing.id)
 		if here >= 0 and level.places[here].type in ["vigil", "gauntlet", "loom", "nursery", "colours", "range", "banquet", "pendulum"] and level.places[here].state != "done":
@@ -1335,6 +1446,8 @@ func use(thing: Dictionary) -> void:
 		for other in things.duplicate():
 			if other.get("group", 0) == thing.group:
 				things.erase(other)
+	elif thing.kind == "abyss":
+		_peer()
 	elif thing.kind == "thorns":
 		if player.pack_total() >= THORN_MULCH:
 			player.spend(THORN_MULCH)
@@ -1384,7 +1497,6 @@ func break_wall(tile: Vector2i) -> void:
 		return
 	secrets_found += 1
 	Ledger.add("secrets")
-	earn_seeds("secret")
 	shake = 7.0
 	banner_left = 0.0
 

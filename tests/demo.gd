@@ -79,9 +79,10 @@ func _descent(run_seed: int) -> void:
 			world.boss.buried = false
 		world.boss.hurt(1000000.0, Vector2.ZERO)
 		while world.over == "":
+			Bot.look_down(world, 3.0)
 			await physics_frame
 			var left: float = roundf(world.descent * 60.0)
-			if left in [300.0, 162.0, 126.0, 96.0, 66.0, 36.0, 12.0]:
+			if left in [270.0, 162.0, 126.0, 96.0, 66.0, 36.0, 12.0]:
 				await _picture("descent%d_%03d" % [strata + 1, 546 - left])
 		await physics_frame
 		await process_frame
