@@ -42,6 +42,7 @@ func _physics_process(delta: float) -> void:
 		world.player.tell("She tears off her ring. The cradles begin to rock!")
 		_lay_cradles(3)
 	_watch(delta)
+	delta *= world.tempo()
 	var mourning := not alert
 	clock -= delta
 	match mode:

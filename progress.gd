@@ -8,22 +8,37 @@ const Ledger := preload("res://ledger.gd")
 const FILE := "user://grim_and_garden.json"
 const HARDCORE_FILE := "user://grim_and_garden_hardcore.json"  # the only file died() ever writes
 
-## Each level costs `price` more than the one before.
+## `prices`: what each level costs. `gives`: what all levels so far add up to, in the unit the bench shows. `steps`: where every level does
+## something else, what each one does.
 const UPGRADES := {
-	"coat": {"name": "Thicker Coat", "text": "+5 health, +12 from the fourth on", "levels": 5, "price": 9},
-	"blade": {"name": "Whetted Shovel", "text": "+5% damage, +10% from the fourth on", "levels": 5, "price": 9},
-	"gut": {"name": "Compost Gut", "text": "composting heals 10% more", "levels": 5, "price": 5},
-	"satchel": {"name": "Bigger Satchel", "text": "the pack holds 10 more", "levels": 4, "price": 4},
-	"corpse": {"name": "Practised Corpse", "text": "you look dead 12% sooner", "levels": 4, "price": 4},
-	"boots": {"name": "Resoled Boots", "text": "+3% walking speed", "levels": 4, "price": 5},
-	"map": {"name": "Surveyor's Map", "text": "landmarks start on the map", "levels": 1, "price": 12},
-	"keepsake": {"name": "Keepsake Box", "text": "start with a choice of two relics", "levels": 1, "price": 25},
+	"coat": {"name": "Thicker Coat", "text": "+15 health, then +12, then +12", "levels": 3, "prices": [25, 45, 65], "gives": [15, 27, 39]},
+	"blade": {"name": "Whetted Shovel", "text": "+15% damage, then +10%, then +10%", "levels": 3, "prices": [25, 45, 65], "gives": [15, 25, 35]},
+	"gut": {"name": "Compost Gut", "text": "each level: composting heals 20% more", "levels": 3, "prices": [15, 25, 35], "gives": [20, 40, 60]},
+	"satchel": {"name": "Bigger Satchel", "text": "each level: the jar holds 20 more. With both, every grave starts with a quarter of a jar", "levels": 2, "prices": [15, 25], "gives": [20, 40],
+		"steps": ["the jar holds 20 more", "20 more, and a quarter of a jar to start with"]},
+	"corpse": {"name": "Practised Corpse", "text": "each level: composting goes a quarter faster", "levels": 4, "prices": [4, 8, 12, 16], "gives": [25, 50, 75, 100]},
+	"boots": {"name": "Resoled Boots", "text": "+6% walking speed a level. First gas and scooping slow you half as much, then you step over tripwires", "levels": 2, "prices": [20, 30], "gives": [6, 12],
+		"steps": ["+6% speed; gas and scooping slow you half as much", "+6% speed; you step over tripwires"]},
+	"map": {"name": "Surveyor's Map", "text": "landmarks start on the map", "levels": 1, "prices": [12], "gives": [1]},
+	"keepsake": {"name": "Keepsake Box", "text": "start with a choice of two relics", "levels": 1, "prices": [25], "gives": [1]},
+}
+
+const SHELVES := 2  # which shelves a file was written with; 1.0 and 1.1 did not say
+
+## The shelves of 1.0 and 1.1: what so many levels had cost in all, and how many of today's do at least as much.
+const OLD_SHELVES := {
+	"coat": {"paid": [9, 27, 54, 90, 135], "now": [1, 1, 1, 2, 3]},
+	"blade": {"paid": [9, 27, 54, 90, 135], "now": [1, 1, 1, 2, 3]},
+	"gut": {"paid": [5, 15, 30, 50, 75], "now": [1, 1, 2, 2, 3]},
+	"satchel": {"paid": [4, 12, 24, 40], "now": [1, 1, 2, 2]},
+	"boots": {"paid": [5, 15, 30, 50], "now": [1, 1, 2, 2]},
 }
 
 var path := FILE  # empty: nothing is read or written (the tests use that)
 var seeds := 0
 var bought := {}
 var keys: Array[String] = []  # bosses beaten; each key opens the next strata
+var returned := 0  # seeds that came back when old shelves were changed for these; the bench says so once
 var runs := 0
 var gerald_due := 0  # the run from which on Gerald has a seed for you again
 var strata := 0  # the world the next grave is dug in
@@ -42,6 +57,7 @@ func choose(new_difficulty: String) -> void:
 		_normal_path = path
 	path = hardcore_path if difficulty == "hardcore" else _normal_path
 	seeds = 0
+	returned = 0
 	runs = 0
 	gerald_due = 0
 	_lose()
@@ -73,15 +89,42 @@ func load_file() -> void:
 	if path == "" or not FileAccess.file_exists(path):
 		return
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if saved is Dictionary:
-		seeds = int(saved.get("seeds", 0))
-		runs = int(saved.get("runs", 0))
-		gerald_due = int(saved.get("gerald_due", 0))
-		strata = int(saved.get("strata", 0))
-		keys.assign(saved.get("keys", []))
-		for id in saved.get("bought", {}):
-			if UPGRADES.has(id):
-				bought[id] = clampi(int(saved.bought[id]), 0, UPGRADES[id].levels)
+	if saved is not Dictionary:
+		DirAccess.copy_absolute(path, path + ".broken")  # the next save would write over it
+		return
+	seeds = maxi(_number(saved.get("seeds")), 0)
+	runs = _number(saved.get("runs"))
+	gerald_due = _number(saved.get("gerald_due"))
+	strata = _number(saved.get("strata"))
+	keys.clear()
+	if saved.get("keys") is Array:
+		keys.assign(saved["keys"].filter(func(key): return key is String))
+	bought = {}
+	var had: Variant = saved.get("bought")
+	if had is Dictionary:
+		for id: String in had:
+			if UPGRADES.has(id) and _number(had[id]) > 0:
+				bought[id] = _number(had[id])
+	if _number(saved.get("shelves")) < SHELVES:
+		_change_old_shelves()
+	for id: String in bought:
+		bought[id] = mini(bought[id], UPGRADES[id].levels)
+
+
+static func _number(value: Variant) -> int:
+	return int(value) if value is float or value is int else 0
+
+
+## Nobody loses by it: never less than he had, and what he paid beyond today's price comes back.
+func _change_old_shelves() -> void:
+	returned = 0
+	for id: String in OLD_SHELVES:
+		if bought.has(id):
+			var had: int = mini(bought[id], OLD_SHELVES[id].paid.size()) - 1
+			bought[id] = OLD_SHELVES[id].now[had]
+			var worth: int = UPGRADES[id].prices.slice(0, bought[id]).reduce(func(sum, cost): return sum + cost, 0)
+			returned += maxi(OLD_SHELVES[id].paid[had] - worth, 0)
+	seeds += returned
 
 
 func save_file() -> void:
@@ -92,7 +135,7 @@ func save_file() -> void:
 func _write(to: String) -> void:
 	var file := FileAccess.open(to, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"seeds": seeds, "runs": runs, "gerald_due": gerald_due, "strata": strata, "keys": keys, "bought": bought}, "\t"))
+		file.store_string(JSON.stringify({"shelves": SHELVES, "seeds": seeds, "runs": runs, "gerald_due": gerald_due, "strata": strata, "keys": keys, "bought": bought}, "\t"))
 
 
 ## How many strata you may dig in: the first, and one more for each key.
@@ -111,7 +154,12 @@ func level(id: String) -> int:
 
 ## What the next level costs, or 0 when there is none.
 func price(id: String) -> int:
-	return UPGRADES[id].price * (level(id) + 1) if level(id) < UPGRADES[id].levels else 0
+	return UPGRADES[id].prices[level(id)] if level(id) < UPGRADES[id].levels else 0
+
+
+## What all levels you have add up to.
+func gives(id: String) -> int:
+	return UPGRADES[id].gives[level(id) - 1] if level(id) > 0 else 0
 
 
 func buy(id: String) -> bool:

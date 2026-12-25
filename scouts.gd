@@ -98,5 +98,5 @@ func _dig(delta: float) -> void:
 	if mole.left <= 0.0 or mole.pos.distance_to(world.player.position) < 24.0:
 		world.add_blast(mole.pos, MOLE_REACH, MOLE_WARNS, world.boss.stats.damage * HARM if world.boss != null else 0.0, "duke")
 		Sound.play("duke_rise_warning", mole.pos)
-		Sound.play("duke_rise", mole.pos, 1.0, MOLE_WARNS)
+		Sound.play("duke_rise", mole.pos, 1.0, MOLE_WARNS / world.tempo())
 		mole = {}

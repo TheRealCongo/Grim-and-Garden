@@ -40,6 +40,7 @@ func _physics_process(delta: float) -> void:
 		world.player.tell("He tears the medals off his chest. \"All of you! Now!\"")
 		_fall_in(4)
 	_watch(delta)
+	delta *= world.tempo()
 	var fallen := not alert
 	dazed = bare_left > 0.0 and mode != "honours"
 	clock -= delta
@@ -74,7 +75,7 @@ func _march(delta: float) -> void:
 		_close = 0.0
 		world.add_blast(position, stats.reach, STAMP_TIME, stats.damage, kind)
 		Sound.play("morell_stamp_windup", position)
-		Sound.play("morell_stamp", position, 1.0, STAMP_TIME)
+		Sound.play("morell_stamp", position, 1.0, STAMP_TIME / world.tempo())
 		_shout("slam", "")
 		clock = maxf(clock, STAMP_TIME)
 		return

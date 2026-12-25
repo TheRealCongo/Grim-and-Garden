@@ -1480,7 +1480,7 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	var player = world.player
-	var reach: float = (1.25 if "wick" in player.relics else 1.0) * (0.7 if "candle" in player.relics else 1.0) * (1.4 if player.lying else 2.6)
+	var reach: float = (0.7 if "candle" in player.relics else 1.25 if "wick" in player.relics else 1.0) * (1.4 if player.lying else 2.6)
 	lantern.position = iso(_shown(player)) + Vector2(0, -28)
 	lantern.scale = lantern.scale.move_toward(Vector2(reach, reach * 0.62), delta * 4.0)
 	lantern.energy = move_toward(lantern.energy, 0.6 if _pull_time() >= 0.0 else 0.55 if player.lying else 0.86, delta * 2.0)
@@ -2910,7 +2910,7 @@ func close_in(delta: float) -> float:
 
 ## How close the camera is by the light you carry: the further it reaches, the more of the land you see.
 func sight() -> float:
-	return (0.8 if "wick" in world.player.relics else 1.0) * (1.25 if "candle" in world.player.relics else 1.0)
+	return 1.25 if "candle" in world.player.relics else 0.8 if "wick" in world.player.relics else 1.0  # the Candle wins
 
 
 ## How much of the land has to be drawn. As soon as the light grows, not only once the camera has got there.
@@ -3362,7 +3362,9 @@ func _draw_enemy(enemy: Node2D) -> void:
 		tint = Color(1.9, 1.25, 0.8).lerp(Color(1.12, 1.0, 0.92), minf(world.rescue.clock / 0.45, 1.0))  # it flares up, and then one sees what it did
 	elif enemy.flash_left > 0.0 and effects.is_flashing(enemy):
 		tint = Color(1.8, 1.6, 1.5) if enemy.kind != "count" else Color(1.3, 1.22, 1.18)  # so much of him, hit so often
-	if enemy.slow_left > 0.0 or enemy.poison_left > 0.0:
+	if enemy.burn_left > 0.0:
+		tint *= Color(1.6, 0.88, 0.48).lerp(Color(1.15, 0.6, 0.35), 0.5 + 0.5 * sin(world.time * 23.0))
+	elif enemy.slow_left > 0.0 or enemy.poison_left > 0.0:
 		tint *= Color(0.7, 1.0, 0.6) if enemy.kind != "count" else Color(0.92, 1.0, 0.86)  # he is poisoned most of the time, and has colours of his own
 	if enemy.kind == "count":  # so large that he would hide you: he thins out while you are behind him
 		var behind: Vector2 = (iso(_shown(enemy)) - iso(_shown(world.player))) / enemy.size()

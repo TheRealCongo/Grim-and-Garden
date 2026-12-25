@@ -6,7 +6,7 @@ extends RefCounted
 const Ledger := preload("res://ledger.gd")
 const Progress := preload("res://progress.gd")
 
-const KIT := {"coat": 2, "blade": 2, "gut": 1, "satchel": 1, "boots": 1}  # levels of the potting bench
+const KIT := {"coat": 1, "blade": 1, "gut": 1, "satchel": 1, "boots": 1}  # levels of the potting bench
 
 
 static var later := 0  # seconds; for the checks, which cannot wait for midnight

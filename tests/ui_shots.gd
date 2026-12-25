@@ -404,10 +404,10 @@ func _open_title(progress: RefCounted) -> Control:
 func _title_and_bench() -> void:
 	var progress = load("res://progress.gd").new()
 	progress.path = ""  # set the scene without reading or writing anything
-	progress.seeds = 29
+	progress.seeds = 27
 	progress.runs = 9
 	progress.keys.assign(["duke"])
-	progress.bought = {"coat": 3, "blade": 2, "gut": 1, "corpse": 4, "boots": 1}
+	progress.bought = {"coat": 1, "gut": 1, "corpse": 4, "boots": 1}
 	var title := _open_title(progress)
 	Settings.open(SETTINGS)
 	Settings.change("pause_away", false)  # another test may take the focus
@@ -493,28 +493,28 @@ func _title_and_bench() -> void:
 	await wait(0.4)
 	await picture("bench")
 	await key(KEY_F)
-	check(progress.level("blade") == 3 and progress.seeds == 2, "F buys")
+	check(progress.level("blade") == 1 and progress.seeds == 2, "F buys")
 	await wait(0.18)
 	await picture("bench_bought")
 	await key(KEY_F)
-	check(progress.level("blade") == 3 and progress.seeds == 2 and bench._word.begins_with("Not enough"), "but not what costs too much")
+	check(progress.level("blade") == 1 and progress.seeds == 2 and bench._word.begins_with("Not enough"), "but not what costs too much")
 	await wait(0.1)
 	await picture("bench_poor")
 	await key(KEY_DOWN)
 	await key(KEY_LEFT)
 	check(focus() == bench.wares[4], "arrows walk the shelves")
-	progress.seeds = 40
+	progress.seeds = 60
 	await pad(JOY_BUTTON_A)
-	check(progress.level("corpse") == 4 and progress.seeds == 40 and bench._word.begins_with("You have all"), "nothing goes past its last level")
+	check(progress.level("corpse") == 4 and progress.seeds == 60 and bench._word.begins_with("You have all"), "nothing goes past its last level")
 	await wait(0.4)
 	await picture("bench_full")
 	await click(bench.wares[3].global_position + Vector2(100, 100))
 	check(focus() == bench.wares[3] and progress.level("satchel") == 0, "the first click only picks")
 	await click(bench.wares[3].global_position + Vector2(100, 100))
-	check(progress.level("satchel") == 1 and progress.seeds == 36, "the second one buys")
+	check(progress.level("satchel") == 1 and progress.seeds == 45, "the second one buys")
 	await point(middle(bench.wares[6]))
 	await click(Bench.BUY.get_center())
-	check(progress.level("satchel") == 2 and progress.level("map") == 0 and progress.seeds == 28, "so does the Buy button, whatever the mouse crossed")
+	check(progress.level("satchel") == 2 and progress.level("map") == 0 and progress.seeds == 20, "so does the Buy button, whatever the mouse crossed")
 	await key(KEY_D)
 	check(focus() in [bench.ledger, bench.wardrobe, bench.back], "right of the shelves is the side")
 	await key(KEY_A)
@@ -523,7 +523,7 @@ func _title_and_bench() -> void:
 	saved.path = SAVE
 	saved.hardcore_path = HARDCORE
 	saved.load_file()
-	check(saved.seeds == 28 and saved.level("blade") == 3 and saved.level("satchel") == 2, "everything bought is saved")
+	check(saved.seeds == 20 and saved.level("blade") == 1 and saved.level("satchel") == 2, "everything bought is saved")
 	await key(KEY_ESCAPE)
 	check(title.screen == room and focus() == room.things.bench, "Escape leaves the bench")
 	await pad(JOY_BUTTON_B)
@@ -541,7 +541,7 @@ func _title_and_bench() -> void:
 
 func _run_and_pause() -> void:
 	var world := current_scene
-	check(world.name == "World" and world.progress.seeds >= 28 and world.strata.boss == "duke", "Dig a Grave starts a run with your seeds")
+	check(world.name == "World" and world.progress.seeds >= 20 and world.strata.boss == "duke", "Dig a Grave starts a run with your seeds")
 	if world.name != "World":
 		return
 	await wait(0.5)

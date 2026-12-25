@@ -7,6 +7,9 @@ const Rescue := preload("res://rescue.gd")
 const Portraits := preload("res://portraits.gd")
 const Level := preload("res://level.gd")
 const Content := preload("res://content.gd")
+const Progress := preload("res://progress.gd")
+const OLD_FILE := "user://test_old_shelves.json"
+const OLD_HARD := "user://test_old_shelves_hard.json"
 const View := preload("res://view.gd")
 const Ledger := preload("res://ledger.gd")
 const Settings := preload("res://ui/settings.gd")
@@ -28,7 +31,7 @@ func _run() -> void:
 	world.hide()
 	await physics_frame
 	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
-			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _power_ups, _gourd, _synergies, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _beetle, _duke, _catacombs, _barracks, _heap, _rescue, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench]:
+			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _beetle, _duke, _catacombs, _barracks, _heap, _rescue, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench]:
 		var asked := OS.get_cmdline_user_args()
 		if asked.is_empty() or group.get_method() in asked:
 			await group.call()
@@ -154,7 +157,7 @@ func _directions() -> void:
 ## The view turns, and up stays up on the screen: at all eight sides, and on the way from one to the next.
 ## The light you carry is how far you see.
 func _light() -> void:
-	for has: Array in [[[], 1.0], [["wick"], 0.8], [["candle"], 1.25], [["wick", "candle"], 1.0]]:
+	for has: Array in [[[], 1.0], [["wick"], 0.8], [["candle"], 1.25], [["wick", "candle"], 1.25]]:
 		await fresh()
 		world.player.relics.assign(has[0])
 		var full: Vector2 = root.get_visible_rect().size
@@ -997,10 +1000,21 @@ func _power_ups() -> void:
 	await fresh()
 	player.relics.assign(["weeds"])
 	grub = dummy("grub", Vector2(60, 0))
-	grub.slow_left = 5.0
+	player.pack.bloom = 50.0
 	Bot.push("aim_", Vector2.RIGHT)
+	await hold("spray", 0.05)
+	var was: float = grub.hp
 	await hold("shovel", 0.1)
-	check(near(grub.hp, 90.0), "Widow's Weeds: sprayed vermin are brittle")
+	check(near(grub.hp, was - 25.0), "Widow's Weeds: a puff of spray is not enough")
+	await hold("spray", 0.5)
+	await seconds(0.3)
+	was = grub.hp
+	await hold("shovel", 0.1)
+	check(near(grub.hp, was - 40.0), "half a second of it makes them brittle")
+	await seconds(1.1)
+	was = grub.hp
+	await hold("shovel", 0.1)
+	check(near(grub.hp, was - 25.0), "until they are dry again")
 	await fresh()
 	player.relics.assign(["dandelion"])
 	player.hurt(500.0, null)
@@ -1073,6 +1087,373 @@ func _synergies() -> void:
 	await hold("play_dead", 0.8)
 	await frames(2)
 	check(world.clouds.size() == 1, "Fungal Cap: getting up leaves a spore cloud")
+
+
+## What nobody felt, and what it does since.
+func _repairs() -> void:
+	# --- relics
+	await fresh()
+	player.relics.assign(["spats"])
+	Bot.push("", Vector2.RIGHT)
+	await seconds(0.3)
+	var from: Vector2 = player.position
+	await seconds(0.2)
+	check(near(from.distance_to(player.position), 50.0, 5.0), "Spat Boots: walking is as fast as ever")
+	Input.action_press("dash")
+	await seconds(0.25)
+	Bot.release_all()
+	Bot.push("", Vector2.LEFT)
+	from = player.position
+	await seconds(0.4)
+	check(near(from.distance_to(player.position), 150.0, 9.0), "but after a dash half as fast again (%d)" % from.distance_to(player.position))
+	await seconds(1.3)
+	Bot.push("", Vector2.RIGHT)
+	from = player.position
+	await seconds(0.4)
+	check(near(from.distance_to(player.position), 100.0, 7.0), "for a second and a half")
+	await fresh()
+	_alone()
+	player.relics.assign(["pack"])
+	player.pack.bloom = 140.0
+	player.hp = 20.0
+	await frames(3)
+	check(not player.bloated and player.pack_max() == 140.0, "Deep Pockets: 140 in the jar, and not overfull")
+	Input.action_press("play_dead")
+	await seconds(0.45)
+	check(player.hp == 20.0, "nothing heals before he looks dead")
+	await frames(6)
+	check(player.hp > 40.0 and player.hp < 42.0 and player.pack_total() < 100.0, "then the 40 heal 20 at once (%.1f)" % player.hp)
+	Input.action_release("play_dead")
+	await seconds(0.5)
+	var hp: float = player.hp
+	await hold("play_dead", 0.55)
+	check(player.hp - hp < 1.5, "and not again from what is left in the jar")
+	await fresh()
+	_alone()
+	player.relics.assign(["locket"])
+	player.hp = 10.0
+	var heals := []
+	for i in 7:
+		hp = player.hp
+		world.kill(dummy("turnip", Vector2(400, 0)))
+		heals.append(roundi(player.hp - hp))
+		await seconds(0.4)
+	check(heals == [2, 4, 6, 8, 10, 10, 10], "Mourner's Locket: kills in a row heal more and more %s" % [heals])
+	await seconds(3.1)
+	hp = player.hp
+	world.kill(dummy("turnip", Vector2(400, 0)))
+	check(near(player.hp, hp + 2.0, 0.01), "three seconds without one, and it starts again")
+	for powder: Array in [[], ["pallor"]]:
+		await fresh()
+		player.relics.assign(powder)
+		Input.action_press("play_dead")
+		await seconds(0.6)
+		player.hurt(5.0, null)
+		check(player.looks_dead() == (powder != []) and player.hp < 100.0, "a blow on the corpse %s: he %s dead" % [powder, "still looks" if powder != [] else "no longer looks"])
+		player.grace_left = 0.0
+		player.hurt(5.0, null)
+		check(not player.looks_dead(), "the second one always tells")
+		await seconds(0.6)
+		player.hurt(5.0, null)
+		check(not player.looks_dead(), "Pallor Powder hides one blow each time he lies down")
+		Bot.release_all()
+	await fresh()
+	player.relics.assign(["salts"])
+	Input.action_press("dash")
+	await frames(2)
+	Input.action_release("dash")
+	await seconds(0.2)
+	Input.action_press("play_dead")
+	await seconds(0.2)
+	Input.action_press("dash")
+	await frames(2)
+	check(player.lying and player.dash_left <= 0.0, "Smelling Salts: who does not look dead yet has to wait for his breath")
+	Input.action_release("dash")
+	await seconds(0.3)
+	player.dash_cooldown = 0.5
+	Input.action_press("dash")
+	await frames(2)
+	check(player.dash_left > 0.0 and not player.lying, "from the dead he dashes at once, out of breath or not")
+	Input.action_release("dash")
+	await seconds(0.3)
+	check(player.lying, "and lies down again if you still hold it")
+	Bot.release_all()
+	await fresh()
+	Input.action_press("play_dead")
+	await seconds(0.7)
+	Input.action_press("dash")
+	await frames(3)
+	check(player.lying, "without the Salts there is no dash out of lying")
+	Bot.release_all()
+	for button: Array in [[], ["button"]]:
+		await fresh()
+		player.relics.assign(button)
+		var close = dummy("grub", Vector2(120, 0))
+		var far = dummy("grub", Vector2(260, 0))
+		world.pots.append(player.position + Vector2(70, 60))
+		Bot.push("aim_", Vector2(0.7, 0.7))
+		player.position += Vector2(-30, 0)
+		await hold("shovel", 0.1)
+		check(world.pots.is_empty() and near(close.hp, 130.0 - (40.0 if button != [] else 0.0)) and far.hp == 130.0, "Lucky Button %s: a pot bursts at who stands beside it" % [button])
+	# --- the Hourglass slows wind-ups and rushes as well as walking, and you a little
+	var took := {}
+	for glass: Array in [[], ["hourglass"]]:
+		await fresh()
+		player.relics.assign(glass)
+		player.immortal = true
+		var turnip = dummy("turnip", Vector2(60, 0))
+		turnip.recover_left = 0.0
+		turnip.alert = true
+		turnip.last_known = player.position
+		turnip.windup_left = 0.6
+		turnip.rush_direction = Vector2.LEFT
+		var marks := []
+		var clock := 0
+		while clock < 300 and turnip.windup_left > 0.0:
+			await physics_frame
+			clock += 1
+		marks.append(clock)
+		player.position += Vector2(0, 400)
+		var start: Vector2 = turnip.position
+		await frames(6)
+		marks.append(start.distance_to(turnip.position))
+		world.add_blast(player.position + Vector2(400, 0), 30.0, 0.6, 1.0, "turnip")
+		world.shoot(player.position + Vector2(-300, 0), Vector2.RIGHT, 1.0, turnip, "turnip")
+		var dart: Dictionary = world.darts[-1]
+		start = dart.pos
+		await frames(12)
+		marks.append(start.distance_to(dart.pos))
+		clock = 12
+		while clock < 300 and not world.blasts.is_empty():
+			await physics_frame
+			clock += 1
+		marks.append(clock)
+		marks.append(player.shovel_time())
+		took[glass.size()] = marks
+		player.immortal = false
+	check(range(5).all(func(i): return near(float(took[1][i]) / took[0][i], [1.333, 0.75, 0.75, 1.333, 1.111][i], 0.1)), "the Empty Hourglass: wind-up, rush, thorn, circle, your own swing %s" % [took])
+	await fresh()
+	player.relics.assign(["hourglass"])
+	var sick = dummy("grub", Vector2(300, 0))
+	sick.poison_left = 1.0
+	await seconds(1.1)
+	check(near(sick.hp, 122.0), "but poison works as fast as ever")
+	# --- the Black Candle
+	await fresh()
+	_alone()
+	player.relics.assign(["candle"])
+	player.pack.bloom = 60.0
+	var grub = dummy("grub", Vector2(120, 0))
+	var beside = dummy("grub", Vector2(120, 100))
+	var third = dummy("grub", Vector2(120, 200))
+	for one in [beside, third]:
+		one.alert = true
+	Bot.push("aim_", Vector2.RIGHT)
+	await hold("spray", 0.3)
+	check(grub.burn_left <= 0.0 and near(grub.hp, 130.0 - 0.3 * 45.0, 1.6), "the Black Candle: a little spray only makes them wet, and is no stronger")
+	await hold("spray", 0.3)
+	check(grub.burn_left > 2.5 and beside.burn_left > 2.5 and third.burn_left <= 0.0, "half a second lights one, and it leaps over once")
+	await seconds(0.6)
+	check(beside.burn_left > 1.0 and beside.flash_left == 0.0, "it burns without a flash")
+	await seconds(2.6)
+	check(near(beside.hp, 130.0 - 45.0, 1.5) and grub.burn_left <= 0.0, "15 a second, three seconds long (%.1f)" % beside.hp)
+	# --- growths
+	for times in [1, 3]:
+		await fresh()
+		player.mutations.assign(["thorns"])
+		player.tiers = {"thorns": times}
+		grub = dummy("grub", Vector2(35, 0))
+		grub.stats.steady = 0.0
+		grub.stats.hp = 1000.0
+		grub.hp = 1000.0
+		var away = dummy("grub", Vector2(160, 0))
+		await seconds(0.3)
+		check(grub.hp == 1000.0, "Thorns: nobody is pricked while he stands")
+		await hold("play_dead", 0.9)
+		check(near(grub.hp, 1000.0 - 22.0 * times, 0.1) and away.hp == 130.0, "but whoever touches the corpse is, tier %d" % times)
+		for i in 5:  # lying down over and over is no quicker
+			await hold("play_dead", 0.1)
+			await seconds(0.05)
+		check(grub.hp >= 1000.0 - 44.0 * times - 0.1, "once a second")
+	await fresh()
+	_alone()
+	var seeds: int = world.earned
+	player.mutations.assign(["worm"])
+	for times in 3:
+		player.tiers = {"worm": times + 1}
+		world.piles.clear()
+		world.add_pile(player.position + Vector2(300, 0), 10.0, "bloom")
+		world.add_pile(player.position + Vector2(-700, 0), 10.0, "bloom")
+		var hud: Control = world.get_node("HudLayer/Hud")
+		var mole = dummy("mole", Vector2(0, 300))
+		var dots: Array = hud._places().filter(func(mark): return mark[0] == "dot")
+		check(dots.size() == (0 if times == 0 else 3), "Worm Sense, tier %d: %d dots on the map for mulch and moles" % [times + 1, dots.size()])
+		world.enemies.erase(mole)
+		mole.queue_free()
+		await hold("play_dead", 2.0)
+		var gap: float = world.piles[0].pos.distance_to(player.position)
+		check((gap < 40.0) == (times == 2) and world.piles[1].pos.distance_to(player.position) > 690.0 and player.pack_total() == 0.0, "tier %d: %s" % [times + 1, "the worms bring it, but he has to scoop it" if times == 2 else "mulch stays where it is"])
+	world.level.set_tile(Level.tile_of(player.position + Vector2(48, 0)), Level.CRACKED)
+	world.break_wall(Level.tile_of(player.position + Vector2(48, 0)))
+	check(world.earned - seeds == world.SEEDS.secret, "a secret pays once, whatever grows on you")
+	# --- the bench
+	for levels in [0, 1, 4]:
+		await fresh()
+		world.progress.bought = {"corpse": levels}
+		player.pack.bloom = 100.0
+		picks = false
+		await hold("play_dead", 1.5)
+		picks = true
+		check(near(100.0 - player.pack_total(), 16.0 * (1.0 + 0.25 * levels), 1.0), "Practised Corpse %d: %.1f mulch in a second" % [levels, 100.0 - player.pack_total()])
+	world.progress.bought = {"satchel": 2, "boots": 1}
+	await fresh()
+	check(near(player.pack_total(), 35.0, 0.01) and player.pack_max() == 140.0, "Bigger Satchel 2: a quarter of a jar to start with")
+	for soles in [0, 1, 2]:
+		world.progress.bought = {"boots": soles}
+		await fresh()
+		_alone()
+		player.pack.bloom = 100.0
+		Bot.push("", Vector2.RIGHT)
+		await seconds(0.2)
+		from = player.position
+		await seconds(0.4)
+		check(near(from.distance_to(player.position), [60.0, 84.8, 89.6][soles], 5.0), "Resoled Boots %d: overfull he does %d in 0.4 s" % [soles, from.distance_to(player.position)])
+		Bot.release_all()
+		player.pack.bloom = 0.0
+		await frames(2)
+		player.hp = 100.0
+		world.wires.append({"a": player.position + Vector2(40, -60), "b": player.position + Vector2(40, 60)})
+		Bot.push("", Vector2.RIGHT)
+		await seconds(0.4)
+		check((player.hp == 100.0 and world.wires.size() == 1) == (soles == 2), "and a tripwire %s" % ("is stepped over" if soles == 2 else "trips him"))
+		Bot.release_all()
+	world.progress.bought = {}
+	await fresh()
+
+
+## Two good things that must not spoil each other, nor break the game.
+func _pairs() -> void:
+	for times in [1, 2, 3]:
+		await fresh()
+		player.mutations.assign(["festering", "sap"])
+		player.tiers = {"festering": times}
+		player._match_synergies()
+		player.pack.bloom = 50.0
+		var grub = dummy("grub", Vector2(150, 0))
+		Bot.push("aim_", Vector2.RIGHT)
+		await hold("spray", 0.1)
+		check(grub.poison == [8.0, 14.0, 20.0][times - 1] and grub.poison_left > [2.8, 2.8, 5.8][times - 1], "Fermented Sap, tier %d: the spray poisons as the shovel does" % times)
+	for bag: Array in [[], ["pack"]]:
+		world.progress.bought = {"satchel": 2}
+		await fresh()
+		player.relics.assign(bag)
+		player.mutations.assign(["comfy_rot"])
+		player.pack = {"rotten": 0.0, "bloom": 98.0, "burrow": 0.0}
+		await frames(3)
+		check(not player.bloated, "Comfortable Rot: no gas at 98")
+		player.pack.bloom = 100.0
+		await frames(3)
+		check(player.bloated and player.pack_max() == 140.0 + 40.0 * bag.size(), "but at 100, though the jar holds %d" % player.pack_max())
+	world.progress.bought = {}
+	# getting up over and over, as fast as it goes, and dashing to and fro through the same one. Before the caps: 146, 223 and 302 a second
+	# all round for the one, 57, 124 and 331 for the other, against 90 to 150 for the shovel with Second Claw.
+	for times in [1, 2, 3]:
+		await fresh()
+		player.relics.assign(["pallor", "salts"])
+		player.mutations.assign(["pumpkin"])
+		player.tiers = {"pumpkin": times}
+		var post = dummy("grub", Vector2(70, 0))
+		post.stats.merge({"hp": 1e6, "steady": 0.0}, true)
+		post.hp = 1e6
+		for i in 600:
+			if player.looks_dead():
+				Input.action_release("play_dead")
+			else:
+				Input.action_press("play_dead")
+			await physics_frame
+		Bot.release_all()
+		var each: float = (1e6 - post.hp) / 10.0
+		check(each > 30.0 and each < 110.0, "twitching, tier %d: %.0f a second" % [times, each])
+		await fresh()
+		player.mutations.assign(["tunnel", "paws"])
+		player.tiers = {"tunnel": times, "paws": times}
+		post = dummy("grub", Vector2(70, 0))
+		post.stats.merge({"hp": 1e6, "steady": 0.0}, true)
+		post.hp = 1e6
+		for i in 600:
+			Bot.push("", player.position.direction_to(post.position) if player.dash_left <= 0.0 else player.dash_direction)
+			if player.dash_cooldown <= 0.0 and i % 2 == 0:
+				Input.action_press("dash")
+			else:
+				Input.action_release("dash")
+			await physics_frame
+		Bot.release_all()
+		each = (1e6 - post.hp) / 10.0
+		check(each > 30.0 and each < 180.0, "dashing, tier %d: %.0f a second" % [times, each])
+	# without any relic getting up is as strong as ever, and so is the first dash through somebody
+	await fresh()
+	player.mutations.assign(["pumpkin"])
+	var stump = dummy("grub", Vector2(70, 0))
+	for i in 2:
+		await hold("play_dead", 0.55)
+		await seconds(0.36)
+	check(near(stump.hp, 130.0 - 2.0 * 41.6, 0.2), "Pumpkin Wake: twice in a row at an honest pace is twice in full (%.1f)" % stump.hp)
+	await fresh()
+
+
+## Shelves from 1.0 and 1.1 are changed for today's once, and nobody loses by it.
+func _old_shelves() -> void:
+	var write := func(file: String, what: Variant) -> void:
+		FileAccess.open(file, FileAccess.WRITE).store_string(what if what is String else JSON.stringify(what))
+	var read := func(hard := false) -> RefCounted:
+		var shelves: RefCounted = Progress.new()
+		shelves.path = OLD_FILE
+		shelves.hardcore_path = OLD_HARD
+		if hard:
+			shelves.choose("hardcore")
+		else:
+			shelves.load_file()
+		return shelves
+	var cost := {"coat": 9, "blade": 9, "gut": 5, "satchel": 4, "corpse": 4, "boots": 5}
+	var did := {"coat": [5, 10, 15, 27, 39], "blade": [5, 10, 15, 25, 35], "gut": [10, 20, 30, 40, 50], "satchel": [10, 20, 30, 40], "boots": [3, 6, 9, 12]}
+	for id: String in cost:
+		for had in range(1, 5 if id in ["satchel", "corpse", "boots"] else 6):
+			var paid := 0
+			for level in had:
+				paid += cost[id] * (level + 1)
+			for hard in [false, true]:
+				write.call(OLD_HARD if hard else OLD_FILE, {"seeds": 7, "runs": 3, "strata": 1, "keys": ["duke"], "bought": {id: had, "map": 1}})
+				var shelves = read.call(hard)
+				var worth: int = Progress.UPGRADES[id].prices.slice(0, shelves.level(id)).reduce(func(sum, price): return sum + price, 0)
+				check(shelves.seeds == 7 + maxi(paid - worth, 0) and shelves.level("map") == 1 and shelves.keys == ["duke"] and shelves.runs == 3 and shelves.strata == 1,
+					"%s %d, %s: %d seeds paid, today's %d are worth %d, %d back" % [id, had, "hardcore" if hard else "usual", paid, shelves.level(id), worth, shelves.seeds - 7])
+				check(shelves.gives(id) >= did[id][had - 1] if did.has(id) else shelves.level(id) == had, "and it is no weaker")
+				var now := [shelves.seeds, shelves.bought.duplicate()]
+				shelves = read.call(hard)
+				check([shelves.seeds, shelves.bought] == now, "read again before anything was saved, it is the same")
+				shelves.save_file()
+				for i in 2:
+					shelves = read.call(hard)
+					shelves.save_file()
+				check([shelves.seeds, shelves.bought] == now and shelves.returned == 0, "and once saved it is never changed again")
+	write.call(OLD_FILE, {"seeds": 0, "bought": {"coat": 5, "blade": 5, "gut": 5, "satchel": 4, "corpse": 4, "boots": 4, "map": 1, "keepsake": 1}})
+	var all = read.call()
+	check(all.seeds == 0 and Progress.UPGRADES.keys().all(func(id): return all.price(id) == 0), "who had everything has everything")
+	write.call(OLD_FILE, {"seeds": 5})
+	check(read.call().seeds == 5 and read.call().bought.is_empty(), "a file without shelves")
+	write.call(OLD_FILE, {"seeds": "many", "runs": null, "strata": [1], "keys": {"duke": 1}, "bought": {"coat": "x", "blade": -3, "gut": 99, "cellar": 2, "boots": null}, "shelves": "two"})
+	all = read.call()
+	check(all.seeds == 0 and all.keys.is_empty() and all.bought == {"gut": 3}, "nonsense is left out, the rest is kept: %s" % [all.bought])
+	write.call(OLD_FILE, {"seeds": 4, "bought": [1, 2], "keys": "duke"})
+	check(read.call().seeds == 4, "shelves of the wrong shape")
+	for text: String in ["", "{\"seeds\": 40, \"bou", "[1, 2]"]:
+		write.call(OLD_FILE, text)
+		all = read.call()
+		check(all.seeds == 0 and all.bought.is_empty(), "a broken file is a fresh start")
+		all.save_file()
+		check(FileAccess.get_file_as_string(OLD_FILE + ".broken") == text, "but it is put aside before anything is written over it")
+	for file: String in [OLD_FILE, OLD_HARD, OLD_FILE + ".broken"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
 
 func _hazards() -> void:
@@ -3309,14 +3690,14 @@ func screen_total(progress: RefCounted, id: String) -> float:
 func _bench() -> void:
 	await fresh()
 	var progress = world.progress
-	progress.seeds = 27
+	progress.seeds = 70
 	progress.bought = {}
 	progress.keys.clear()
 	player.hurt(500.0, null)
 	await seconds(1.3)
 	await _tap(KEY_F)  # from the obituary to the bench
 	await _tap(KEY_F)
-	check(progress.level("coat") == 1 and progress.seeds == 18, "seeds buy an upgrade on the bench")
+	check(progress.level("coat") == 1 and progress.seeds == 45, "seeds buy an upgrade on the bench")
 	await _tap(KEY_F)
 	check(progress.level("coat") == 2 and progress.seeds == 0, "the next level costs more")
 	await _tap(KEY_F)
@@ -3325,7 +3706,7 @@ func _bench() -> void:
 	await _tap(KEY_D)
 	check(screen.picked.id == "blade", "the keys choose")
 	await _tap(KEY_R)
-	check(world.player.max_hp() == 110.0 and world.player.hp == 110.0 and progress.seeds == 0, "upgrades and seeds carry over to the next run %s" % [[world.over, world.player.max_hp(), world.player.hp, progress.seeds]])
+	check(world.player.max_hp() == 127.0 and world.player.hp == 127.0 and progress.seeds == 0, "upgrades and seeds carry over to the next run %s" % [[world.over, world.player.max_hp(), world.player.hp, progress.seeds]])
 	for id in progress.UPGRADES:
 		progress.bought[id] = progress.UPGRADES[id].levels
 		check(progress.price(id) == 0, "%s stops at its last level" % id)
@@ -3341,7 +3722,7 @@ func _bench() -> void:
 	var copy = progress.get_script().new()
 	copy.path = progress.path
 	copy.load_file()
-	check(copy.seeds == progress.seeds and copy.keys == ["duke"] and copy.level("coat") == 5, "progress is saved and read back")
+	check(copy.seeds == progress.seeds and copy.keys == ["duke"] and copy.level("coat") == 3, "progress is saved and read back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(progress.path))
 	progress.path = ""
 	progress.bought = {}  # or every later group plays with 139 health

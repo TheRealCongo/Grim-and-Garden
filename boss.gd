@@ -56,6 +56,7 @@ func _physics_process(delta: float) -> void:
 	if not broken and hp <= stats.hp * 0.5:
 		_break_chariot()
 	_watch(delta)
+	delta *= world.tempo()
 	target = last_known
 	clock -= delta
 	match mode:

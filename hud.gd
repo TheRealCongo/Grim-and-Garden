@@ -36,6 +36,7 @@ const LESSONS := {
 	"trail": ["walk", "Follow the pale trail"],
 	"seals": ["", "Win three wax seals to open the boss's gate. Red wax on your map shows where"],
 }
+const NEWS_WIDE := 800.0  # or it would lie on the list on the left
 const NAMED := 6  # this many growths and relics are written out; older ones shrink to their picture
 
 @onready var world: Node2D = owner
@@ -538,7 +539,7 @@ func _draw_vitals(on: Node2D) -> void:
 		Ink.strip(on, "stain_row", Rect2(96, 74, 342, 46), 36)
 	Ink.draw(on, "stain_left", Vector2.ZERO)
 	if player.bloated:
-		Ink.write(on, "Overfull! Spray or lie down", Vector2(130, 106), 21, Ink.GROWN.rotten if fmod(_clock, 0.6) < 0.42 else Ink.BONE)
+		Ink.write(on, "Ripe! Let them come close" if player.grew("comfy_rot") else "Overfull! Spray or lie down", Vector2(130, 106), 21, Ink.GROWN.rotten if fmod(_clock, 0.6) < 0.42 else Ink.BONE)
 	# The jar, filled from the bottom with what you carry.
 	var jar := Vector2(12, 4)
 	if player.bloated:
@@ -610,6 +611,9 @@ func _draw_map(on: Node2D) -> void:
 	for mark: Array in _marks:
 		if mark[0] == "seal":
 			Ink.draw(on, "wax", turned * mark[1] - Vector2(10, 10), 0.72)
+		elif mark[0] == "dot":
+			on.draw_circle(turned * mark[1], 3.6, Ink.INK)
+			on.draw_circle(turned * mark[1], 2.6, mark[2])
 		else:
 			Ink.draw(on, "mark_" + mark[0], turned * mark[1] - Vector2(11, 12), 0.85)
 	var x := size.x - 214.0
@@ -639,12 +643,16 @@ func _places() -> Array:
 		var done: bool = place.state == "done"
 		var mark: String = "secret" if place.type in ["nook", "evening"] else place.type if place.type in ["start", "boss", "secret"] else "done" if done else "seal" if world.holds_seal(place) else "place"
 		marks.append([mark, place.pos / Level.TILE])
-	if _player.tier("worm") >= 2:
+	if _player.grew("worm"):
 		var shut: int = world.level.tiles.count(Level.CRACKED) + world.level.tiles.count(Level.THORNS)
 		if _smelled.get("shut") != shut or _smelled.get("level") != world.level:
 			var wide: int = world.level.size.x
 			_smelled = {"shut": shut, "level": world.level, "at": range(world.level.tiles.size()).filter(func(i): return world.level.tiles[i] in [Level.CRACKED, Level.THORNS]).map(func(i): return ["secret", Vector2(i % wide + 0.5, i / wide + 0.5)])}
 		marks.append_array(_smelled.at)
+	if _player.tier("worm") >= 2:  # what lies about and who digs, in steps of half a tile
+		var dots: Array = world.piles.map(func(pile): return ["dot", (pile.pos / Level.TILE * 2.0).round() / 2.0, Ink.GROWN[pile.family]])
+		dots.append_array(world.enemies.filter(func(enemy): return enemy.stats.has("burrows")).map(func(enemy): return ["dot", (enemy.position / Level.TILE * 2.0).round() / 2.0, Ink.RUST]))
+		marks = dots + marks
 	return marks
 
 
@@ -801,11 +809,18 @@ func _draw_caption() -> void:
 func _draw_news(bottom: float) -> void:
 	if _player.news_left > 0.0:
 		var shown := minf(_player.news_left * 2.0, 1.0)
-		var text: String = _player.news
-		var wide := minf(Ink.width(text, 22) + 64.0, 900.0)
-		var box := Rect2((size.x - wide) / 2.0, bottom - 54.0, wide, 54.0)
+		var lines := PackedStringArray([_player.news])
+		if Ink.width(_player.news, 22) + 64.0 > NEWS_WIDE:  # what it is, and below that what it does
+			lines = _player.news.split(": ", true, 1)
+		var longest: String = lines[-1]
+		var wide := minf(Ink.width(longest, 22) + 64.0, NEWS_WIDE)
+		var tall := 30.0 + 24.0 * lines.size()
+		var box := Rect2((size.x - wide) / 2.0, bottom - tall, wide, tall)
 		Ink.strip(self, "slip", box, 24, Color(1, 1, 1, shown))
-		Ink.write_middle(self, text, box.get_center() + Vector2(-2, 6), Ink.fitting(text, wide - 40.0, 22), Color(Ink.INK, shown))
+		var at := box.get_center() + Vector2(-2, 6 - 12.0 * (lines.size() - 1))
+		for i in lines.size():
+			var title := i < lines.size() - 1
+			Ink.write_middle(self, lines[i], at + Vector2(0, 24.0 * i), Ink.fitting(longest, wide - 40.0, 22), Color(Ink.BLOOD if title else Ink.INK, shown))
 
 
 ## The name of a place drips in from the top edge.

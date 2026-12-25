@@ -15,6 +15,7 @@ const LedgerBook := preload("res://ui/ledger_book.gd")
 const Wardrobe := preload("res://ui/wardrobe.gd")
 const Ledger := preload("res://ledger.gd")
 const Content := preload("res://content.gd")
+const Progress := preload("res://progress.gd")
 
 const JAR := Vector2(960, 18)
 const BIG_JAR := Vector2(992, 14)
@@ -85,9 +86,13 @@ func _ready() -> void:
 	var affordable := wares.filter(func(ware): return can_buy(ware.id))
 	picked = affordable[0] if not affordable.is_empty() and not waiting else digger if digger != null else wares[0]
 	picked.grab_focus()
+	if progress.returned > 0:
+		_say("New shelves, new prices: %d seeds came back." % progress.returned)
+		_word_left = 8.0
+		progress.returned = 0
 
 
-## How full a jar with so many seeds looks: empty, a few, half, full. Half buys most first levels, full buys any.
+## How full a jar with so many seeds looks: empty, a few, half, full. Half buys some first levels, full buys any.
 static func filling(seeds: int) -> int:
 	return 0 if seeds <= 0 else 1 if seeds < 15 else 2 if seeds < 50 else 3
 
@@ -176,16 +181,12 @@ func _process(delta: float) -> void:
 	_over.queue_redraw()
 
 
-## What all levels of an upgrade add up to. The rules themselves are in player.gd; test_rules.gd compares the two.
+## What so many levels of an upgrade add up to.
 static func total(id: String, level: int) -> String:
-	var late := maxi(level - 3, 0)
+	var sum: int = Progress.UPGRADES[id].gives[level - 1] if level > 0 else 0
 	match id:
-		"coat": return "+%d" % (5 * level + 7 * late)
-		"blade": return "+%d%%" % (5 * level + 5 * late)
-		"gut": return "+%d%%" % (10 * level)
-		"satchel": return "+%d" % (10 * level)
-		"corpse": return "+%d%%" % (12 * level)
-		"boots": return "+%d%%" % (3 * level)
+		"coat", "satchel": return "+%d" % sum
+		"blade", "gut", "corpse", "boots": return "+%d%%" % sum
 		"map": return "marked" if level > 0 else "blank"
 	return "2 relics" if level > 0 else "empty"
 
@@ -235,7 +236,8 @@ func _draw_bar() -> void:
 		var level: int = progress.level(picked.id)
 		var price: int = progress.price(picked.id)
 		title = info.name
-		text = ("Each level: " if info.levels > 1 else "") + info.text
+		text = info.steps[mini(level, info.levels - 1)] if info.has("steps") else info.text
+		text = text.left(1).to_upper() + text.substr(1)
 		able = can_buy(picked.id) and not waiting
 		button = "Full" if price == 0 else "Buy for %d" % price
 		Ink.tally(self, Vector2(42, 700), level, info.levels, Ink.OCHRE, 15.0)

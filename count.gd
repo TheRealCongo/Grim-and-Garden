@@ -83,6 +83,7 @@ func _physics_process(delta: float) -> void:
 	if tastes.is_empty():
 		_enter()
 	_watch(delta)
+	delta *= world.tempo()
 	var fallen := not alert
 	if not broken and hp <= stats.hp * 0.5:
 		_second_course()

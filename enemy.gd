@@ -7,6 +7,8 @@ const Sound := preload("res://sound.gd")
 
 const LOCK_TIME := 0.18  # a rush stops tracking you this long before it starts
 const NOTICE_TIME := 0.35
+const BURN := 15.0  # per second
+const BURN_TIME := 3.0
 const FORGET_TIME := 3.0  # keeps looking this long after losing sight of you
 const SEARCH_TIME := 2.0
 const RECOVER_TIME := 0.7
@@ -52,6 +54,9 @@ var grown := 1.0  # drawn this much larger
 var turned := false  # on its second swoop
 var call_left := 0.0
 var slow_left := 0.0
+var soaked := 0.0  # seconds of spray it has had, until it is dry again
+var burn_left := 0.0
+var dug_left := 0.0  # since a dash last went through it
 var poison_left := 0.0
 var poison := 8.0  # per second
 var hard := 0  # how many steps harder it is than its kind
@@ -110,6 +115,7 @@ func _learned() -> void:
 func _physics_process(delta: float) -> void:
 	if world.over != "" or not _tick(delta) or flat:
 		return
+	delta *= world.tempo()
 	under = stats.has("burrows") and alert and windup_left <= 0.0 and recover_left <= 0.0
 	if kind == "pallbearer" and not dazed and alert and windup_left <= 0.0 and recover_left <= 0.0:  # it stands still while it swings: go round it
 		guard = guard.rotated(clampf(guard.angle_to(position.direction_to(last_known)), -COFFIN_TURN * delta, COFFIN_TURN * delta))
@@ -164,6 +170,8 @@ func _tick(delta: float) -> bool:
 		return false
 	flash_left = maxf(flash_left - delta, 0.0)
 	slow_left = maxf(slow_left - delta, 0.0)
+	dug_left = maxf(dug_left - delta, 0.0)
+	soaked = soaked if slow_left > 0.0 else 0.0
 	act_left = maxf(act_left - delta, 0.0)
 	push = push.move_toward(Vector2.ZERO, 1400.0 * delta)
 	if push != Vector2.ZERO:
@@ -173,7 +181,16 @@ func _tick(delta: float) -> bool:
 		seeping = true
 		hurt(poison * delta, Vector2.ZERO, true)  # it came in with the shovel, or with a spray that was counted itself
 		seeping = false
+	if burn_left > 0.0:
+		burn_left -= delta
+		seeping = true
+		hurt(BURN * world.player.power() * delta, Vector2.ZERO)
+		seeping = false
 	return hp > 0.0
+
+
+func catch_fire() -> void:
+	burn_left = BURN_TIME
 
 
 ## Down for as long as the toast lasts. Whatever it was about to do, it does not.
@@ -340,7 +357,6 @@ func _walk(to: Vector2, speed: float, delta: float) -> void:
 		_think_left = 0.25
 		_next = world.level.next_step(position, to, _girth())
 	speed *= SPRAY_SLOW if slow_left > 0.0 else 1.0
-	speed *= 0.75 if "hourglass" in world.player.relics else 1.0
 	var step := position.move_toward(_next, speed * delta) - position
 	if kind == "wasp":
 		step += step.orthogonal() * sin(world.time * 6.0 + home.x) * 0.9

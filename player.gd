@@ -23,6 +23,8 @@ const DASH_SPEED := 820.0
 const DASH_TIME := 0.18
 const DASH_COOLDOWN := 0.8
 
+const PACK := 100.0  # the plain jar
+const POCKETS := 40.0
 const PACK_CLEARED := 0.7  # an overfull pack keeps smoking until it is down to this share
 const SCOOP_REACH := 130.0
 const SCOOP_SLOW := 0.6
@@ -33,6 +35,8 @@ const SPRAY_COST := 30.0  # mulch per second
 const SPRAY_DAMAGE := 45.0  # per second
 const SPRAY_REACH := 200.0
 const SPRAY_ARC := deg_to_rad(44.0)
+const SOAKED := 0.49  # seconds of spray until something is wet enough to turn brittle or catch fire
+const FIRE_LEAP := 120.0
 
 const GAS_DAMAGE := 9.0  # per second
 const GAS_REACH := 100.0
@@ -49,6 +53,10 @@ const DEAREST := 6  # after this many the next one costs no more than the one be
 const TIERS := 3  # how often the same thing can grow on you
 
 const THORN_DAMAGE := 22.0
+const THORN_REST := 1.0  # between two pricks for whoever lies on a corpse
+const THORN_TOUCH := 14.0  # as good as touching
+const WORM_REACH := 450.0  # how far the worms go for mulch
+const WORM_SPEED := 260.0
 const WAKE_DAMAGE := 40.0
 const WAKE_REACH := 135.0
 const MOLD_HP := 35.0
@@ -56,6 +64,12 @@ const GROWTH_POWER := 0.04  # every mutation, whatever it is, adds this share of
 const GROWTH_HP := 4.0  # and this much health
 const AGAIN := 0.5  # share of both for growing a second and a third time
 const BRITTLE := 1.6
+
+const SPREE_TIME := 3.0
+const SPREE_MOST := 5  # kills in a row that heal more each time
+const SPATS_TIME := 1.5
+const TWITCH := 0.85  # who gets up again sooner than he could without any relic has not gathered himself: Pumpkin Wake is weaker
+const DUG := 0.6  # nor does Tunnel Dash hurt the same one as much again so soon
 
 const SEED_TIME := 10.0
 const SEED_SPEED := 340.0
@@ -76,7 +90,8 @@ var mold_used := 0  # killing blows survived
 var dandelion_used := false
 var seed_left := 0.0  # above 0: a drifting dandelion seed looking for soil
 var synergies: Array[String] = []
-var bloated := false
+var brimful := false  # it was full, and has not been emptied by much since
+var bloated := false  # brimful, and suffering from it
 var lying := false
 var spraying := false
 var scooping := false
@@ -92,6 +107,12 @@ const GOURD_THROW := 230.0
 var gourd_cooldown := 0.0
 var snared_left := 0.0  # tangled in a tripwire
 var grace_left := 0.0
+var spats_left := 0.0
+var _spree := 0  # kills in a row
+var _spree_left := 0.0
+var _prick_left := 0.0
+var _shrugged := false  # Pallor Powder has hidden one blow since he lay down
+var _woken := TWITCH  # seconds since Pumpkin Wake last went off
 var killer := ""  # what ended the run: a vermin or boss, or a hazard ("" if you gave up)
 var glow := 0.0  # flash after sprouting or taking a relic
 var news := ""
@@ -137,21 +158,21 @@ func perk(id: String) -> int:
 	return world.progress.level(id)
 
 
-## Coat and shovel give more from the fourth level on: the dear ones have to be worth the wait.
-func late(id: String) -> int:
-	return maxi(perk(id) - 3, 0)
+## What they add up to: a number, or percent.
+func bench(id: String) -> float:
+	return world.progress.gives(id)
 
 
 func power() -> float:
-	return 1.0 + GROWTH_POWER * (mutations.size() + AGAIN * _regrown()) + 0.05 * perk("blade") + 0.05 * late("blade")
+	return 1.0 + GROWTH_POWER * (mutations.size() + AGAIN * _regrown()) + bench("blade") / 100.0
 
 
 func max_hp() -> float:
-	return BASE_HP + GROWTH_HP * (mutations.size() + AGAIN * _regrown()) + 5.0 * perk("coat") + 7.0 * late("coat") + (30.0 if "jar_lid" in relics else 0.0) - (35.0 if "tooth" in relics else 0.0)
+	return BASE_HP + GROWTH_HP * (mutations.size() + AGAIN * _regrown()) + bench("coat") + (30.0 if "jar_lid" in relics else 0.0) - (35.0 if "tooth" in relics else 0.0)
 
 
 func pack_max() -> float:
-	return (140.0 if "pack" in relics else 100.0) + 10.0 * perk("satchel")
+	return PACK + (POCKETS if "pack" in relics else 0.0) + bench("satchel")
 
 
 func pack_total() -> float:
@@ -164,11 +185,20 @@ func mutation_cost() -> float:
 
 ## True while sighted enemies take you for a corpse.
 func looks_dead() -> bool:
-	return lying and still_time >= SETTLE_TIME * (0.5 if "pallor" in relics else 1.0) * (1.0 - 0.12 * perk("corpse"))
+	return lying and still_time >= SETTLE_TIME * (0.5 if "pallor" in relics else 1.0)
 
 
 func heal(amount: float) -> void:
 	hp = clampf(hp + amount, 0.0, max_hp())
+
+
+## One of them is dead. With Mourner's Locket that heals, and more so when they go one after the other.
+func mourn() -> void:
+	if "locket" not in relics:
+		return
+	_spree = mini(_spree + 1, SPREE_MOST) if _spree_left > 0.0 else 1
+	_spree_left = SPREE_TIME
+	heal(2.0 * _spree)
 
 
 func take_relic(id: String) -> void:
@@ -201,6 +231,10 @@ func _physics_process(delta: float) -> void:
 	grace_left = maxf(grace_left - delta, 0.0)
 	snared_left = maxf(snared_left - delta, 0.0)
 	gourd_cooldown = maxf(gourd_cooldown - delta, 0.0)
+	spats_left = maxf(spats_left - delta, 0.0)
+	_spree_left = maxf(_spree_left - delta, 0.0)
+	_prick_left = maxf(_prick_left - delta, 0.0)
+	_woken += delta
 	glow = maxf(glow - delta, 0.0)
 	news_left = maxf(news_left - delta, 0.0)
 	spraying = false
@@ -209,6 +243,12 @@ func _physics_process(delta: float) -> void:
 		_drift(delta)
 		return
 	_update_bloat(delta)
+	# Turned so that up on the stick is up on the screen, and two keys together follow the tunnels.
+	var move := View.walk(Input.get_vector("left", "right", "up", "down"))
+	if lying and "salts" in relics and Input.is_action_just_pressed("dash") and (looks_dead() or dash_cooldown <= 0.0):
+		_get_up()
+		_update_aim(move)
+		_dash(move)
 	if _kept != "" and (Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("shovel") or _kept == "spray" and pack_total() <= 0.0):
 		_kept = ""
 	for action in ["play_dead", "scoop", "spray"]:  # noticed here, or a tap in the middle of a dash would be lost
@@ -231,8 +271,14 @@ func _physics_process(delta: float) -> void:
 				Ledger.add("played_dead")
 				if pack_total() > 0.0:
 					Ledger.add("compostings")
+				if "pack" in relics:  # what does not fit into the jar itself, all at once
+					_compost(maxf(pack_total() - pack_max() + POCKETS, 0.0))
 			Ledger.add("lain", delta)
-			_compost(delta)
+			_compost(COMPOST_RATE * (1.0 + bench("corpse") / 100.0) * delta)
+			if tier("worm") == TIERS:
+				_call_worms(delta)
+		if grew("thorns") and _prick_left <= 0.0:
+			_prick()
 		return
 	if lying:
 		_get_up()
@@ -240,16 +286,9 @@ func _physics_process(delta: float) -> void:
 		rise_left -= delta
 		return
 
-	# Turned so that up on the stick is up on the screen, and two keys together follow the tunnels.
-	var move := View.walk(Input.get_vector("left", "right", "up", "down"))
 	_update_aim(move)
 	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
-		dash_direction = move.normalized() if move != Vector2.ZERO else facing
-		dash_left = DASH_TIME
-		dash_struck.clear()
-		dash_cooldown = DASH_COOLDOWN * by_tier("paws", 1.0, 0.6, 0.5, 0.33)
-		if "truffle" in relics:
-			world.truffles.append({"pos": position, "left": 8.0})
+		_dash(move)
 		return
 	if Input.is_action_pressed("shovel") and shovel_cooldown <= 0.0:
 		_swing_shovel()
@@ -266,13 +305,25 @@ func _physics_process(delta: float) -> void:
 	scooping = _holds("scoop")
 	if scooping:
 		_scoop(delta)
-	var speed := SPEED * (1.0 + 0.03 * perk("boots"))
-	speed *= GAS_SLOW if bloated and not grew("comfy_rot") else 1.0
-	speed *= SCOOP_SLOW if scooping and "gloves" not in relics else 1.0
-	speed *= 1.12 if "spats" in relics else 1.0
+	var speed := SPEED * (1.0 + bench("boots") / 100.0)
+	var spared := 0.5 if perk("boots") > 0 else 0.0  # the share of both that good soles take off
+	speed *= lerpf(GAS_SLOW, 1.0, spared) if bloated and not grew("comfy_rot") else 1.0
+	speed *= lerpf(SCOOP_SLOW, 1.0, spared) if scooping and "gloves" not in relics else 1.0
+	speed *= 1.5 if spats_left > 0.0 else 1.0
 	speed *= 0.9 if "hourglass" in relics else 1.0
 	speed *= 0.3 if snared_left > 0.0 else 1.0
 	_move(move * speed * delta)
+
+
+func _dash(move: Vector2) -> void:
+	dash_direction = move.normalized() if move != Vector2.ZERO else facing
+	dash_left = DASH_TIME
+	dash_struck.clear()
+	dash_cooldown = DASH_COOLDOWN * by_tier("paws", 1.0, 0.6, 0.5, 0.33)
+	if "spats" in relics:
+		spats_left = DASH_TIME + SPATS_TIME
+	if "truffle" in relics:
+		world.truffles.append({"pos": position, "left": 8.0})
 
 
 ## Whether you are at it: the button is down, or with "press once" it was pressed and nothing has ended it since. Only one
@@ -283,16 +334,35 @@ func _holds(action: String) -> bool:
 
 func _get_up() -> void:
 	if looks_dead() and grew("pumpkin"):
+		var gathered := clampf(_woken / TWITCH, 0.2, 1.0)
+		_woken = 0.0
 		world.shake = maxf(world.shake, 8.0)
 		glow = 0.4
 		for enemy in world.enemies.duplicate():
 			if enemy.position.distance_to(position) <= WAKE_REACH * by_tier("pumpkin", 1.0, 1.0, 1.25, 1.5) + enemy.stats.radius:
-				enemy.hurt(WAKE_DAMAGE * by_tier("pumpkin", 1.0, 1.0, 1.5, 2.0) * power(), position.direction_to(enemy.position) * 400.0)
+				enemy.hurt(WAKE_DAMAGE * by_tier("pumpkin", 1.0, 1.0, 1.5, 2.0) * gathered * power(), position.direction_to(enemy.position) * 400.0)
 		if "fungal_cap" in synergies:
 			world.clouds.append({"pos": position, "radius": WAKE_REACH, "left": 2.5, "dps": 26.0, "hurts": "vermin"})
 	lying = false
 	still_time = 0.0
+	_shrugged = false
 	rise_left = 0.0 if "salts" in relics else RISE_TIME
+
+
+## Whoever lies against the corpse gets stung.
+func _prick() -> void:
+	for enemy in world.enemies.duplicate():
+		if enemy.position.distance_to(position) < RADIUS + enemy.stats.radius + THORN_TOUCH and not enemy.get("asleep"):
+			_prick_left = THORN_REST
+			enemy.hurt(THORN_DAMAGE * tier("thorns"), position.direction_to(enemy.position) * 160.0)
+
+
+## Worm Sense at its last tier: they push the mulch in sight up to the corpse, but he has to scoop it himself.
+func _call_worms(delta: float) -> void:
+	for pile in world.piles:
+		var gap: float = pile.pos.distance_to(position)
+		if gap < WORM_REACH and gap > RADIUS * 2.0 and world.level.in_sight(position, pile.pos):
+			pile.pos = pile.pos.move_toward(position, WORM_SPEED * delta)
 
 
 ## A blow. `attacker` is null for traps, hazards and whatever flies; `by` names what it was.
@@ -303,7 +373,10 @@ func hurt(amount: float, attacker: Node2D, by := "") -> void:
 		_die(by)
 		return
 	grace_left = HIT_GRACE
-	still_time = 0.0  # a corpse that flinches is not a corpse
+	if "pallor" in relics and looks_dead() and not _shrugged:
+		_shrugged = true
+	else:
+		still_time = 0.0  # a corpse that flinches is not a corpse
 	world.shake = maxf(world.shake, 9.0)
 	if attacker != null and grew("thorns"):
 		attacker.hurt(THORN_DAMAGE * tier("thorns"), position.direction_to(attacker.position) * 160.0)
@@ -408,7 +481,7 @@ func shovel_damage() -> float:
 
 
 func shovel_time() -> float:
-	return SHOVEL_COOLDOWN * by_tier("claw", 1.0, 0.72, 0.6, 0.5)
+	return SHOVEL_COOLDOWN * by_tier("claw", 1.0, 0.72, 0.6, 0.5) / (0.9 if "hourglass" in relics else 1.0)
 
 
 ## With the mouse he turns to the pointer first, unless you would rather have him swing the way he walks.
@@ -421,9 +494,8 @@ func _swing_shovel() -> void:
 	for enemy in world.enemies.duplicate():
 		if _in_cone(facing, enemy.position, enemy.stats.radius, SHOVEL_REACH, SHOVEL_ARC):
 			if grew("festering"):
-				enemy.poison_left = by_tier("festering", 0.0, 3.0, 3.0, 6.0)
-				enemy.poison = by_tier("festering", 0.0, 8.0, 14.0, 20.0)
-			var brittle: float = BRITTLE if "weeds" in relics and enemy.slow_left > 0.0 else 1.0
+				_poison(enemy)
+			var brittle: float = BRITTLE if "weeds" in relics and enemy.soaked >= SOAKED else 1.0
 			enemy.hurt(shovel_damage() * brittle, position.direction_to(enemy.position) * SHOVEL_PUSH, true)
 			world.shake = maxf(world.shake, 3.0)
 	for pot in world.pots.duplicate():
@@ -439,11 +511,17 @@ func _swing_shovel() -> void:
 		world.break_wall(ahead)
 
 
+func _poison(enemy: Node2D) -> void:
+	enemy.poison_left = maxf(enemy.poison_left, by_tier("festering", 0.0, 3.0, 3.0, 6.0))
+	enemy.poison = maxf(enemy.poison, by_tier("festering", 0.0, 8.0, 14.0, 20.0))
+
+
 func _dash_through() -> void:
 	for enemy in world.enemies.duplicate():
 		if enemy not in dash_struck and enemy.position.distance_to(position) < RADIUS + enemy.stats.radius + 10.0:
 			dash_struck.append(enemy)
-			enemy.hurt(28.0 * by_tier("tunnel", 1.0, 1.0, 1.8, 3.0) * power(), dash_direction * 200.0)
+			enemy.hurt(28.0 * by_tier("tunnel", 1.0, 1.0, 1.8, 3.0) * clampf(1.0 - enemy.dug_left / DUG, 0.2, 1.0) * power(), dash_direction * 200.0)
+			enemy.dug_left = DUG
 			if tier("tunnel") == TIERS:
 				enemy.slow_left = 2.0
 				enemy.windup_left = 0.0 if enemy.title == "" and enemy != world.boss else enemy.windup_left
@@ -457,13 +535,31 @@ func _spray(delta: float) -> void:
 	spraying = true
 	_look(aim)
 	spend(SPRAY_COST * delta)
-	var damage := SPRAY_DAMAGE * (1.0 + by_tier("sap", 0.0, 0.4, 0.7, 1.0) + (0.5 if "candle" in relics else 0.0)) * power()
+	var damage := SPRAY_DAMAGE * (1.0 + by_tier("sap", 0.0, 0.4, 0.7, 1.0)) * power()
 	for enemy in world.enemies.duplicate():
 		if _in_cone(aim, enemy.position, enemy.stats.radius, spray_reach(), SPRAY_ARC):
 			enemy.slow_left = 1.0
+			enemy.soaked += delta
 			if "fermented" in synergies:
-				enemy.poison_left = maxf(enemy.poison_left, 3.0)  # the shovel may have given it more
+				_poison(enemy)
+			if "candle" in relics and enemy.soaked >= SOAKED:
+				_light(enemy)
 			enemy.hurt(damage * delta, Vector2.ZERO)
+
+
+## The Black Candle. The first flames leap over to whoever stands next to it, but no further, and wake nobody who sleeps.
+func _light(enemy: Node2D) -> void:
+	var fresh: bool = enemy.burn_left <= 0.0
+	enemy.catch_fire()
+	if not fresh:
+		return
+	var next: Node2D = null
+	for other in world.enemies:
+		var gap: float = other.position.distance_to(enemy.position)
+		if other != enemy and other.burn_left <= 0.0 and other.alert and gap < (next.position.distance_to(enemy.position) if next != null else FIRE_LEAP):
+			next = other
+	if next != null:
+		next.catch_fire()
 
 
 func scoop_reach() -> float:
@@ -478,7 +574,7 @@ func _scoop(delta: float) -> void:
 		var room := pack_max() - pack_total()
 		if room <= 0.01:
 			return
-		if bloated and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it while he sprays
+		if brimful and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it while he sprays
 			continue
 		if pile.pos.distance_to(position) > reach or not world.level.in_sight(position, pile.pos):
 			continue
@@ -494,7 +590,7 @@ func _scoop(delta: float) -> void:
 				continue
 			if pile.has("lain"):  # in the Heap: it does not get up at once
 				pile.lain = 0.0
-			if not bloated:
+			if not brimful:
 				tell("The jar is full. The rest stays here.")
 
 
@@ -509,9 +605,9 @@ func spend(amount: float) -> Dictionary:
 	return taken
 
 
-func _compost(delta: float) -> void:
-	var taken := spend(COMPOST_RATE * delta)
-	var health := HEAL_PER_MULCH * by_tier("roots", 1.0, 1.5, 1.8, 2.2) * (0.5 if "glutton" in relics else 1.0) * (1.0 + 0.1 * perk("gut"))
+func _compost(mulch: float) -> void:
+	var taken := spend(mulch)
+	var health := HEAL_PER_MULCH * by_tier("roots", 1.0, 1.5, 1.8, 2.2) * (0.5 if "glutton" in relics else 1.0) * (1.0 + bench("gut") / 100.0)
 	for family in taken:
 		composted[family] += taken[family]
 		used[family] += taken[family]
@@ -545,11 +641,15 @@ func grow(id: String) -> void:
 	_match_synergies()
 
 
+## With Comfortable Rot it is a good thing to be overfull, so that begins at a plain jar's worth however much fits in. Without it, Deep
+## Pockets take what the jar cannot hold.
 func _update_bloat(delta: float) -> void:
-	if pack_total() >= pack_max() - 0.01:
-		bloated = true
-	elif pack_total() <= pack_max() * PACK_CLEARED:
-		bloated = false
+	var mulch := pack_total()
+	brimful = mulch >= pack_max() - 0.01 or (brimful and mulch > pack_max() * PACK_CLEARED)
+	if grew("comfy_rot"):
+		bloated = mulch >= PACK - 0.01 or (bloated and mulch > PACK * PACK_CLEARED)
+	else:
+		bloated = brimful and "pack" not in relics
 	if bloated and not lying:
 		for enemy in world.enemies.duplicate():
 			if enemy.position.distance_to(position) <= gas_reach():

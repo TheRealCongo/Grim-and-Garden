@@ -32,6 +32,8 @@ const TILE := Level.TILE
 const REACH := 62.0  # how close you must stand to use something
 const JAR_HEAL := 35.0
 const PLANT_MULCH := 10.0
+const POT_REACH := 90.0  # with the Lucky Button pots burst
+const POT_DAMAGE := 40.0
 const THORN_MULCH := 25.0
 const THORN_BLOOD := 20.0
 const THREATS := ["Vermin are tougher, and have learned a new trick", "Tougher again. Some have overgrown", "They are as far gone as you are"]
@@ -39,6 +41,7 @@ const SEALS_NEEDED := 3  # out of the four landmarks that hold one
 
 const DART_SPEED := 360.0
 const DART_RADIUS := 10.0
+const DRAG := 0.75  # the Empty Hourglass
 const BATTED := 3.0  # a thorn you hit back flies faster and does this much more damage
 const GOURD_FLIGHT := 0.5
 const GOURD_REACH := 120.0
@@ -269,6 +272,9 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 		player.world = self
 		player.hp = player.max_hp()
 		actors.add_child(player)
+		if progress.level("satchel") > 1:
+			for family: String in player.pack:
+				player.pack[family] = player.pack_max() / 4.0 / player.pack.size()
 	if gerald != null:
 		gerald.hush()
 	left_over.clear()
@@ -433,8 +439,7 @@ func kill(enemy: Enemy) -> void:
 	shake = maxf(shake, 5.0)
 	if player.grew("spore_burst"):
 		clouds.append({"pos": enemy.position, "radius": player.by_tier("spore_burst", 0.0, 95.0, 125.0, 160.0), "left": 1.6, "dps": player.by_tier("spore_burst", 0.0, 26.0, 39.0, 52.0), "hurts": "vermin"})
-	if "locket" in player.relics:
-		player.heal(2.0)
+	player.mourn()
 	if enemy.kind == strata.elite:
 		offer_relics(enemy.position, Content.RELICS)
 	if enemy.seal:
@@ -558,6 +563,11 @@ func is_safe() -> bool:
 	return over != "" or descent > 0.0 or (rescue != null and rescue.spares())
 
 
+## How fast vermin live, and what they throw. The Empty Hourglass slows it all.
+func tempo() -> float:
+	return DRAG if "hourglass" in player.relics else 1.0
+
+
 func held() -> bool:
 	return rescue != null and rescue.holds()
 
@@ -664,8 +674,6 @@ func _look_around() -> void:
 			if level.places[here].type == "nook":
 				secrets_found += 1
 				Ledger.add("secrets")
-				if player.tier("worm") == player.TIERS:
-					earn_seeds("secret")
 			if level.places[here].type == "evening" and daily == "" and Ledger.count("evening") == 0:  # nothing in a Daily Grave comes home
 				Ledger.add("evening")
 				Ledger.save_file()
@@ -833,7 +841,7 @@ func add_blast(at: Vector2, radius: float, delay: float, damage: float, by: Stri
 
 func _run_blasts(delta: float) -> void:
 	for blast in blasts.duplicate():
-		blast.left -= delta
+		blast.left -= delta * tempo()
 		if blast.left > 0.0:
 			continue
 		blasts.erase(blast)
@@ -900,8 +908,9 @@ func dart_speed(dart: Dictionary) -> float:
 
 func _run_darts(delta: float) -> void:
 	for dart in darts.duplicate():
-		dart.left -= delta
-		var step: Vector2 = dart.way * dart_speed(dart) * delta
+		var gone: float = delta * (1.0 if dart.owner == player else tempo())
+		dart.left -= gone
+		var step: Vector2 = dart.way * dart_speed(dart) * gone
 		if dart.get("bounces", 0) > 0 and _stops_dart(dart.pos + step):
 			_bounce(dart, step)
 		else:
@@ -986,7 +995,7 @@ func swing_at(aim: Vector2, reach: float, arc: float) -> void:
 
 
 func _run_wires() -> void:
-	if player.dash_left > 0.0 or player.seed_left > 0.0:
+	if player.dash_left > 0.0 or player.seed_left > 0.0 or player.perk("boots") > 1:
 		return
 	for wire in wires.duplicate():
 		if Geometry2D.get_closest_point_to_segment(player.position, wire.a, wire.b).distance_to(player.position) < 9.0:
@@ -1286,6 +1295,10 @@ func smash_pot(at: Vector2) -> void:
 	var roll := rng.randf()
 	if "button" in player.relics:
 		roll *= 0.6
+		clouds.append({"pos": at, "radius": POT_REACH, "left": 0.3, "dps": 0.0, "hurts": "vermin"})
+		for enemy in enemies.duplicate():
+			if enemy.position.distance_to(at) < POT_REACH + enemy.stats.radius and not enemy.get("asleep"):
+				enemy.hurt(POT_DAMAGE * player.power(), at.direction_to(enemy.position) * 200.0)
 	if roll < 0.12:
 		things.append({"kind": "jar", "pos": at})
 	elif roll < 0.6:
@@ -1310,8 +1323,7 @@ func break_wall(tile: Vector2i) -> void:
 		return
 	secrets_found += 1
 	Ledger.add("secrets")
-	for i in 2 if player.tier("worm") == player.TIERS else 1:
-		earn_seeds("secret")
+	earn_seeds("secret")
 	shake = 7.0
 	banner_left = 0.0
 

@@ -7,38 +7,38 @@ const FAMILY_COLORS := {"rotten": Color("8fae3c"), "bloom": Color("b05cc0"), "bu
 const MUTATIONS := {
 	"spore_burst": {"family": "rotten", "name": "Spore Burst", "text": "kills leave a cloud that hurts vermin", "more": ["kills leave a wide cloud that hurts vermin half as much again", "kills leave a huge cloud that hurts vermin twice as much"]},
 	"festering": {"family": "rotten", "name": "Festering Shovel", "text": "shovel hits poison", "more": ["shovel hits poison, almost twice as strong", "shovel hits poison, more than twice as strong and twice as long"]},
-	"comfy_rot": {"family": "rotten", "name": "Comfortable Rot", "text": "an overfull pack no longer slows you", "more": ["an overfull pack no longer slows you, and its gas reaches further and burns harder", "an overfull pack no longer slows you, and its gas burns three times as hard"]},
+	"comfy_rot": {"family": "rotten", "name": "Comfortable Rot", "text": "from 100 mulch on you gas whoever stands near, and it never slows you", "more": ["from 100 mulch on your gas reaches further, burns harder and never slows you", "from 100 mulch on your gas burns three times as hard and never slows you"]},
 	"mold": {"family": "rotten", "name": "Stubborn Mold", "text": "survive one killing blow", "more": ["survive two killing blows", "survive three killing blows, with more health left"]},
-	"thorns": {"family": "bloom", "name": "Thorns", "text": "attackers get hurt", "more": ["attackers get hurt twice as much", "attackers get hurt three times as much"]},
+	"thorns": {"family": "bloom", "name": "Thorns", "text": "attackers get hurt, and so does whoever touches your corpse", "more": ["attackers and whoever touches your corpse get hurt twice as much", "attackers and whoever touches your corpse get hurt three times as much"]},
 	"pumpkin": {"family": "bloom", "name": "Pumpkin Wake", "text": "you explode when you get up", "more": ["you explode when you get up, wider and stronger", "you explode when you get up, twice as strong and much wider"]},
 	"roots": {"family": "bloom", "name": "Deep Roots", "text": "composting heals 50% more", "more": ["composting heals 80% more", "composting heals 120% more"]},
 	"sap": {"family": "bloom", "name": "Pressurised Sap", "text": "spray reaches further and hits harder", "more": ["spray reaches much further and hits much harder", "spray reaches furthest and hits twice as hard"]},
 	"paws": {"family": "burrow", "name": "Mole Paws", "text": "dash comes back faster", "more": ["dash comes back in half the time", "dash comes back in a third of the time"]},
 	"tunnel": {"family": "burrow", "name": "Tunnel Dash", "text": "dashing through vermin hurts them", "more": ["dashing through vermin hurts them almost twice as much", "dashing through vermin hurts three times as much and stops them"]},
 	"claw": {"family": "burrow", "name": "Second Claw", "text": "shovel swings faster", "more": ["shovel swings much faster", "shovel swings twice as fast"]},
-	"worm": {"family": "burrow", "name": "Worm Sense", "text": "cracked walls glow", "more": ["cracked walls glow, and show on your map", "cracked walls glow and show on your map, and secrets pay seeds twice"]},
+	"worm": {"family": "burrow", "name": "Worm Sense", "text": "cracked walls glow, and show on your map", "more": ["your map also shows mulch and moles from afar", "your map shows it all, and when you play dead worms bring you the mulch nearby"]},
 }
 
 const RELICS := {
 	"nail": {"name": "Coffin Nail", "text": "+25% shovel damage"},
-	"spats": {"name": "Spat Boots", "text": "+12% walking speed"},
-	"pack": {"name": "Deep Pockets", "text": "the pack holds 140"},
-	"locket": {"name": "Mourner's Locket", "text": "each kill heals 2"},
-	"pallor": {"name": "Pallor Powder", "text": "you look dead twice as fast"},
+	"spats": {"name": "Spat Boots", "text": "after a dash you run half as fast again for 1.5 s"},
+	"pack": {"name": "Deep Pockets", "text": "the jar holds 40 more and is never overfull. Look dead, and those 40 heal at once"},
+	"locket": {"name": "Mourner's Locket", "text": "a kill heals 2. Each one within 3 s of the last heals 2 more, up to 10"},
+	"pallor": {"name": "Pallor Powder", "text": "you look dead twice as fast, and the first blow on your corpse gives nothing away"},
 	"gloves": {"name": "Digger's Gloves", "text": "scoop from further, without slowing"},
-	"salts": {"name": "Smelling Salts", "text": "get up at once"},
+	"salts": {"name": "Smelling Salts", "text": "get up at once, or dash straight out of being dead: that dash is always ready"},
 	"jar_lid": {"name": "Pickled Heart", "text": "+30 health, and healed now"},
-	"button": {"name": "Lucky Button", "text": "pots always hold something good"},
+	"button": {"name": "Lucky Button", "text": "pots always hold something good, and burst at the vermin beside them"},
 	"wick": {"name": "Trimmed Wick", "text": "your light reaches further: you see more of the land"},
 	"truffle": {"name": "Truffle Shuffle", "text": "each dash plants a truffle that bursts and dazes"},
-	"weeds": {"name": "Widow's Weeds", "text": "sprayed vermin turn brittle: +60% shovel damage"},
-	"gourd": {"name": "Gourd Grenade", "text": "throw one every 7 s (Q, or Y on a pad): it bursts, stuns, and opens cracked walls"},
+	"weeds": {"name": "Widow's Weeds", "text": "half a second of spray turns vermin brittle: +60% shovel damage"},
+	"gourd": {"name": "Gourd Grenade", "text": "throw one every 7 s (Q, or Y on a pad): it bursts, stuns, and knocks the General's cap off"},
 	"dandelion": {"name": "The Golden Dandelion", "text": "die once as a seed: reach soil in 10 s to resprout"},
 }
 
 ## Two growths or relics that do something extra together.
 const SYNERGIES := {
-	"fermented": {"needs": ["festering", "sap"], "name": "Fermented Sap", "text": "spray poisons too"},
+	"fermented": {"needs": ["festering", "sap"], "name": "Fermented Sap", "text": "your spray poisons just like your shovel"},
 	"rooted": {"needs": ["roots", "tunnel"], "name": "Rooted Burrow", "text": "lying still, not even blind vermin find you"},
 	"fungal_cap": {"needs": ["spore_burst", "pumpkin"], "name": "Fungal Cap", "text": "getting up leaves a spore cloud"},
 	"moles": {"needs": ["gourd", "roots", "tunnel"], "name": "Skeleton Crew", "text": "each gourd wakes two bone moles that fight for you"},
@@ -47,9 +47,9 @@ const SYNERGIES := {
 
 const CURSED := {
 	"tooth": {"name": "The Red Tooth", "text": "+60% shovel damage, but -35 health"},
-	"hourglass": {"name": "The Empty Hourglass", "text": "vermin 25% slower, you 10% slower"},
-	"glutton": {"name": "The Glutton's Spoon", "text": "double mulch, but composting heals half"},
-	"candle": {"name": "The Black Candle", "text": "+50% spray damage, but your light shrinks: you see less"},
+	"hourglass": {"name": "The Empty Hourglass", "text": "vermin do everything a quarter slower, you walk and swing a tenth slower"},
+	"glutton": {"name": "The Glutton's Spoon", "text": "double mulch, but it heals half: you lie twice as long, and grow twice as fast"},
+	"candle": {"name": "The Black Candle", "text": "half a second of spray sets vermin on fire, and one beside them. But you see less"},
 }
 
 const REGIONS := {

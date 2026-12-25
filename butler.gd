@@ -12,7 +12,7 @@ const DROP_TIME := 2.4  # after one of his own plates
 func _physics_process(delta: float) -> void:
 	if not dazed and recover_left <= 0.0 and rush_left <= 0.0:
 		if alert:
-			guard = guard.rotated(clampf(guard.angle_to(position.direction_to(last_known)), -TURN * delta, TURN * delta))
+			guard = guard.rotated(clampf(guard.angle_to(position.direction_to(last_known)), -TURN * delta * world.tempo(), TURN * delta * world.tempo()))
 		if windup_left <= 0.0:  # what he serves depends on how close you are
 			var near: bool = position.distance_to(last_known) < NEAR
 			stats.attack = "slam" if near else "needle"

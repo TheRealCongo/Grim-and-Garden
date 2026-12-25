@@ -101,7 +101,7 @@ func _run() -> void:
 		var spent := 0
 		for id in world.progress.bought:
 			for level in world.progress.bought[id]:
-				spent += world.progress.UPGRADES[id].price * (level + 1)
+				spent += world.progress.UPGRADES[id].prices[level]
 		var line := {"seed": run_seed, "result": "won" if world.over == "descended" else world.over if world.over != "" else "STUCK", "strata": world.progress.strata + 1, "spent": spent, "time": roundi(world.time), "where": where,
 			"doing": bot.goal_name, "explored": 100.0 * explored / land, "seals": world.seals, "seeds": world.earned, "secrets": world.secrets_found,
 			"secrets_total": world.secrets_total, "relics": world.player.relics.size(), "mutations": world.player.growths() if world.player.has_method("growths") else world.player.mutations.size(), "threat": world.get("threat"),

@@ -23,8 +23,8 @@ var MY_NORMAL := "user://test_extras_normal_%d.json" % OS.get_process_id()  # se
 var MY_HARDCORE := "user://test_extras_hardcore_%d.json" % OS.get_process_id()  # several of us test at once
 var MY_LEDGER := "user://test_extras_ledger_%d.json" % OS.get_process_id()  # several of us test at once
 const REAL_FILES := ["user://grim_and_garden.json", "user://grim_and_garden_hardcore.json", "user://grim_and_garden_ledger.json"]
-const FULL_SAVE := {"seeds": 50, "runs": 12, "strata": 1, "keys": ["duke"], "bought": {"coat": 3, "blade": 2, "keepsake": 1}}
-const HARDCORE_SAVE := {"seeds": 20, "runs": 3, "strata": 1, "keys": ["duke"], "bought": {"coat": 2}}
+const FULL_SAVE := {"shelves": 2, "seeds": 50, "runs": 12, "strata": 1, "keys": ["duke"], "bought": {"coat": 2, "blade": 1, "keepsake": 1}}
+const HARDCORE_SAVE := {"shelves": 2, "seeds": 20, "runs": 3, "strata": 1, "keys": ["duke"], "bought": {"coat": 2}}
 
 
 func _run() -> void:
@@ -876,7 +876,7 @@ func _bench() -> void:
 	await wait(1.2)
 	await picture("x_bench_hardcore")
 	await key(KEY_F)
-	check(title.progress.difficulty == "medium" and title.progress.seeds == 50 and title.progress.level("coat") == 3, "and the usual ones are as they were")
+	check(title.progress.difficulty == "medium" and title.progress.seeds == 50 and title.progress.level("coat") == 2, "and the usual ones are as they were")
 	# no way down from here: runs start on the title
 	check(bench.digger == null and not bench.get_children().any(func(child): return child is Bench.Dig), "the bench in the Greenhouse has no way down")
 	await key(KEY_R)

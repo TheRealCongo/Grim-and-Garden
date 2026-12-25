@@ -146,16 +146,18 @@ func layers() -> Array:
 	return Sound._hub.decks.filter(func(deck): return deck.kind == "music")[-1].layers
 
 
-## A cut is heard once. What festers in it afterwards is not another blow with the shovel, sixty times a second.
+## A cut is heard once. What festers or burns in it afterwards is not another blow with the shovel, sixty times a second.
 func festers(world: Node2D) -> void:
 	var foe: Node2D = world.spawn("turnip", world.player.position + Vector2(100, 0))
 	foe.alert = true
-	foe.poison_left = 3.0
-	var hp: float = foe.hp
-	Sound._wanted.clear()
-	for i in 60:
-		foe._tick(1.0 / 60.0)
-	check(foe.hp < hp and Sound._wanted.is_empty(), "poison eats at it in silence, got %d sounds in a second" % Sound._wanted.size())
+	for what: String in ["poison", "burn"]:
+		foe.poison_left = 0.0
+		foe.set(what + "_left", 3.0)
+		var hp: float = foe.hp
+		Sound._wanted.clear()
+		for i in 60:
+			foe._tick(1.0 / 60.0)
+		check(foe.hp < hp and Sound._wanted.is_empty(), "%s eats at it in silence, got %d sounds in a second" % [what, Sound._wanted.size()])
 	Sound._wanted.clear()
 	world.enemies.erase(foe)
 	foe.free()
