@@ -119,6 +119,7 @@ func _choose() -> void:
 	match _pick({"aim": 5.0, "leap": 4.0 if distant else 2.0, "lay": 1.0 if room else 0.0}):
 		"aim":
 			_volleys = 2
+			_hint("Her veil swallows your blows: hit her thorns back at her to tear it")
 			_switch("aim", stats.windup)
 		"leap":
 			_leaps = 3 if broken else 1
@@ -167,6 +168,7 @@ func _lay_cradles(count: int) -> void:
 func pierce() -> void:
 	Sound.play("widow_veil_torn", position)
 	torn_left = TORN_TIME
+	opened = true
 	windup_left = 0.0
 	if mode in ["aim", "weep", "bristle"]:
 		_switch("rest", TORN_TIME)

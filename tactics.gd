@@ -6,6 +6,15 @@ const WALK := 260.0  # nobody can foresee a dash
 var pace := Vector2.ZERO  # how you were walking when he last saw you
 var last_move := ""
 var _seen_at := Vector2.ZERO
+var opened := false  # you have got through what protects this boss, so you know how
+var _offered := 0  # how often you could have
+
+
+## Says how to get through what protects this boss, at a moment when it can be done, until you have done it.
+func _hint(text: String) -> void:
+	_offered += 1
+	if not opened and _offered in [2, 5, 8]:
+		world.player.tell(text)
 
 
 ## Where you are and where you are going, for as long as you do not look dead.

@@ -1716,6 +1716,26 @@ func _duke() -> void:
 
 
 ## No boss keeps to an order, and none does the same twice in a row.
+## The Widow and the General say how to get through what protects them: three times at most, and never once you have done it.
+func _hints(boss: Node2D, word: String) -> void:
+	var said := func(opened: bool) -> int:
+		boss.opened = opened
+		boss._offered = 0
+		var times := 0
+		for i in 80:
+			world.player.news = ""
+			boss.set("buried", false)
+			boss._choose()
+			if word in world.player.news:
+				times += 1
+				for part: String in world.player.news.split(": ", true, 1):
+					check(preload("res://ui/ink.gd").width(part, 22) + 64.0 <= 800.0, "the hint fits: " + part)
+		return times
+	check(said.call(false) == 3 and said.call(true) == 0, "%s says how to get through, until you have" % boss.kind)
+	world.player.news = ""
+	world.player.news_left = 0.0
+
+
 func _mixes(boss: Node2D) -> void:
 	var done := []
 	for i in 80:
@@ -2009,6 +2029,7 @@ func _catacombs() -> void:
 	check(wept, "she comes to weep over a corpse")
 	Bot.release_all()
 	_mixes(widow)
+	_hints(widow, "thorns")
 	world.darts.clear()
 	player.position = room.pos + Vector2(0, 200)
 	widow.position = room.pos
@@ -2213,6 +2234,7 @@ func _barracks() -> void:
 	check(saluted and buried, "he salutes a corpse, then has it buried")
 	Input.action_release("play_dead")
 	_mixes(morell)
+	_hints(morell, "shell")
 	morell.pace = Vector2(0, 250)
 	morell.last_known = room.pos + Vector2(0, -150)
 	while morell.last_move != "barrage":

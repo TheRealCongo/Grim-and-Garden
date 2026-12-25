@@ -4,6 +4,7 @@ extends "res://tactics.gd"
 ## his head for the fallen and plays the last post, but at the end of it he has you buried.
 
 const CAP := 0.26  # share of damage that gets through the iron cap
+const CAP_HINT := "His iron cap stops your blows: hit a shell back at him just before it lands"
 const BARE_TIME := 3.2  # after a shell of his own
 const CAUGHT_TIME := 2.0  # after you rise from the dead under his salute
 const HONOURS_TIME := 3.6
@@ -117,6 +118,7 @@ func _choose() -> void:
 		"whistle": _switch("whistle", stats.windup)
 		"mortars":
 			_shout("throw", "Mortars!")
+			_hint(CAP_HINT)
 			Sound.play("morell_mortars", position)
 			for i in 5 if broken else 3:
 				var spread := Vector2.ZERO if i == 0 else Vector2.from_angle(world.rng.randf() * TAU) * 130.0
@@ -124,6 +126,7 @@ func _choose() -> void:
 			_switch("rest", 1.8)
 		"barrage":  # one where you are, the others on along your way: turn round, or bat the first
 			_shout("throw", "Walk on, walk on!")
+			_hint(CAP_HINT)
 			Sound.play("morell_mortars", position)
 			for i in 6 if broken else 4:
 				world.lob(position, world.level.slide(last_known, pace.normalized() * 95.0 * i, 10.0), stats.damage * 0.5, self, kind, 80.0, world.SHELL_TIME + i * 0.22)
@@ -179,6 +182,7 @@ func _blow(delta: float) -> void:
 func daze(time: float) -> void:
 	if time > 1.7 and awake:
 		bare_left = BARE_TIME
+		opened = true
 		Sound.play("morell_cap_off", position)
 		windup_left = 0.0
 		if mode != "rest":
