@@ -6,6 +6,9 @@ config_version=5
 config/name="Grim & Garden"
 config/version="BETA 1.2"
 run/main_scene="res://ui/title.tscn"
+run/main_scene.cave="res://dev/cave/cave.tscn"
+config/use_custom_user_dir.cave=true
+config/custom_user_dir_name.cave="Grim and Garden cave test"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]

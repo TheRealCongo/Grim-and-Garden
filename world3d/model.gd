@@ -1,0 +1,119 @@
+extends RefCounted
+## One body or thing out of models/, as art_source/models/export.py wrote it: a mesh, its paint, and for whoever moves a picture in
+## which every row is one frame and every three pixels are one bone.
+
+const FOLDER := "res://models/"
+
+static var _known := {}  # name -> Model, or null for whoever has none
+static var _bodies := {}  # switches -> Shader
+
+var id := ""
+var anims := {}
+var columns := 1
+var tall := 1.0
+var blob := 0.3  # how wide the shadow under it is
+var blobs := []  # or for every frame: how far before him, and how wide
+var oozes := false  # whether slime creeps over him
+var meshes := {}  # what for -> ArrayMesh: "faces" for the body and "ink" for its line, "cast" for the light
+var paint: Texture2D
+var moves: ImageTexture
+var _spans := PackedByteArray()  # for every frame and 16 ways to look at it: left, right, up, down for us, and the same for the light
+var _span := 1.0  # what 255 means in there
+
+
+static func has(name: String) -> bool:
+	return _known.has(name) or FileAccess.file_exists(FOLDER + name + ".mdl")
+
+
+static func of(name: String) -> RefCounted:
+	if not _known.has(name):
+		_known[name] = load("res://world3d/model.gd").new(name)
+	return _known[name]
+
+
+## Lets go of whoever does not turn up any more.
+static func keep(names: Array) -> void:
+	for name in _known.keys():
+		if name not in names:
+			_known.erase(name)
+
+
+func _init(name: String) -> void:
+	id = name
+	var file := FileAccess.open(FOLDER + name + ".mdl", FileAccess.READ)
+	file.seek(4)
+	var long := file.get_32()
+	var packed := file.get_32()
+	var plain := file.get_32()
+	var head: Dictionary = JSON.parse_string(file.get_buffer(long).get_string_from_utf8())
+	var bytes := file.get_buffer(packed).decompress(plain, FileAccess.COMPRESSION_DEFLATE)
+	var part := {}
+	for entry: Array in head.arrays:
+		part[entry[0]] = bytes.slice(int(entry[1]), int(entry[1] + entry[2]))
+	anims = head.anims
+	columns = int(head.columns)
+	tall = head.tall
+	blob = head.blob
+	blobs = head.get("blobs", [])
+	oozes = head.get("oozes", false)
+	_spans = part.spans
+	_span = head.span
+	var many := int(head.corners)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _wide(part.position, many, Image.FORMAT_RGBH, Image.FORMAT_RGBF).to_vector3_array()
+	arrays[Mesh.ARRAY_TEX_UV] = _wide(part.uv, many, Image.FORMAT_RGH, Image.FORMAT_RGF).to_vector2_array()
+	arrays[Mesh.ARRAY_TEX_UV2] = _wide(part.pen, many, Image.FORMAT_RGH, Image.FORMAT_RGF).to_vector2_array()
+	arrays[Mesh.ARRAY_CUSTOM0] = part.normal
+	arrays[Mesh.ARRAY_CUSTOM1] = part.bones
+	arrays[Mesh.ARRAY_CUSTOM2] = part.look
+	var formats := (Mesh.ARRAY_CUSTOM_RGBA8_SNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+	for what: String in head.upto:  # each needs only the beginning of the corners: see art_source/models/fewer.gd
+		var some := arrays.map(func(list): return null if list == null else list.slice(0, list.size() / many * int(head.upto[what])))
+		some[Mesh.ARRAY_INDEX] = part[what].to_int32_array()
+		meshes[what] = ArrayMesh.new()
+		meshes[what].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, some, [], {}, formats)
+	paint = load(FOLDER + name + ".png")
+	if columns > 1 or int(head.bones) > 1:
+		moves = ImageTexture.create_from_image(Image.create_from_data(int(head.bones) * 3, columns, false, Image.FORMAT_RGBAH, part.moves))
+
+
+## Half as exact as the engine wants it: that is enough, and half as large on the disk.
+static func _wide(bytes: PackedByteArray, many: int, from: Image.Format, to: Image.Format) -> PackedByteArray:
+	var picture := Image.create_from_data(many, 1, false, from, bytes)
+	picture.convert(to)
+	return picture.get_data()
+
+
+## How far it reaches on the screen in a frame, round its feet, when it looks that way: [for us, for the light], in units.
+func reach(column: int, yaw: float) -> Array[Rect2]:
+	var boxes: Array[Rect2] = []
+	var step := floori(yaw / TAU * 16.0)
+	for whose in 2:
+		var far := Vector4.ZERO  # the two ways between which it looks
+		for way in 2:
+			var at := (column * 16 + posmod(step + way, 16)) * 8 + whose * 4
+			far = far.max(Vector4(_spans[at], _spans[at + 1], _spans[at + 2], _spans[at + 3]))
+		far = far * (_span / 255.0 * 1.02) + Vector4.ONE * 0.01
+		boxes.append(Rect2(-far.x, -far.z, far.x + far.y, far.z + far.w))
+	return boxes
+
+
+## What it is painted with: "" the body, "INK" the line round it, "CASTS" as the light sees it. Every stage has its own shadows.
+func look(what: String, shadows: Texture2D = null) -> ShaderMaterial:
+	var material := _material(what)
+	material.set_shader_parameter("shadows", shadows)
+	return material
+
+
+func _material(what: String) -> ShaderMaterial:
+	var key := [what, moves != null, oozes]
+	if not _bodies.has(key):
+		var shader := Shader.new()
+		shader.code = load("res://world3d/body.gdshader").code.replace("shadows_disabled;", "shadows_disabled, " + ("cull_front" if what == "INK" else "cull_disabled") + ";").replace("//SWITCHES", ("#define %s\n" % what if what != "" else "") + ("#define MOVES\n" if moves != null else "") + ("#define OOZE\n" if oozes else ""))
+		_bodies[key] = shader
+	var material := ShaderMaterial.new()
+	material.shader = _bodies[key]
+	material.set_shader_parameter("paint", paint)
+	material.set_shader_parameter("moves", moves)
+	return material

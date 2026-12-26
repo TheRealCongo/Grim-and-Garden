@@ -132,6 +132,7 @@ var effects: Effects
 var stretch := Vector2.ONE  # how the next body gives under a blow
 var draw_time := 0.0  # milliseconds the last frame took to draw
 
+const Model := preload("res://world3d/model.gd")
 const Outfit := preload("res://ui/outfit.gd")
 const Picture := preload("res://picture.gd")
 const Settings := preload("res://ui/settings.gd")
@@ -267,7 +268,7 @@ static func _all_art() -> Dictionary:
 			var listed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/sprites.json"))
 			for group in _listed:
 				for id in listed.get(group, {}):
-					if _files(listed[group][id]).all(func(file): return ResourceLoader.exists("res://art/" + file)):
+					if Model.has(id) or _files(listed[group][id]).all(func(file): return ResourceLoader.exists("res://art/" + file)):
 						_listed[group][id] = listed[group][id]
 	return _listed
 
@@ -281,7 +282,7 @@ static func fetch(strata: Dictionary, more: Array = []) -> bool:
 		var all := _all_art()
 		var files := more.duplicate()
 		for id in _cast(strata, Outfit.layers(all.characters)):
-			if all.characters.has(id):
+			if all.characters.has(id) and not Model.has(id):
 				files.append_array(_files(all.characters[id]).map(_page))
 		for id in all.props:
 			files.append("res://art/" + all.props[id].file)
@@ -1511,7 +1512,7 @@ func _fetch_way_down() -> void:
 	if world.progress.strata + 1 >= Content.STRATA.size():
 		return
 	for id: String in ["crack", "grab_" + Content.STRATA[world.progress.strata + 1].boss]:
-		if sheets.has(id) or not art.characters.has(id):
+		if sheets.has(id) or not art.characters.has(id) or Model.has(id):
 			continue
 		var files := _files(art.characters[id]).map(_page)
 		for file: String in files:  # one step a frame, so that none of them is felt
@@ -3184,7 +3185,7 @@ func _grown(mutations: Array) -> Array:
 ## The cards are on the table and the world waits: loads what may grow next, so that growing it does not make the game stutter.
 func sprout_ahead(choices: Array) -> void:
 	for id: String in _grown(choices):
-		if not sheets.has(id):
+		if not sheets.has(id) and not Model.has(id):
 			for file in _files(art.characters[id]):
 				if _page(file) not in _sprouting:  # a new grave may have closed the cards before
 					ResourceLoader.load_threaded_request(_page(file))
