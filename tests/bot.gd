@@ -11,6 +11,7 @@ const DODGE_CHANCE := 0.6  # a person does not dodge everything
 const REACTION := 0.25  # seconds until a new circle on the ground is noticed at all
 
 var plays_dead := true
+var bats := true  # false: has never understood that thorns and shells can be sent back
 var dashes := true
 var explores := true  # false: heads for the Duke by the shortest way, skipping side rooms and loot
 var judged := {}
@@ -26,6 +27,11 @@ var _foe = null
 var _gap := Vector2.ZERO  # where it is stepping to
 var _flight := Vector2.ZERO  # away from what digs, and for how many more ticks before it looks again
 var _flight_left := 0
+var _since := 9.0  # when it last dropped on purpose, and for how much longer it lies
+var _dropping := 0.0
+var _struck := 9.0  # how long ago its foe struck
+var _winds := false
+var taste := Callable()  # whether it wants this relic; without one it takes whatever lies nearest. See tests/runs.gd
 var explore_until := 420.0  # seconds; then it is off to the Duke
 
 
@@ -71,6 +77,8 @@ static func look_down(world: Node2D, after := 0.0) -> void:
 
 ## Takes any of the growths on offer.
 static func pick(world: Node2D) -> void:
+	if not world.asking.is_empty():
+		world.swap(world.player.relics[world.rng.randi() % world.player.LOOPS])
 	if not world.player.choices.is_empty():
 		world.player.grow(world.player.choices[world.rng.randi() % world.player.choices.size()])
 
@@ -95,8 +103,8 @@ func step(world: Node2D) -> void:
 		and (enemy.alert or ((enemy == _foe or world.level.in_sight(player.position, enemy.position)) and _is_near(world.level, player.position, enemy.position))) and not enemy.get("buried") and enemy.get("awake") != false)
 	if threats.any(func(enemy): return enemy.alert) or (world.player.growths() < 3 and world.time < 240.0):  # nobody wakes a mini-boss by picking on it in passing
 		threats = threats.filter(func(enemy): return enemy.get("asleep") != true)
-	if world.here >= 0 and world.level.places[world.here].state == "shut":  # what is outside the fence can wait
-		threats = threats.filter(func(enemy): return enemy.position.distance_to(world.level.places[world.here].pos) < 9.0 * Level.TILE)
+	if world.here >= 0 and world.level.places[world.here].state == "shut":  # what is outside the fence can wait. The boss at the rim cannot
+		threats = threats.filter(func(enemy): return enemy == world.boss or enemy.position.distance_to(world.level.places[world.here].pos) < 9.0 * Level.TILE)
 	if _bat_shell(world) or _escape(world) or _leave_the_heap(world):
 		return
 	if plays_dead and _hide(world):
@@ -112,10 +120,49 @@ func step(world: Node2D) -> void:
 	_explore(world)
 
 
+## What a person does who knows what he carries. After step(). `style`: "spray" and "corpse" go for it on purpose.
+func play_build(world: Node2D, style := "") -> void:
+	var player = world.player
+	if not goal_name.begins_with("fight"):
+		return
+	var foe = _foe if style == "spray" and is_instance_valid(_foe) else world.boss
+	if player.worn.get("cost", 0.0) > 0.0 and is_instance_valid(foe) and (player.grew("sap") or "weeds" in player.relics or "candle" in player.relics) and player.pack_total() >= 3.0 and foe.position.distance_to(player.position) < player.spray_reach():
+		# wet is wet: a drop now and then does it, and the rest of the jar heals
+		if foe.slow_left < 0.2 or (foe.get("soaked") != null and foe.soaked < 0.5):
+			Input.action_press("spray")
+	if style == "spray" and foe == _foe and is_instance_valid(foe) and not player.worn.has("pull") and player.pack_total() > player.pack_max() * 0.55 and player.hp > player.max_hp() * 0.6 and foe.position.distance_to(player.position) < player.spray_reach():
+		Input.action_press("spray")  # from as far as it reaches, and the last half of the jar is for healing
+	if style == "corpse":
+		_drop_dead(world)
+
+
+## Drops beside whoever has just struck, never in front of a blow, lies until it looks dead and gets up again with a bang.
+func _drop_dead(world: Node2D) -> void:
+	var player = world.player
+	_since += 1.0 / 60.0
+	_struck += 1.0 / 60.0
+	if is_instance_valid(_foe):
+		if _winds and _foe.windup_left <= 0.0:
+			_struck = 0.0
+		_winds = _foe.windup_left > 0.0
+	if _dropping <= 0.0:
+		var near: Array = world.enemies.filter(func(enemy): return enemy.alert and enemy.position.distance_to(player.position) < player.WAKE_REACH * 0.9 + enemy.stats.radius)
+		if _since < 2.5 or _struck > 0.25 or not player.grew("pumpkin") or near.is_empty() or near.any(func(enemy): return enemy.windup_left > 0.0) or near.size() < 3 and player.tier("pumpkin") < 2:
+			return
+		_dropping = 1.2
+	_dropping -= 1.0 / 60.0
+	if _dropping <= 0.0 or player.looks_dead():
+		_since = 0.0
+		_dropping = 0.0
+		return
+	release_all()
+	Input.action_press("play_dead")
+
+
 ## Waits for a pumpkin shell to come down and bats it at whoever fired it, or at an iron dummy.
 func _bat_shell(world: Node2D) -> bool:
 	var player = world.player
-	for blast in world.blasts:
+	for blast in world.blasts if bats else []:
 		if not blast.has("from") or blast.pos.distance_to(player.position) > 100.0 or blast.left > 0.7:
 			continue
 		if not blast.has("noticed"):
@@ -338,7 +385,7 @@ func _rest(world: Node2D, threats: Array) -> bool:
 
 func _dodge(world: Node2D, threats: Array) -> bool:
 	var player = world.player
-	for dart in world.darts:  # bat thorns back at whoever shot them
+	for dart in world.darts if bats else []:  # bat thorns back at whoever shot them
 		var gap: float = dart.pos.distance_to(player.position)
 		if dart.owner == player or gap > 140.0 or dart.way.dot(dart.pos.direction_to(player.position)) < 0.8:
 			continue
@@ -465,6 +512,10 @@ func _choose(world: Node2D) -> Callable:
 		if rocking != null:
 			goal_name = "burst a cradle"
 			return _strike_at.bind(rocking.pos)
+	for place in level.places:  # three seals or not: the gates stay shut until it is over
+		if place.type == "ambush" and place.state == "shut":
+			goal_name = "back into the ambush"
+			return _walk.bind(_heart(level, place))
 	var pile = _closest(world, from, world.piles, 900.0 if explores or player.pack_total() < 40.0 else 0.0, func(pile): return pile.pos,
 		func(_pile): return player.pack_total() < player.pack_max() * 0.8)
 	if pile != null:
@@ -558,7 +609,7 @@ func _scoop(world: Node2D, pile: Dictionary) -> void:
 func _use(world: Node2D, thing: Dictionary, from: Vector2) -> void:
 	_walk(world, from)
 	var near: Dictionary = world.usable()
-	if _tap and not near.is_empty() and (near == thing or (near.kind == "relic" and not world.is_bound(near))):
+	if _tap and not near.is_empty() and (near == thing or (near.kind == "relic" and _wants(near, world))):
 		Input.action_press("use")
 
 
@@ -576,7 +627,7 @@ func _wants(thing: Dictionary, world: Node2D) -> bool:
 	match thing.kind:
 		"jar": return world.player.hp < world.player.max_hp() - 25.0
 		"thorns": return explores and world.player.pack_total() >= 25.0
-		"relic": return not world.is_bound(thing)
+		"relic": return not world.is_bound(thing) and (not taste.is_valid() or taste.call(world, thing))
 	return true
 
 

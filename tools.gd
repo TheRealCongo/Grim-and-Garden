@@ -20,7 +20,7 @@ const TOOLS := {
 			{"id": "flat_side", "name": "Flat Side", "seeds": 15, "text": "What you bat back goes through the first one it hits"},
 			{"id": "quick_wrist", "name": "Quick Wrist", "seeds": 30, "text": "Batting something back readies the next swing at once"}]},
 	"rake": {"place": "hand", "name": "the Rake", "verb": "rake", "seeds": 20,
-		"text": "Drags vermin and mulch to your feet. Walk at whoever is too heavy, and it drags you there. Lie down, and it lies beside you, teeth up.",
+		"text": "Drags vermin and mulch to your feet, and you to whoever is too heavy. Lies beside your corpse, teeth up.",
 		"good": "Whoever keeps their distance", "bad": "Crowds behind you",
 		"damage": 34.0, "reach": 150.0, "arc": 90.0, "every": 0.6, "push": 0.0, "late": 0.32,
 		"drag": 95.0, "springs": 1, "trap": 40.0, "trap_daze": 1.5,  # drags this far; how often it springs a nap, for how much
@@ -39,7 +39,7 @@ const TOOLS := {
 	"trowel": {"place": "hand", "name": "the Rusty Trowel", "verb": "stab", "seeds": 0, "found": "Lies in a garden nobody shows to visitors, in the first world",
 		"text": "Short and very quick. Rust gets into the blood, and every fifth stab knocks a crumb of mulch loose.",
 		"good": "One at a time, from very close", "bad": "Crowds. They hardly notice being hit",
-		"damage": 12.0, "reach": 76.0, "arc": 110.0, "every": 0.2, "push": 60.0, "late": 0.32,
+		"damage": 12.0, "reach": 85.0, "arc": 110.0, "every": 0.2, "push": 60.0, "late": 0.32,
 		"bleeds": 6.0, "bleed_time": 3.0, "crumb": 4.0, "crumb_every": 5,  # the crumb is taken from the heap they would leave
 		"steps": [
 			{"id": "lockjaw", "name": "Lockjaw", "seeds": 15, "text": "Bleeding vermin take a third longer to strike"},

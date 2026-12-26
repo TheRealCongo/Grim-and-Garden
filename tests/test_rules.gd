@@ -32,7 +32,7 @@ func _run() -> void:
 	world.hide()
 	await physics_frame
 	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
-			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _beetle, _duke, _catacombs, _barracks, _heap, _rescue, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer]:
+			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer]:
 		var asked := OS.get_cmdline_user_args()
 		if asked.is_empty() or group.get_method() in asked:
 			await group.call()
@@ -44,6 +44,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 
+const Strength := preload("res://strength.gd")
 var picks := true  # takes whatever growth is on offer
 
 
@@ -830,7 +831,7 @@ func _rotten() -> void:
 	await seconds(0.6)
 	check(grub.poison_left > 1.0 and grub.flash_left == 0.0, "poison eats at it without a flash")
 	await seconds(2.6)
-	check(near(grub.hp, 80.0, 1.5), "Festering Shovel: one hit poisons for 24 more")
+	check(near(grub.hp, 130.0 - 26.5 * (1.0 + Strength.now.venom[1]) - 24.0, 1.5), "Festering Shovel: one hit poisons for 24 more, and for a good part of itself")
 	await fresh()
 	player.mutations.assign(["comfy_rot"])
 	player.pack.bloom = 100.0
@@ -857,7 +858,7 @@ func _bloom() -> void:
 	grub = dummy("grub", Vector2(100, 0))
 	await hold("play_dead", 0.8)
 	await frames(2)
-	check(near(grub.hp, 130.0 - player.WAKE_DAMAGE * 1.04), "Pumpkin Wake: getting up explodes")
+	check(near(grub.hp, 130.0 - Strength.now.wake[1] * 1.06), "Pumpkin Wake: getting up explodes")
 	await fresh()
 	player.mutations.assign(["roots"])
 	player.hp = 50.0
@@ -883,7 +884,7 @@ func _burrow() -> void:
 	var grub = dummy("grub", Vector2(70, 0))
 	Bot.push("", Vector2.RIGHT)
 	await hold("dash", 0.3)
-	check(near(grub.hp, 100.9), "Tunnel Dash: dashing through hurts once")
+	check(near(grub.hp, 100.3), "Tunnel Dash: dashing through hurts once")
 	await fresh()
 	player.mutations.assign(["claw"])
 	check(player.shovel_time() < 0.31, "Second Claw: faster swings")
@@ -960,6 +961,20 @@ func _gates_and_walls() -> void:
 	check(world.level.tile_at(crack) == Level.FLOOR and world.secrets_found == 1, "a shovel hit opens a cracked wall")
 
 
+## Wherever a mini-boss falls, both relics can be reached for.
+func _two_spots() -> void:
+	await fresh(7, false)
+	var tight := 0
+	var least := INF
+	for tile: Vector2i in world.level._disc(Level.tile_of(world.level.places[1].pos), 60.0):
+		if world.level.tile_at(tile) == Level.FLOOR and Level.SIDES.any(func(side): return world.level.tile_at(tile + side) != Level.FLOOR):
+			var at := Level.middle(tile)
+			var two: Array[Vector2] = world._side_by_side(at)
+			tight += int(world.level.slide(at, Vector2(-40, 0), 12.0).distance_to(world.level.slide(at, Vector2(40, 0), 12.0)) < 45.0)
+			least = minf(least, two[0].distance_to(two[1]))
+	check(tight > 20 and least > 28.0, "two relics never lie on one spot: at least %.0f apart, %d places were tight" % [least, tight])
+
+
 func _choices() -> void:
 	await fresh()
 	world.offer_relics(player.position, Content.RELICS)
@@ -988,7 +1003,7 @@ func _choices() -> void:
 func _power_ups() -> void:
 	await fresh()
 	player.mutations.assign(["paws", "worm"])
-	check(near(player.shovel_damage(), 27.0) and player.max_hp() == 108.0, "every mutation adds a little damage and health")
+	check(near(player.shovel_damage(), 28.0) and player.max_hp() == 112.0, "every mutation adds a little damage and health")
 	await fresh()
 	player.relics.assign(["truffle"])
 	Bot.push("", Vector2.RIGHT)
@@ -1048,6 +1063,7 @@ func _gourd() -> void:
 	check(world.gourds.is_empty(), "the next one takes a while to ripen")
 	await fresh()
 	player.mutations.assign(["roots", "tunnel"])
+	player.tiers = {"roots": 2, "tunnel": 2}
 	player.take_relic("gourd")
 	check("moles" in player.synergies, "Rooted Burrow and the gourd wake the Skeleton Crew")
 	grub = dummy("grub", Vector2(330, 0))
@@ -1061,6 +1077,7 @@ func _gourd() -> void:
 func _synergies() -> void:
 	await fresh()
 	player.mutations.assign(["festering", "sap"])
+	player.tiers = {"festering": 2, "sap": 2}
 	player._match_synergies()
 	player.pack.bloom = 50.0
 	var grub = dummy("grub", Vector2(150, 0))
@@ -1070,8 +1087,19 @@ func _synergies() -> void:
 	grub.poison_left = 6.0
 	player._spray(0.01)
 	check(grub.poison_left > 5.5, "and cuts nothing short that the shovel began")
+	var seeps := []
+	for wet in [0.0, 1.0]:
+		grub.slow_left = wet
+		grub.venom = 0.0
+		grub.poison_left = 1.0
+		grub.poison = 10.0
+		var before: float = grub.hp
+		grub._tick(0.1)
+		seeps.append(before - grub.hp)
+	check(near(seeps[0], 1.0, 0.01) and near(seeps[1], Strength.now.wet_venom, 0.01), "poison does more to whoever is wet %s" % [seeps])
 	await fresh()
 	player.mutations.assign(["roots", "tunnel"])
+	player.tiers = {"roots": 2, "tunnel": 2}
 	player._match_synergies()
 	Input.action_press("play_dead")
 	await seconds(0.6)
@@ -1081,9 +1109,16 @@ func _synergies() -> void:
 	await fresh()
 	player.mutations.assign(["spore_burst"])
 	player.take_relic("truffle")
-	check(player.synergies == ["splinter"], "a relic and a mutation can pair up too")
+	check(player.synergies.is_empty(), "a growth that has only just sprouted joins in with nobody")
+	player.grow("spore_burst")
+	check(player.synergies == ["splinter"], "but from its second tier on, with a relic too")
+	player.grow("comfy_rot")
+	check(player.synergies == ["splinter"], "whatever else grows")
+	player.take_relic("nail", "truffle")
+	check(player.synergies.is_empty() and player.relics == ["nail"], "and the pair ends with its half")
 	await fresh()
 	player.mutations.assign(["spore_burst", "pumpkin"])
+	player.tiers = {"spore_burst": 2, "pumpkin": 2}
 	player._match_synergies()
 	await hold("play_dead", 0.8)
 	await frames(2)
@@ -1257,7 +1292,7 @@ func _repairs() -> void:
 	await seconds(0.6)
 	check(beside.burn_left > 1.0 and beside.flash_left == 0.0, "it burns without a flash")
 	await seconds(2.6)
-	check(near(beside.hp, 130.0 - 45.0, 1.5) and grub.burn_left <= 0.0, "15 a second, three seconds long (%.1f)" % beside.hp)
+	check(near(beside.hp, 130.0 - 3.0 * Strength.now.burn, 1.5) and grub.burn_left <= 0.0, "30 a second, three seconds long (%.1f)" % beside.hp)
 	# --- growths
 	for times in [1, 3]:
 		await fresh()
@@ -1337,13 +1372,13 @@ func _pairs() -> void:
 	for times in [1, 2, 3]:
 		await fresh()
 		player.mutations.assign(["festering", "sap"])
-		player.tiers = {"festering": times}
+		player.tiers = {"festering": times, "sap": 2}
 		player._match_synergies()
 		player.pack.bloom = 50.0
 		var grub = dummy("grub", Vector2(150, 0))
 		Bot.push("aim_", Vector2.RIGHT)
 		await hold("spray", 0.1)
-		check(grub.poison == [8.0, 14.0, 20.0][times - 1] and grub.poison_left > [2.8, 2.8, 5.8][times - 1], "Fermented Sap, tier %d: the spray poisons as the shovel does" % times)
+		check(grub.poison_left == 0.0 if times == 1 else grub.poison == [8.0, 14.0, 20.0][times - 1] and grub.poison_left > [2.8, 2.8, 5.8][times - 1], "Fermented Sap, tier %d: the spray poisons as the shovel does, from the second on" % times)
 	for bag: Array in [[], ["pack"]]:
 		world.progress.bought = {"satchel": 2}
 		await fresh()
@@ -1374,7 +1409,7 @@ func _pairs() -> void:
 			await physics_frame
 		Bot.release_all()
 		var each: float = (1e6 - post.hp) / 10.0
-		check(each > 30.0 and each < 110.0, "twitching, tier %d: %.0f a second" % [times, each])
+		check(each > 30.0 and each < 102.0 * player.power(), "twitching, tier %d: %.0f a second (at most %.0f)" % [times, each, 102.0 * player.power()])
 		await fresh()
 		player.mutations.assign(["tunnel", "paws"])
 		player.tiers = {"tunnel": times, "paws": times}
@@ -1390,7 +1425,7 @@ func _pairs() -> void:
 			await physics_frame
 		Bot.release_all()
 		each = (1e6 - post.hp) / 10.0
-		check(each > 30.0 and each < 180.0, "dashing, tier %d: %.0f a second" % [times, each])
+		check(each > 30.0 and each < 155.0 * player.power(), "dashing, tier %d: %.0f a second" % [times, each])
 	# without any relic getting up is as strong as ever, and so is the first dash through somebody
 	await fresh()
 	player.mutations.assign(["pumpkin"])
@@ -1398,7 +1433,7 @@ func _pairs() -> void:
 	for i in 2:
 		await hold("play_dead", 0.55)
 		await seconds(0.36)
-	check(near(stump.hp, 130.0 - 2.0 * 41.6, 0.2), "Pumpkin Wake: twice in a row at an honest pace is twice in full (%.1f)" % stump.hp)
+	check(near(stump.hp, 130.0 - 2.0 * Strength.now.wake[1] * 1.06, 0.2), "Pumpkin Wake: twice in a row at an honest pace is twice in full (%.1f)" % stump.hp)
 	await fresh()
 
 
@@ -1540,6 +1575,102 @@ func _ambush() -> void:
 	check(world.seals == 1, "with a wax seal")
 
 
+## Every number on a growth's card, measured.
+func _cards_tell_the_truth() -> void:
+	for pair: Array in [[Content.SYNERGIES.fungal_cap, "cap_cloud"], [Content.SYNERGIES.splinter, "splinter"], [Content.CURSED.candle, "burn"]]:
+		check(" %d damage a second" % roundi(Strength.now[pair[1]]) in pair[0].text, pair[0].name + " says how much")
+	check(Strength.now.wet_venom == 1.5, "half as much again")
+	var shovels := func(far: float) -> String: return "%.1f shovel lengths" % (far / Tools.TOOLS.shovel.reach)
+	for times in [1, 2, 3]:
+		var worth := {}
+		for id: String in Content.MUTATIONS:
+			await fresh()
+			player.mutations.assign([id])
+			player.tiers = {id: times}
+			var grub = dummy("grub", Vector2(70, 0))
+			grub.stats.merge({"hp": 1000.0, "steady": 0.0}, true)
+			grub.hp = 1000.0
+			var lost := func() -> float: return (1000.0 - grub.hp) / player.power()
+			match id:
+				"spore_burst":
+					world.kill(dummy("turnip", Vector2(300, 0)))
+					worth[id] = [shovels.call(world.clouds[0].radius * 2.0), world.clouds[0].dps]
+				"festering":
+					grub.set_physics_process(false)  # or the poison is at work before it is read
+					Bot.push("aim_", Vector2.RIGHT)
+					await hold("shovel", 0.02)
+					worth[id] = [100.0 * grub.venom / player.shovel_damage(), grub.poison, grub.poison_left]
+				"comfy_rot":
+					player.pack.bloom = 100.0
+					await frames(3)
+					grub.hp = 1000.0
+					await seconds(1.0)
+					worth[id] = [shovels.call(player.gas_reach()), 1000.0 - grub.hp]
+				"mold":
+					for i in times:
+						player.grace_left = 0.0
+						player.hurt(9999.0, null)
+					worth[id] = [player.hp] if player.mold_used == times and world.over == "" else [-1]
+				"thorns":
+					player.hurt(1.0, grub)
+					worth[id] = [1000.0 - grub.hp]
+				"pumpkin":
+					var reach: float = 0.0
+					for gap in range(120, 230):  # who is just reached
+						if gap <= player.WAKE_REACH * player.by_tier("pumpkin", 1.0, 1.0, 1.25, 1.5):
+							reach = gap
+					var edge: Array = [dummy("grub", Vector2(0, reach - 1.0)), dummy("grub", Vector2(0, -reach - 3.0))]
+					edge[0].position = player.position + Vector2(0, reach - 1.0 + edge[0].stats.radius)
+					edge[1].position = player.position - Vector2(0, reach + 3.0 + edge[1].stats.radius)
+					for body in edge:
+						body.hp = 1000.0
+					await hold("play_dead", 0.95)
+					await frames(2)
+					check(edge[0].hp < 1000.0 and edge[1].hp == 1000.0, "Pumpkin Wake, tier %d: reaches %d and no further" % [times, reach])
+					worth[id] = [lost.call(), shovels.call(reach)]
+				"roots":
+					player.hp = 1.0
+					player.pack.bloom = 20.0
+					player._compost(20.0)
+					worth[id] = [100.0 * ((player.hp - 1.0) / 10.0 - 1.0)]
+				"sap":
+					player.pack.bloom = 50.0
+					player._spray(1.0)
+					worth[id] = [100.0 * (player.spray_reach() / player.worn.reach - 1.0), 100.0 * (player.spray_damage() / player.power() / player.worn.damage - 1.0), 100.0 * (1.0 - (50.0 - player.pack_total()) / player.worn.cost)]
+				"paws":
+					Bot.push("", Vector2.LEFT)
+					await hold("dash", 0.01)
+					worth[id] = [player.DASH_COOLDOWN * player.by_tier("paws", 1.0, 0.6, 0.5, 0.33)]
+					check(near(player.dash_cooldown, worth[id][0], 0.05), "and that is when the dash is ready")
+				"tunnel":
+					Bot.push("", Vector2.RIGHT)
+					await hold("dash", 0.2)
+					worth[id] = [lost.call()]
+				"claw":
+					worth[id] = [100.0 * (player.held.every / player.shovel_time() - 1.0)]
+				_: worth[id] = []
+			Bot.release_all()
+			var says := Content.does(id, times)
+			for number in worth[id]:
+				var written: String = number if number is String else str(snappedf(number, 0.01)) if number < 1.0 else str(roundi(number))
+				check(RegEx.create_from_string("(^|[^0-9.])" + written.replace(".", "\\.") + "([^0-9.]|$)").search(says) != null, "%s, tier %d: the card says %s (%s)" % [id, times, written, says])
+
+
+## Each boss has at least a fifth more health than the one before, whoever starts afresh in his world and whoever falls into it, on every difficulty.
+func _boss_health() -> void:
+	for id in Ledger.DIFFICULTIES:
+		world.progress.choose(id)
+		for falls in [false, true]:
+			await fresh()
+			var bars := []
+			for nth in Content.STRATA.size():
+				world.descended = nth if falls else 0
+				bars.append(dummy(Content.STRATA[nth].boss, Vector2(400, 0)).hp)
+				check(near(bars[-1], Content.ENEMIES[Content.STRATA[nth].boss].hp * Ledger.DIFFICULTIES[id].hp * Strength.now.fall_hp[world.descended], 1.0), "what stands in content.gd is what he has")
+				check(nth == 0 or bars[nth] >= bars[nth - 1] * 1.2 - 1.0, "%s, %s: every boss has a fifth more than the last %s" % [id, "after the fall" if falls else "afresh", bars])
+	world.progress.choose("medium")
+
+
 func _tiers() -> void:
 	for id: String in Content.MUTATIONS:
 		check(Content.MUTATIONS[id].more.size() == player.TIERS - 1, id + " says what every tier does")
@@ -1552,16 +1683,11 @@ func _tiers() -> void:
 		check(now[0] > said[0] and now[1] < said[1] and now[2] > said[2] and now[3] > said[3] and now[4] > said[4], "tier %d is better than the one before" % (times + 1))
 		said = now
 	check(player.mutations.size() == 3 and player.growths() == 9 and player.tier("sap") == 3 and player.tier("roots") == 0, "growing again raises the tier")
-	check(player.mutation_cost() == player.FIRST_MUTATION + player.MUTATION_STEP * player.DEAREST, "and at some point the next one costs no more than the last")
+	check(player.mutation_cost() == 45.0 + 17.0 * 9.0 + 90.0, "each one costs more than the last, and from the tenth on much more")
 	for i in 40:
 		player._sprout()
 		check(player.choices.size() == 3 and player.choices.all(func(id): return player.tier(id) < 3), "never anything that is grown out")
 		player.choices.clear()
-	for id: String in Content.MUTATIONS:
-		while player.tier(id) < 3:
-			player.grow(id)
-	player._sprout()
-	check(player.choices.is_empty() and player.growths() == 36, "after 36 there is nothing left to grow")
 	await fresh()
 	for times in 2:
 		player.grow("mold")
@@ -1586,8 +1712,8 @@ func _threat() -> void:
 	check(world.threat == 0 and turnip.hp == hp, "two growths at their last tier: nobody minds")
 	for times in 3:
 		player.grow("thorns")
-	check(world.threat == 1 and near(turnip.hp, hp * 1.25, 0.1) and near(turnip.stats.damage, damage * 1.12, 0.1) and turnip.stats.again, "the third: they get tougher and rush twice")
-	check(near(dummy("turnip", Vector2(-400, 0)).stats.hp, hp * 1.25, 0.1), "whoever comes later is as tough")
+	check(world.threat == 1 and near(turnip.hp, hp * 1.05, 0.1) and near(turnip.stats.damage, damage * 1.03, 0.1) and turnip.stats.again, "the third: they get tougher and rush twice")
+	check(near(dummy("turnip", Vector2(-400, 0)).stats.hp, hp * 1.05, 0.1), "whoever comes later is as tough")
 	var needler = dummy("needler", Vector2(300, 100))
 	needler.last_known = player.position
 	needler._attack()
@@ -1595,7 +1721,7 @@ func _threat() -> void:
 	var grub = dummy("grub", Vector2(200, 100))
 	grub._attack()
 	check(world.blasts.size() == 1, "and the ground cracks a second time")
-	for id in ["paws", "claw", "worm"]:
+	for id in ["mold", "claw", "worm"]:
 		for times in 3:
 			player.grow(id)
 	check(world.threat == 2, "six: the next step")
@@ -1605,6 +1731,126 @@ func _threat() -> void:
 	check(large > 3 and large < 25, "some are overgrown: %d of 60" % large)
 	await fresh()
 	check(world.threat == 0, "a new grave is quiet again")
+
+
+## One growth to each place, six relics, pairs worked out afresh, and the same offers for everybody in a Daily Grave.
+func _limits() -> void:
+	for id: String in Content.MUTATIONS:
+		check(Content.PLACES.has(Content.MUTATIONS[id].place), id + " has its place")
+	check(Content.places() == 7, "seven of the eight have something to grow by now")
+	await fresh()
+	for times in 3:
+		player.grow("thorns")
+	player.grow("claw")
+	var had := [player.max_hp(), player.power(), player.growths(), player.mutation_cost()]
+	check(player.next_tier("pumpkin") == 3 and player.in_place_of("pumpkin") == "thorns" and player.in_place_of("thorns") == "", "it would take the place of the Thorns, and their tier")
+	player.grow("pumpkin")
+	check(player.mutations == ["pumpkin", "claw"] and player.tier("pumpkin") == 3 and player.tier("thorns") == 0, "and so it does")
+	check(had == [player.max_hp(), player.power(), player.growths(), player.mutation_cost()], "nothing is lost by it, and the next one costs the same")
+	player.grow("festering")
+	check(player.tier("festering") == 1 and not player.grew("claw"), "a first tier stays a first tier")
+	player._sprout()
+	player.grow("")
+	check(player.choices.is_empty() and player.mutations == ["pumpkin", "festering"], "he may leave all three")
+
+	# --- a full body
+	await fresh()
+	for id in ["worm", "thorns", "spore_burst", "mold", "claw", "paws", "roots"]:
+		for times in 3:
+			player.grow(id)
+	check(player.growths() == 21 and player.mutation_cost() == 200.0 and world.threat == 2, "seven times three is everything, and a change costs 200")
+	player.mold_used = 3
+	for i in 40:
+		player._sprout()
+		check(player.choices.size() == 3 and player.choices.all(func(id): return not player.grew(id)), "then only something else is on offer")
+		player.choices.clear()
+	player.grow("comfy_rot")
+	for i in 40:
+		player._sprout()
+		check("mold" not in player.choices, "and no mold that is used up")
+		player.choices.clear()
+
+	# --- pairs come and go
+	await fresh()
+	for id in ["spore_burst", "pumpkin", "spore_burst"]:
+		player.grow(id)
+	check(player.synergies.is_empty(), "a tier 1 joins in with nobody")
+	player.grow("pumpkin")
+	check(player.synergies == ["fungal_cap"], "at tier 2 it does")
+	var then := {"spore_burst": 2, "thorns": 2}
+	check(player.changes(then, []) == "Ends Fungal Cap" and player.changes(player.grown(), ["truffle"]) == "Wakes Splinter Truffles", "and a card can say so before")
+	player.grow("thorns")
+	check(player.synergies.is_empty(), "the pair ends when half of it goes")
+
+	# --- the belt
+	picks = false  # nobody answers for him
+	await fresh()
+	var seeds: int = world.progress.seeds
+	var held: Array = ["nail", "jar_lid", "pack", "spats", "button", "wick"]
+	for id: String in held:
+		player.take_relic(id)
+	player.pack.bloom = player.pack_max()
+	player.hp = player.max_hp()
+	world.offer_relics(player.position, Content.RELICS)
+	await frames(2)
+	var wanted: String = world.usable().id
+	await hold("use", 0.05)
+	check(world.asking.get("id") == wanted and player.relics == held and world.things.size() == 2, "the seventh relic asks first")
+	world.swap("")
+	check(world.asking.is_empty() and player.relics == held and world.things.size() == 2, "he may leave it where it lies")
+	await hold("use", 0.05)
+	world.swap("jar_lid")
+	check(player.relics.size() == 6 and wanted in player.relics and "jar_lid" not in player.relics and world.things.is_empty(), "or one goes back for it")
+	check(player.hp <= player.max_hp(), "and its health with it")
+	check(world.progress.seeds == seeds and world.piles.is_empty(), "neither what he left nor what went back pays anything")
+	player.take_relic("salts", "pack")
+	check(near(player.pack_total(), player.pack_max(), 0.01), "without Deep Pockets the jar holds no more than it can")
+	world.things.append({"kind": "relic", "id": "nail", "pos": player.position, "group": 999, "cursed": false, "place": -1})
+	await frames(2)
+	await hold("use", 0.05)
+	check(world.asking.is_empty() and world.things.is_empty() and world.progress.seeds == seeds and world.piles.any(func(pile): return near(pile.amount, world.SPARE, 0.01)), "one he has already crumbles into mulch, with a full belt too, and asks nothing")
+	world.piles.clear()
+	player.dandelion_used = true
+	for i in 60:
+		world.offer_relics(player.position, Content.RELICS)
+		check(world.things.all(func(thing): return thing.id != "dandelion"), "no second dandelion in one run")
+		world.things.clear()
+
+	# --- its seal is earned whether he takes the relic or not
+	var room := await _enter("vigil")
+	var seals: int = world.seals
+	for id: String in held:
+		player.take_relic(id)
+	player.position = room.pos
+	world.things.assign([{"kind": "relic", "id": "gloves", "pos": player.position, "group": 998, "cursed": false, "place": world.level.places.find(room)}])
+	await frames(2)
+	await hold("use", 0.05)
+	check(room.state == "done" and world.seals == seals + 1 and world.asking.get("id") == "gloves", "a mini dungeon is done although his belt is full")
+	world.swap("")
+	await hold("use", 0.05)
+	check(world.seals == seals + 1, "but only once")
+	world.swap("")
+
+	picks = true
+
+	# --- everybody in a Daily Grave
+	var seen := []
+	for i in 2:
+		await fresh()
+		world.daily = "2026-12-24"
+		for j in i * 7:  # whatever else the dice have decided
+			world.rng.randi()
+		player.composted = {"rotten": 9.0, "bloom": 5.0, "burrow": 1.0}
+		player._sprout()
+		var first: Array = player.choices.duplicate()
+		player.grow(first[0])
+		player.composted = {"rotten": 9.0, "bloom": 5.0, "burrow": 1.0}
+		player._sprout()
+		world.offer_relics(player.position, Content.RELICS)
+		seen.append([first, player.choices.duplicate(), world.things.map(func(thing): return thing.id)])
+		player.choices.clear()
+		world.daily = ""
+	check(seen[0] == seen[1], "the same offers for whoever has done the same: %s" % [seen[0]])
 
 
 func _guards() -> void:
@@ -2013,7 +2259,7 @@ func _catacombs() -> void:
 	check(widow.awake and room.state == "shut", "the Widow wakes")
 	var before: float = widow.hp
 	widow.hurt(100.0, Vector2.ZERO)
-	check(near(widow.hp, before - 100.0 * widow.VEIL), "her veil stops most of a blow")
+	check(near(widow.hp, before - 100.0 * Strength.now.veil), "her veil stops most of a blow")
 	widow.pierce()
 	before = widow.hp
 	widow.hurt(100.0, Vector2.ZERO)
@@ -2210,7 +2456,7 @@ func _barracks() -> void:
 	check(morell.awake and room.state == "shut", "the General wakes")
 	var before: float = morell.hp
 	morell.hurt(100.0, Vector2.ZERO)
-	check(near(morell.hp, before - 100.0 * morell.CAP), "his cap stops most of a blow")
+	check(near(morell.hp, before - 100.0 * morell.Strength.now.cap), "his cap stops most of a blow")
 	world._boom(morell.position, 100.0, 0.0, world.SHELL_DAZE, true)
 	before = morell.hp
 	morell.hurt(100.0, Vector2.ZERO)
@@ -2869,7 +3115,7 @@ func _descent() -> void:
 	check(world.over == "" and world.strata.boss == "widow" and world.player == player and world.descended == 1, "the same undertaker lands in the next strata")
 	check("thorns" in player.mutations and "gloves" in player.relics and player.pack_total() == mulch and player.hp >= player.max_hp() * 0.5, "with everything carried, and at least half the health")
 	check(world.boss.kind == "widow" and world.level.places.size() >= 8 and world.remains.is_empty() and world.descent == 0.0, "in a whole new world")
-	check(near(world.boss.hp, Content.ENEMIES.widow.hp * world.FALL_TOUGH[1], 1.0), "where the vermin are tougher than for someone who starts there")
+	check(near(world.boss.hp, Content.ENEMIES.widow.hp * 1.2, 1.0) and near(dummy("briarling", Vector2(400, 0)).stats.hp, 50.0 * 1.2 * 1.6, 0.1), "where the vermin are tougher than for someone who starts there")
 	await seconds(0.5)
 	check(world.over == "" and world.here == 0 and not world.level.blocked(player.position, 10.0), "that starts like any other")
 	player.hp = 1.0

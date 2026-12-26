@@ -345,8 +345,8 @@ func _draw_tabs() -> void:
 ## A table of everything there is to have, each kind under its heading.
 func _fill_carry() -> void:
 	var found: Array = Content.RELICS.keys() + Content.CURSED.keys()
-	_add_cells("Grown on you", Content.MUTATIONS.keys(), Vector2(LEFT, 192), player.mutations)
-	_add_cells("Found", found, Vector2(LEFT, 262), player.relics)
+	_add_cells("Grown on you", Content.MUTATIONS.keys(), Vector2(LEFT, 192), player.mutations, Content.places())
+	_add_cells("On your belt", found, Vector2(LEFT, 262), player.relics, player.LOOPS)
 	_add_cells("Two that work together", Content.SYNERGIES.keys(), Vector2(LEFT + 7 * CELL, 332), player.synergies)
 	_add_cells("From the potting bench", player.world.progress.UPGRADES.keys(), Vector2(LEFT, 402), [])
 	for cell in cells.slice(0, Content.MUTATIONS.size()):
@@ -357,8 +357,8 @@ func _fill_carry() -> void:
 		cell.most = player.world.progress.UPGRADES[cell.id].levels
 
 
-func _add_cells(heading: String, ids: Array, at: Vector2, have: Array) -> void:
-	_headings.append([heading, cells.size(), cells.size() + ids.size(), at])
+func _add_cells(heading: String, ids: Array, at: Vector2, have: Array, most := ids.size()) -> void:
+	_headings.append([heading, cells.size(), cells.size() + ids.size(), at, most])
 	for i in ids.size():
 		var row := i / 12
 		var cell := Cell.new(ids[i], Rect2(at + Vector2(i % 12 * CELL, row * 70.0), Vector2(CELL, CELL)))
@@ -373,7 +373,7 @@ func _draw_carry() -> void:
 		for cell in cells.slice(heading[1], heading[2]):
 			mine += 1 if cell.count > 0 else 0
 		Ink.write(self, heading[0], heading[3] + Vector2(4, -6), 18, Ink.BLOOD)
-		Ink.write(self, "%d of %d" % [mine, heading[2] - heading[1]], heading[3] + Vector2(14 + Ink.width(heading[0], 18), -6), 16, Color(Ink.INK, 0.9))
+		Ink.write(self, "%d of %d" % [mine, heading[4]], heading[3] + Vector2(14 + Ink.width(heading[0], 18), -6), 16, Color(Ink.INK, 0.9))
 	draw_polyline(PackedVector2Array([Vector2(LEFT + 4, 461), Vector2(MIDDLE - 60, 459), Vector2(LEFT + WIDE - 8, 462)]), Color(Ink.INK, 0.4), 1.5, true)
 	var chosen := get_viewport().gui_get_focus_owner()
 	if chosen not in cells:
@@ -393,12 +393,12 @@ func _about(cell: Cell) -> Array:
 	var id := cell.id
 	if Content.MUTATIONS.has(id):
 		var grown: Dictionary = Content.MUTATIONS[id]
-		var does: String = grown.text if cell.count < 2 else grown.more[cell.count - 2]
-		var next := "Not grown yet. Compost mostly %s mulch for it." % grown.family if cell.count == 0 else "Tier 3 of 3. It cannot grow any further." if cell.count == cell.most else "Tier %d of 3. Next: %s." % [cell.count, grown.more[cell.count - 1]]
-		return [grown.name, _sentence(does), next]
+		var old: String = player.in_place_of(id)
+		var next := "Not grown yet. Compost mostly %s mulch for it.%s" % [grown.family, "" if old == "" else " It would take the place of %s." % Content.MUTATIONS[old].name] if cell.count == 0 else "Tier 3 of 3. It cannot grow any further." if cell.count == cell.most else "Tier %d of 3. Next: %s." % [cell.count, grown.more[cell.count - 1]]
+		return ["%s, %s" % [grown.name, Content.PLACES[grown.place].to_lower()], _sentence(Content.does(id, cell.count)), next]
 	if Content.SYNERGIES.has(id):
 		var both: Dictionary = Content.SYNERGIES[id]
-		var needs: Array = both.needs.map(func(need): return Content.MUTATIONS.get(need, Content.RELICS.get(need)).name + (" (have it)" if need in player.mutations or need in player.relics else ""))
+		var needs: Array = both.needs.map(func(need): return Content.MUTATIONS.get(need, Content.RELICS.get(need)).name + (" (have it)" if need in player.relics or player.tier(need) >= player.JOINS_IN else " (at tier 2)" if Content.MUTATIONS.has(need) else ""))
 		return [both.name, _sentence(both.text), "At work, because you have " + " and ".join(both.needs.map(func(need): return Content.MUTATIONS.get(need, Content.RELICS.get(need)).name)) + "." if cell.count > 0 else "Needs " + " and ".join(needs) + "."]
 	if player.world.progress.UPGRADES.has(id):
 		var ware: Dictionary = player.world.progress.UPGRADES[id]

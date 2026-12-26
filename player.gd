@@ -2,6 +2,7 @@ extends Node2D
 ## The undertaker: shovel, dash, scoop, spray and play dead, all fed by one compost pack. What he holds and what he has on his
 ## back may be another tool out of the shed: its numbers are in tools.gd.
 
+const Strength := preload("res://strength.gd")
 const Content := preload("res://content.gd")
 const Level := preload("res://level.gd")
 const View := preload("res://view.gd")
@@ -57,23 +58,17 @@ const RISE_TIME := 0.35
 const COMPOST_RATE := 24.0  # mulch per second
 const CHOICES := 3  # growths to pick from when the root is full
 const HEAL_PER_MULCH := 0.5
-const FIRST_MUTATION := 45.0  # mulch; each one after costs more
-const MUTATION_STEP := 20.0
-const DEAREST := 6  # after this many the next one costs no more than the one before
 const TIERS := 3  # how often the same thing can grow on you
+const JOINS_IN := 2  # from this tier on a growth works together with others
+const LOOPS := 6  # on his belt, one for each relic
 
 const THORN_DAMAGE := 22.0
 const THORN_REST := 1.0  # between two pricks for whoever lies on a corpse
 const THORN_TOUCH := 14.0  # as good as touching
 const WORM_REACH := 450.0  # how far the worms go for mulch
 const WORM_SPEED := 260.0
-const WAKE_DAMAGE := 40.0
 const WAKE_REACH := 135.0
 const MOLD_HP := 35.0
-const GROWTH_POWER := 0.04  # every mutation, whatever it is, adds this share of damage
-const GROWTH_HP := 4.0  # and this much health
-const AGAIN := 0.5  # share of both for growing a second and a third time
-const BRITTLE := 1.6
 
 const SPREE_TIME := 3.0
 const SPREE_MOST := 5  # kills in a row that heal more each time
@@ -100,6 +95,7 @@ var mold_used := 0  # killing blows survived
 var dandelion_used := false
 var seed_left := 0.0  # above 0: a drifting dandelion seed looking for soil
 var synergies: Array[String] = []
+var offers := 0  # how often something wanted out
 var brimful := false  # it was full, and has not been emptied by much since
 var bloated := false  # brimful, and suffering from it
 var lying := false
@@ -202,11 +198,11 @@ func bench(id: String) -> float:
 
 
 func power() -> float:
-	return 1.0 + GROWTH_POWER * (mutations.size() + AGAIN * _regrown()) + bench("blade") / 100.0
+	return 1.0 + Strength.now.power * mutations.size() + Strength.now.power_more * _regrown() + bench("blade") / 100.0
 
 
 func max_hp() -> float:
-	return BASE_HP + GROWTH_HP * (mutations.size() + AGAIN * _regrown()) + bench("coat") + (30.0 if "jar_lid" in relics else 0.0) - (35.0 if "tooth" in relics else 0.0)
+	return BASE_HP + Strength.now.health * mutations.size() + Strength.now.health_more * _regrown() + bench("coat") + (30.0 if "jar_lid" in relics else 0.0) - (35.0 if "tooth" in relics else 0.0)
 
 
 func pack_max() -> float:
@@ -218,7 +214,7 @@ func pack_total() -> float:
 
 
 func mutation_cost() -> float:
-	return FIRST_MUTATION + MUTATION_STEP * mini(growths(), DEAREST)
+	return Strength.now.full if growths() == TIERS * Content.places() else Strength.now.first + Strength.now.step * growths() + Strength.now.dear * maxi(growths() - Strength.now.dear_from, 0)
 
 
 ## True while sighted enemies take you for a corpse.
@@ -239,20 +235,55 @@ func mourn() -> void:
 	heal(2.0 * _spree)
 
 
-func take_relic(id: String) -> void:
+## `instead`: which one goes back into the ground for it.
+func take_relic(id: String, instead := "") -> void:
+	relics.erase(instead)
 	relics.append(id)
 	Ledger.add("relics")
 	hp = minf(hp + (30.0 if id == "jar_lid" else 0.0), max_hp())
 	var info: Dictionary = Content.CURSED.get(id, Content.RELICS.get(id))
+	spend(maxf(pack_total() - pack_max(), 0.0))
 	tell("%s: %s" % [info.name, info.text])
 	_match_synergies()
 
 
+## Everything on him with its tier.
+func grown() -> Dictionary:
+	var tier_of := {}
+	for id in mutations:
+		tier_of[id] = tier(id)
+	return tier_of
+
+
+## What sits where this would grow, or "".
+func in_place_of(id: String) -> String:
+	for other in mutations:
+		if other != id and Content.MUTATIONS[other].place == Content.MUTATIONS[id].place:
+			return other
+	return ""
+
+
+## Which pairs work, with these growths and their tiers and these relics.
+static func pairs(growing: Dictionary, held: Array) -> Array:
+	return Content.SYNERGIES.keys().filter(func(id): return Content.SYNERGIES[id].needs.all(func(need): return need in held or growing.get(need, 0) >= JOINS_IN))
+
+
+## The same as a line for a card: what that would wake and what it would end.
+func changes(growing: Dictionary, held: Array) -> String:
+	var then := pairs(growing, held)
+	var says := []
+	for id: String in Content.SYNERGIES:
+		if (id in then) != (id in synergies):
+			says.append(("Wakes " if id in then else "Ends ") + Content.SYNERGIES[id].name)
+	return ". ".join(says)
+
+
 func _match_synergies() -> void:
-	for id in Content.SYNERGIES:
-		if id not in synergies and Content.SYNERGIES[id].needs.all(func(need): return need in mutations or need in relics):
-			synergies.append(id)
+	var now := pairs(grown(), relics)
+	for id: String in now:
+		if id not in synergies:
 			tell("%s! %s" % [Content.SYNERGIES[id].name, Content.SYNERGIES[id].text])
+	synergies.assign(now)
 
 
 func tell(text: String) -> void:
@@ -392,15 +423,15 @@ func _holds(action: String) -> bool:
 
 func _get_up() -> void:
 	if looks_dead() and grew("pumpkin"):
-		var gathered := clampf(_woken / TWITCH, 0.2, 1.0)
+		var gathered := pow(clampf(_woken / TWITCH, 0.2, 1.0), 1.7)  # at half the pace not half as strong but less, or twitching would beat the shovel
 		_woken = 0.0
 		world.shake = maxf(world.shake, 8.0)
 		glow = 0.4
 		for enemy in world.enemies.duplicate():
 			if enemy.position.distance_to(position) <= WAKE_REACH * by_tier("pumpkin", 1.0, 1.0, 1.25, 1.5) + enemy.stats.radius:
-				enemy.hurt(WAKE_DAMAGE * by_tier("pumpkin", 1.0, 1.0, 1.5, 2.0) * gathered * power(), position.direction_to(enemy.position) * 400.0)
+				enemy.hurt(Strength.now.wake[tier("pumpkin")] * gathered * power(), position.direction_to(enemy.position) * 400.0)
 		if "fungal_cap" in synergies:
-			world.clouds.append({"pos": position, "radius": WAKE_REACH, "left": 2.5, "dps": 26.0, "hurts": "vermin"})
+			world.clouds.append({"pos": position, "radius": WAKE_REACH, "left": 2.5, "dps": Strength.now.cap_cloud, "hurts": "vermin"})
 	if held.has("rise") and still_time >= held.rise:
 		risen_left = held.rise_time
 	lying = false
@@ -547,13 +578,13 @@ func shovel_damage() -> float:
 	return _sharpened(held.damage)
 
 
-## Whatever makes the shovel hit harder does the same for every other tool in his hand.
-func _sharpened(harm: float) -> float:
-	return harm * (1.0 + (0.25 if "nail" in relics else 0.0) + (0.6 if "tooth" in relics else 0.0)) * power()
+## Whatever makes the shovel hit harder does the same for every other tool in his hand. All of it goes into one sum.
+func _sharpened(harm: float, brittle := false) -> float:
+	return harm * (power() + (Strength.now.nail if "nail" in relics else 0.0) + (Strength.now.tooth if "tooth" in relics else 0.0) + (Strength.now.weeds if brittle else 0.0))
 
 
 func shovel_time() -> float:
-	return held.every * by_tier("claw", 1.0, 0.72, 0.6, 0.5) / (0.9 if "hourglass" in relics else 1.0)
+	return held.every * Strength.now.claw[tier("claw")] / (0.9 if "hourglass" in relics else 1.0)
 
 
 ## With the mouse he turns to the pointer first, unless you would rather have him swing the way he walks.
@@ -576,14 +607,15 @@ func _swing_shovel() -> void:
 		if _in_cone(facing, enemy.position, enemy.stats.radius, reach, arc):
 			if grew("festering"):
 				_poison(enemy)
-			var brittle: float = BRITTLE if "weeds" in relics and enemy.soaked >= SOAKED else 1.0
-			var blow := shovel_damage() * harm
+			var brittle: bool = "weeds" in relics and enemy.soaked >= SOAKED
+			var blow := _sharpened(held.damage * harm, brittle)
 			if held.has("handle") and enemy.position.distance_to(position) - enemy.stats.radius < held.handle:
-				blow = _sharpened(held.handle_damage)
+				blow = _sharpened(held.handle_damage, brittle)
 			if held.has("crumb") and landed == 0:
 				_knock_loose(enemy)
 			landed += 1
-			enemy.hurt(blow * brittle, position.direction_to(enemy.position) * maxf(held.push, 1.0), true)
+			enemy.venom += blow * Strength.now.venom[tier("festering")]
+			enemy.hurt(blow, position.direction_to(enemy.position) * maxf(held.push, 1.0), true)
 			felled += int(enemy.hp <= 0.0)
 			if held.has("drag") and not enemy.get("asleep"):
 				if enemy.stands_firm():
@@ -705,7 +737,7 @@ func spray_reach() -> float:
 func _spray(delta: float) -> void:
 	spraying = true
 	_look(aim)
-	spend(worn.cost * delta)
+	spend(worn.cost * Strength.now.sap_cost[tier("sap")] * delta)
 	var damage := spray_damage()
 	for enemy in world.enemies.duplicate():
 		if _in_cone(aim, enemy.position, enemy.stats.radius, spray_reach(), spray_arc()):
@@ -717,7 +749,7 @@ func _spray(delta: float) -> void:
 
 ## A second of spray, or one thing out of Old Wheezer.
 func spray_damage() -> float:
-	return worn.damage * (1.0 + by_tier("sap", 0.0, 0.4, 0.7, 1.0)) * power()
+	return worn.damage * (1.0 + Strength.now.sap[tier("sap")]) * power()
 
 
 ## What so many seconds of spray do besides hurting.
@@ -870,27 +902,45 @@ func _compost(mulch: float) -> void:
 
 
 ## Offers three growths, new ones or the next tier of what you have: two from the family you composted most of and one from the next.
-## Where a family is used up, the others fill in.
+## Where a family is used up, the others fill in. Where something sits already, the new one would take its place.
 func _sprout() -> void:
+	offers += 1
+	var dice: RandomNumberGenerator = world.dice("growth %d" % offers)
 	var families := composted.keys()
 	families.sort_custom(func(a, b): return composted[a] > composted[b])
 	composted = {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
-	var left := families.map(func(family): return Content.MUTATIONS.keys().filter(func(id): return Content.MUTATIONS[id].family == family and tier(id) < TIERS))
+	var left := families.map(func(family): return Content.MUTATIONS.keys().filter(func(id): return Content.MUTATIONS[id].family == family and tier(id) < TIERS and (id != "mold" or mold_used < next_tier(id))))
 	for from: int in [0, 0, 1, 2, 0, 1, 2, 0, 1, 1, 2, 2]:
 		if choices.size() < CHOICES and not left[from].is_empty():
-			choices.append(left[from].pop_at(world.rng.randi() % left[from].size()))
+			choices.append(left[from].pop_at(dice.randi() % left[from].size()))
 
 
+## A newcomer keeps the tier of what was there.
+func next_tier(id: String) -> int:
+	var old := in_place_of(id)
+	return tier(id) + 1 if old == "" else tier(old)
+
+
+## "" for none of the three.
 func grow(id: String) -> void:
 	choices.clear()
+	if id == "":
+		return
 	var info: Dictionary = Content.MUTATIONS[id]
-	if grew(id):
-		tiers[id] = tier(id) + 1
-		tell("%s, tier %d: %s" % [info.name, tiers[id], info.more[tiers[id] - 2]])
-		world.stir()
+	var old := in_place_of(id)
+	var to := next_tier(id)
+	if old != "":
+		mutations[mutations.find(old)] = id
+		tiers.erase(old)
+		tell("%s instead of %s: %s" % [info.name, Content.MUTATIONS[old].name, Content.does(id, to)])
+	elif grew(id):
+		tell("%s, tier %d: %s" % [info.name, to, Content.does(id, to)])
 	else:
 		mutations.append(id)
 		tell("You sprout %s: %s" % [info.name, info.text])
+	if to > 1:
+		tiers[id] = to
+	world.stir()
 	_match_synergies()
 
 

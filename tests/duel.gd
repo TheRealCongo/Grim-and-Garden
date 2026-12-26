@@ -52,10 +52,7 @@ func _run() -> void:
 		world.start(int(words[0]) + fight)
 		if "fallen" in words:  # start() has just forgotten it
 			world.descended = strata
-			var stats: Dictionary = Content.ENEMIES[world.strata.boss]
-			world.boss.stats.damage = stats.damage * world.toughness()
-			world.boss.stats.hp = stats.hp * world.toughness()
-			world.boss.hp = world.boss.stats.hp
+			world.boss.setup(world.strata.boss, world)
 		var player = world.player
 		for pair in [[Content.MUTATIONS.keys(), player.mutations, int(words[4])], [Content.RELICS.keys() + Content.CURSED.keys(), player.relics, int(words[5])]]:
 			for i in mini(pair[2], pair[0].size()):

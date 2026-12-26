@@ -1,0 +1,157 @@
+extends SceneTree
+## One whole run, from world 1 as far as he gets, by somebody who picks sensibly, any card or always the worst one. tests/runs.py starts it and does the sums.
+##   godot --headless --fixed-fps 60 --disable-render-loop --path . -s tests/runs.gd -- <file with the job as JSON>
+## Job: {"seed": 1, "kind": "typical", "bench": 200, "style": "", "taste": {growths}, "relics": {what a relic is worth}, "tools": ["rake1"], "change": {...numbers of strength.gd...}}
+
+const Bot := preload("res://tests/bot.gd")
+const Content := preload("res://content.gd")
+const Strength := preload("res://strength.gd")
+const LONGEST := 1500.0  # seconds in one world
+const AGAIN := 0.7  # the next tier of a growth is worth so much of the first
+
+var job: Dictionary
+var kills := []  # of ordinary vermin: [kind, blows, seconds from the first hurt to the death, when in this world]
+var _seen := {}  # enemy: {hp, first, blows}
+var _cooldown := 0.0
+var _swung := false
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	job = JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0]))
+	Strength.now = Strength.NUMBERS.duplicate(true)
+	Strength.now.merge(job.get("change", {}), true)
+	var world = Bot.open(self)
+	world.hide()
+	world.get_node("HudLayer").hide()
+	await physics_frame
+	spend(world.progress, int(job.bench))
+	Bot.shed(world, job.get("tools", []))
+	world.progress.strata = 0
+	world.start(int(job.seed) * 10)
+	var worlds := []
+	var begun := Time.get_ticks_msec()
+	while true:
+		var bot := Bot.new()
+		bot.taste = _wants
+		var time := 0.0
+		var player = world.player
+		var line := {}
+		kills = []
+		_seen = {}
+		while world.over == "" and time < LONGEST:
+			_choose(world)
+			bot.step(world)
+			bot.play_build(world, job.get("style", ""))
+			await physics_frame
+			time += 1.0 / 60.0
+			_count_blows(world, time)
+			if line.is_empty() and is_instance_valid(world.boss) and world.boss.awake:
+				line = _state(player, time)
+		if world.over == "":  # so that a bot who cannot get on is not taken for a loser
+			var places: Array = range(world.level.places.size()).filter(func(i): return world.level.places[i].get("state", "") != "done").map(func(i): return [i, world.level.places[i].type, world.level.places[i].state])
+			print("STUCK ", {"goal": bot.goal_name, "foe": [bot._foe.kind, bot._foe.position, bot._foe.hp, bot._foe.title, bot._foe.get("mode")] if is_instance_valid(bot._foe) else [], "at": player.position, "heading": bot.heading, "here": world.here, "seals": world.seals, "relics": player.relics, "places": places, "things": world.things.map(func(thing): return [thing.kind, thing.get("id", ""), thing.pos]), "near": world.enemies.filter(func(enemy): return enemy.position.distance_to(player.position) < 700.0).map(func(enemy): return [enemy.kind, enemy.position, enemy.alert, enemy.hp])})
+		worlds.append({"boss": line, "end": _state(player, time), "over": world.over, "by": player.killer if world.over == "lost" else "", "kills": kills})
+		if world.over != "descended":
+			break
+		world.progress.strata += 1  # as go_down() does, but with dice that can be thrown again
+		world.start(int(job.seed) * 10 + world.progress.strata, false, player)
+	Bot.release_all()
+	print("RUN " + JSON.stringify({"seed": job.seed, "cell": job.cell, "won": world.over == "won", "worlds": worlds, "growths": world.player.mutations.map(func(id): return [id, world.player.tier(id)]), "relics": world.player.relics, "ms": Time.get_ticks_msec() - begun}))
+	quit()
+
+
+## Watches from outside, so that the game knows nothing of it. A swing that takes a good part of a blow's worth off somebody was a blow.
+func _count_blows(world: Node2D, time: float) -> void:
+	var player = world.player
+	_swung = player.shovel_cooldown > _cooldown
+	_cooldown = player.shovel_cooldown
+	var blow: float = player.shovel_damage() * 0.4
+	for enemy in world.enemies:
+		if not _seen.has(enemy):
+			if enemy.title != "" or enemy.seal or enemy.stats.hp >= 500.0 or enemy.stats.sense >= 2000.0:
+				continue
+			_seen[enemy] = {"hp": enemy.hp, "first": -1.0, "blows": 0}
+			enemy.tree_exiting.connect(_note_death.bind(enemy, world))
+		var was: Dictionary = _seen[enemy]
+		if enemy.hp < was.hp:
+			if was.first < 0.0:
+				was.first = time
+			if _swung and was.hp - enemy.hp > blow:
+				was.blows += 1
+		was.hp = enemy.hp
+		was.time = time
+
+
+func _note_death(enemy: Node2D, world: Node2D) -> void:
+	var was: Dictionary = _seen[enemy]
+	_seen.erase(enemy)
+	if enemy.hp > 0.0 or world.over == "descended" or enemy.title != "" or enemy.seal:
+		return
+	var time: float = was.get("time", 0.0) + 1.0 / 60.0
+	var struck: bool = world.player.shovel_cooldown > _cooldown  # it died in this very tick, and the last look was one tick ago
+	kills.append([enemy.kind, was.blows + int(struck), snappedf(time - was.first if was.first >= 0.0 else 0.0, 0.01), roundi(time)])
+
+
+## Evenly over the shelves, the cheapest first: nobody carries ten sacks home before looking at a coat.
+static func spend(progress: RefCounted, seeds: int) -> void:
+	progress.bought = {}
+	progress.seeds = seeds
+	while true:
+		var options: Array = progress.UPGRADES.keys().filter(func(id): return progress.price(id) > 0)
+		var spent := func(id: String) -> int: return progress.UPGRADES[id].prices.slice(0, progress.level(id) + 1).reduce(func(sum, cost): return sum + cost, 0)
+		options.sort_custom(func(a, b): return spent.call(a) < spent.call(b))
+		if options.is_empty() or not progress.buy(options[0]):
+			return
+
+
+func _state(player: Node2D, time: float) -> Dictionary:
+	return {"at": roundi(time), "steps": player.growths(), "third": player.tiers.values().count(player.TIERS), "mulch": roundi(player.used.values().reduce(func(a, b): return a + b, 0.0)),
+		"relics": player.relics.size(), "hp": roundi(player.hp), "max": roundi(player.max_hp()), "lives": player.mold_used + int(player.dandelion_used)}
+
+
+func _choose(world: Node2D) -> void:
+	var player = world.player
+	if not world.asking.is_empty():
+		world.swap(_goes_back(player, world.asking.id))
+	if not player.choices.is_empty():
+		match job.kind:
+			"random": player.grow(player.choices[world.rng.randi() % player.choices.size()])
+			"weak": player.grow(_sorted(player.choices, func(id): return job.taste[id])[0])
+			_:
+				var worth := func(id: String) -> float:
+					var old: String = player.in_place_of(id)
+					return job.taste[id] * AGAIN if player.grew(id) else job.taste[id] if old == "" else (job.taste[id] - job.taste[old]) * player.tier(old) - 0.2
+				var best: String = _sorted(player.choices, worth)[-1]
+				player.grow(best if worth.call(best) > 0.0 else "")
+
+
+func _sorted(list: Array, worth: Callable) -> Array:
+	var by := list.duplicate()
+	by.sort_custom(func(a, b): return worth.call(a) < worth.call(b))
+	return by
+
+
+## Which one makes room for it, or "" for none.
+func _goes_back(player: Node2D, id: String) -> String:
+	var held := _sorted(player.relics, func(relic): return job.relics[relic])
+	match job.kind:
+		"random": return held[player.world.rng.randi() % held.size()]
+		"weak": return held[-1] if job.relics[id] < job.relics[held[-1]] else ""
+	return held[0] if job.relics[id] > job.relics[held[0]] else ""
+
+
+## Of two relics that lie together he goes for one, and for none when his belt is full of better ones. What a mini dungeon holds he takes hold of in any case: its seal hangs on it.
+func _wants(world: Node2D, thing: Dictionary) -> bool:
+	if job.kind == "random":
+		return true
+	var player = world.player
+	var worth := func(relic: String) -> float: return (0.3 if relic in player.relics else job.relics[relic]) * (-1.0 if job.kind == "weak" else 1.0)
+	if world.things.any(func(other): return other.get("group", 0) == thing.group and worth.call(other.id) > worth.call(thing.id)):
+		return false
+	if world.level.places[thing.place].state != "done" if thing.get("place", -1) >= 0 else false:
+		return true
+	return thing.id in player.relics or player.relics.size() < player.LOOPS or _goes_back(player, thing.id) != ""

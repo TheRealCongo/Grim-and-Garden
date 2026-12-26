@@ -31,8 +31,8 @@ const SLIDES := [
 		["spray", "Spray", "spray", "Hold to spray your mulch where you aim. It burns vermin and slows them."],
 		["compost", "Compost", "play_dead", "Play dead with mulch in the jar and it turns into health. It is the main way to heal."]]],
 	["Getting stronger", [
-		["growths", "Growths", "", "Compost enough and you pick one of three growths. Which kinds are on offer depends on the colour of the mulch."],
-		["relics", "Relics", "use", "Two on offer, and you may take one. Like growths, they last until you die."]]],
+		["growths", "Growths", "", "Compost enough and pick one of three, by the colour of the mulch. If its place is taken, the old one goes, but you are asked first."],
+		["relics", "Relics", "use", "Two on offer, and you may take one. Your belt holds six. Like growths, they last until you die."]]],
 	["Between graves", [
 		["seeds", "Seeds", "", "Wax seals, hidden dungeons and bosses pay in seeds. You keep them when you die, except in Hardcore. Spend them at the Potting Bench."],
 		["shed", "Tool Shed", "", "In the Greenhouse. Two tools go with you, one in hand and one on your back. Choose them before you dig, and buy others with seeds."]]],

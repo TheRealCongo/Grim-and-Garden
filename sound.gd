@@ -614,7 +614,7 @@ func _undertaker(world: Node2D) -> void:
 	_turned("dash", player.dash_left > 0.0 or player.hook != null, {true: "dash"}, null)
 	_turned("full", player.bloated, {true: "satchel_full"}, null)
 	_turned("seed", player.seed_left > 0.0, {true: "seed_drift", false: "resprout"}, null)
-	_turned("growths", player.growths(), {}, null, "sprout")
+	_turned("growths", [player.growths(), player.mutations.duplicate()], {}, null, "sprout")
 	_turned("synergies", player.synergies.size(), {}, null, "synergy")
 	if _turned("seals", world.seals, {}, null):
 		play("wax_seal", null, 1.0, 0.45)  # after whatever earned it

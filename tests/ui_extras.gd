@@ -10,6 +10,8 @@ const Wardrobe := preload("res://ui/wardrobe.gd")
 const Credits := preload("res://ui/credits.gd")
 const Timelapse := preload("res://ui/timelapse.gd")
 const Sprouting := preload("res://ui/sprouting.gd")
+const Belt := preload("res://ui/belt.gd")
+const GrowthCard := preload("res://ui/growth_card.gd")
 const HowTo := preload("res://ui/how_to.gd")
 const Keys := preload("res://keys.gd")
 const Outfit := preload("res://ui/outfit.gd")
@@ -41,7 +43,7 @@ func _run() -> void:
 	Ledger.open(MY_LEDGER)
 	Ledger.name_him("")  # or the title would ask first
 	_counts()
-	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "own_dig", "wardrobe", "bench", "shed", "shed_after", "tools", "difficulty", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "picker", "rescue", "portraits"]):
+	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "own_dig", "wardrobe", "bench", "shed", "shed_after", "tools", "difficulty", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits"]):
 		await call("_" + part)
 	for path: String in [MY_NORMAL, MY_HARDCORE, MY_LEDGER]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -187,6 +189,177 @@ func _portraits() -> void:
 	_counts()
 
 
+## What sits there already, leaving all three, and a seventh relic: by keyboard, mouse and controller.
+func _limits() -> void:
+	var world := Bot.open(self)
+	await wait(0.2)
+	world.start(5)
+	var hud: Control = world.get_node("HudLayer/Hud")
+	var player = world.player
+	for enemy in world.enemies:
+		enemy.position = Vector2(-9000, -9000)
+	for id in ["thorns", "thorns", "thorns", "spore_burst", "spore_burst"]:
+		player.grow(id)
+	for how: String in ["mouse", "keys", "pad"]:
+		player.choices.assign(["pumpkin", "festering", "roots"])
+		await wait(1.2)
+		if how == "mouse":
+			hud.screen.cards[2].grab_focus()
+			await wait(0.3)
+			await picture("picker_instead")
+			await click(middle(hud.screen.leave))
+		elif how == "keys":
+			await key(KEY_ESCAPE)
+			check(hud.screen is Sprouting and hud.screen.picked == -1 and focus() == hud.screen.leave, "Escape only points at leaving them")
+			await key(KEY_ENTER)
+		else:
+			await pad(JOY_BUTTON_DPAD_DOWN)
+			check(focus() == hud.screen.leave, "down leads to leaving them")
+			await pad(JOY_BUTTON_A)
+		await wait(1.0)
+		check(hud.screen == null and not paused and player.choices.is_empty() and player.growths() == 5, how + ": he can leave all three")
+
+	# --- what sits there already goes only after a question, and what has asked it does not answer it
+	var as_it_was := func() -> Array: return [player.mutations.duplicate(), player.tiers.duplicate(), player.synergies.duplicate(), player.choices.duplicate(), player.offers, world.rng.state, player.hp, player.max_hp()]
+	player.choices.assign(["pumpkin", "festering", "spore_burst"])
+	await wait(1.2)
+	var before: Array = as_it_was.call()
+	for id: String in Content.MUTATIONS:
+		for tier in [1, 2, 3]:
+			var text := Content.does(id, tier)
+			text = text.left(1).to_upper() + text.substr(1) + "."
+			var of: int = GrowthCard.small(text, 78.0)
+			check(Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, 200.0, of).y <= 78.0 and of >= 15, "%s, tier %d: fits above the red board, in %d" % [id, tier, of])
+	check(hud.screen.cards.map(func(card): return card.old) == ["thorns", "", ""], "only what would take a place says so")
+	for how: String in ["double click", "double Enter", "held Enter", "double number", "double pad", "held pad", "click"]:
+		hud.screen.cards[0].grab_focus()
+		await wait(0.3)
+		match how:
+			"double click", "click":
+				await click(middle(hud.screen.cards[0]))
+				if how == "double click":
+					for i in 4:
+						await click(middle(hud.screen.cards[0]))
+			"double Enter":
+				for i in 5:
+					await key(KEY_ENTER)
+			"double number":
+				for i in 5:
+					await key(KEY_1)
+			"double pad":
+				for i in 5:
+					await pad(JOY_BUTTON_A)
+			"held Enter", "held pad":
+				var held: InputEvent = InputEventKey.new() if how == "held Enter" else InputEventJoypadButton.new()
+				if held is InputEventKey:
+					held.physical_keycode = KEY_ENTER
+					held.keycode = KEY_ENTER
+				else:
+					held.button_index = JOY_BUTTON_A
+				held.pressed = true
+				Input.parse_input_event(held)
+				await wait(0.1)
+				if hud.screen.question == null:  # a button answers when it is let go
+					held = held.duplicate()
+					held.pressed = false
+					Input.parse_input_event(held)
+					await wait(0.05)
+					held = held.duplicate()
+					held.pressed = true
+					Input.parse_input_event(held)
+				await wait(0.8)
+				check(hud.screen.question != null and not hud.screen.question.is_ready(), how + ": as long as it is down the question waits")
+				held = held.duplicate()
+				held.pressed = false
+				Input.parse_input_event(held)
+				await wait(0.1)
+		check(hud.screen.question != null and hud.screen.picked == -1 and as_it_was.call() == before, how + ": asks, and has answered nothing")
+		if hud.screen.question == null:
+			continue
+		check(focus() == hud.screen.question.keep and not hud.screen.cards[0].visible, how + ": points at keeping it")
+		await wait(0.6)
+		match how:
+			"double click": await click(middle(hud.screen.question.keep))
+			"double Enter", "held Enter": await key(KEY_ENTER)
+			"double number": await key(KEY_ESCAPE)
+			"double pad": await pad(JOY_BUTTON_A)
+			"held pad": await pad(JOY_BUTTON_B)
+			"click":
+				await picture("replacing")
+				await key(KEY_ESCAPE)
+		await wait(0.3)
+		check(hud.screen is Sprouting and hud.screen.question == null and hud.screen.cards[0].visible and as_it_was.call() == before, how + ": keeping it changes nothing, and the three cards are back")
+	for how: String in ["mouse", "keys", "pad"]:
+		if how != "mouse":
+			player.choices.assign([{"keys": "thorns", "pad": "pumpkin"}[how], "festering", "roots"])
+			await wait(1.2)
+		var id: String = hud.screen.cards[0].id
+		hud.screen.cards[0].grab_focus()
+		await wait(0.2)
+		await key(KEY_1)
+		await wait(0.6)
+		match how:
+			"mouse": await click(middle(hud.screen.question.replace))
+			"keys":
+				await key(KEY_RIGHT)
+				await key(KEY_ENTER)
+			"pad":
+				await pad(JOY_BUTTON_DPAD_RIGHT)
+				await pad(JOY_BUTTON_A)
+		await wait(1.0)
+		check(hud.screen == null and not paused and player.tier(id) == 3 and player.growths() == 5 and player.choices.is_empty(), how + ": replaced, at the tier the old one had")
+	check(player.tier("pumpkin") == 3 and not player.grew("thorns") and player.synergies == ["fungal_cap"], "the pumpkin sits where the thorns were, and has woken something")
+	await picture("instead_grown")
+
+	for id in ["truffle", "nail", "pack", "gourd", "dandelion", "tooth"]:
+		player.take_relic(id)
+	for how: String in ["Escape", "mouse", "keys", "pad"]:
+		var wanted: String = {"Escape": "hourglass", "mouse": "hourglass", "keys": "locket", "pad": "salts"}[how]
+		if how != "mouse":
+			world.things.append({"kind": "relic", "id": wanted, "pos": player.position + Vector2(20, 0), "group": 999, "cursed": wanted == "hourglass", "place": -1})
+		await wait(0.2)
+		await key(KEY_F)
+		await wait(0.1)
+		check(hud.screen is Belt and paused and hud.screen.slips.size() == 6 and focus() == hud.screen.leave, how + ": a full belt asks which one goes back")
+		if not hud.screen is Belt:
+			continue
+		await key(KEY_1)
+		check(hud.screen is Belt and wanted not in player.relics, how + ": a finger that was on a button answers nothing")
+		hud.screen.leave.grab_focus()
+		await wait(0.6)
+		var held: Array = player.relics.duplicate()
+		var gone := ""
+		match how:
+			"Escape":
+				await picture("belt")
+				await key(KEY_ESCAPE)
+			"mouse":
+				gone = held[1]
+				await click(middle(hud.screen.slips[1]))
+			"keys":
+				gone = held[2]
+				await key(KEY_3)
+			"pad":
+				await pad(JOY_BUTTON_DPAD_UP)
+				check(focus() in hud.screen.slips, "up leads from the button to the relics")
+				gone = focus().id
+				await pad(JOY_BUTTON_A)
+		await wait(0.2)
+		check(hud.screen == null and not paused and world.asking.is_empty(), how + ": and the world goes on")
+		if gone == "":
+			check(player.relics == held and world.things.any(func(thing): return thing.get("id") == wanted), "it stays where it lies")
+		else:
+			check(player.relics.size() == 6 and wanted in player.relics and gone not in player.relics and not world.things.any(func(thing): return thing.get("group") == 999), how + ": the one he pointed at goes back")
+	world.things.append({"kind": "relic", "id": "wick", "pos": player.position + Vector2(20, 0), "group": 999, "cursed": false, "place": -1})
+	await wait(0.2)
+	await key(KEY_F)
+	await wait(0.1)
+	world.start(6)
+	await wait(0.2)
+	check(hud.screen == null and not paused and world.asking.is_empty(), "a new grave asks nothing")
+	world.free()
+
+
 ## The root is full: three cards, by keyboard, mouse and controller.
 func _picker() -> void:
 	var world := Bot.open(self)
@@ -219,7 +392,9 @@ func _picker() -> void:
 			await picture("picker")
 		var wanted: int = {"number": 2, "mouse": 0, "keys": 2, "pad": 0}[how]
 		var id: String = screen.cards[wanted].id
-		var tier: int = player.tier(id)
+		screen.cards[wanted].old = ""  # that question has its own test, see _limits()
+		var tier: int = player.next_tier(id)  # it may sit in the place of another
+		var more: int = before + int(player.in_place_of(id) == "")
 		match how:
 			"number": await key(KEY_3)
 			"mouse": await click(middle(screen.cards[0]))
@@ -234,7 +409,7 @@ func _picker() -> void:
 		if how == "number":
 			await picture("picker_taken")
 		await wait(0.7)
-		check(hud.screen == null and not paused and player.tier(id) == tier + 1 and player.growths() == before + 1 and player.choices.is_empty(), how + ": it grows, once, and the world goes on")
+		check(hud.screen == null and not paused and player.tier(id) == tier and player.growths() == more and player.choices.is_empty(), how + ": it grows, once, and the world goes on")
 		check(shows.call(true), how + ": and the display is back")
 		Input.action_release("play_dead")
 		await wait(0.5)

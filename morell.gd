@@ -1,10 +1,9 @@
 extends "res://tactics.gd"
 ## General "Iron-Spore" Morell. He drills his soldiers with a whistle, blows bouncing spores from his trumpet arm and
-## calls down pumpkin shells. His iron cap stops most of a blow: bat a shell back to knock it off, or play dead. He bares
+## calls down pumpkin shells. His iron cap takes a quarter off every blow: bat a shell back to knock it off, or play dead. He bares
 ## his head for the fallen and plays the last post, but at the end of it he has you buried.
 
-const CAP := 0.26  # share of damage that gets through the iron cap
-const CAP_HINT := "His iron cap stops your blows: hit a shell back at him just before it lands"
+const CAP_HINT := "His iron cap softens your blows: hit a shell back at him just before it lands"
 const BARE_TIME := 3.2  # after a shell of his own
 const CAUGHT_TIME := 2.0  # after you rise from the dead under his salute
 const HONOURS_TIME := 3.6
@@ -181,7 +180,7 @@ func _blow(delta: float) -> void:
 ## A shell or a gourd knocks the cap off. Lesser things do not.
 func daze(time: float) -> void:
 	if time > 1.7 and awake:
-		bare_left = BARE_TIME
+		bare_left = BARE_TIME if time >= world.SHELL_DAZE else maxf(bare_left, Strength.now.gourd_bares)
 		opened = true
 		Sound.play("morell_cap_off", position)
 		windup_left = 0.0
@@ -192,7 +191,7 @@ func daze(time: float) -> void:
 
 func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 	if awake:
-		super.hurt(amount * (1.0 if bare_left > 0.0 else CAP), knock, shovel)
+		super.hurt(amount * (1.0 if bare_left > 0.0 else Strength.now.cap), knock, shovel)
 
 
 func _shout(move: String, words: String) -> void:

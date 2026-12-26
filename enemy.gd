@@ -10,8 +10,8 @@ const TRIP := 25.0  # whoever is raked in further than this stumbles
 const TRIP_TIME := 0.2
 const LOCK_TIME := 0.18  # a rush stops tracking you this long before it starts
 const NOTICE_TIME := 0.35
-const BURN := 15.0  # per second
 const BURN_TIME := 3.0
+const VENOM_TIME := 1.5  # the larger part of it is done in so many seconds
 const FORGET_TIME := 3.0  # keeps looking this long after losing sight of you
 const SEARCH_TIME := 2.0
 const RECOVER_TIME := 0.7
@@ -19,7 +19,7 @@ const DAZE_TIME := 2.2  # after charging into a wall
 const IDLE_SPEED := 0.45
 const SPRAY_SLOW := 0.5
 const LOCKJAW := 0.75  # how fast a bleeding one winds up
-const HARDER := {"hp": 0.25, "damage": 0.12}  # for every step of the world's threat
+const Strength := preload("res://strength.gd")
 const OVERGROWN := 0.2  # share of them, from the second step on
 const SHELL := 0.3  # damage a beetle takes unless dazed
 const COFFIN := 0.12  # damage a pallbearer takes from the front
@@ -66,6 +66,7 @@ var bleed := 0.0  # per second
 var chill := 0.0  # seconds of cold mulch it has had while winding up
 var poison_left := 0.0
 var poison := 8.0  # per second
+var venom := 0.0  # what blows of the Festering Shovel still have to do
 var hard := 0  # how many steps harder it is than its kind
 var flash_left := 0.0
 var seeping := false  # what hurts it now is no blow but something in the wound: no flash and no sound
@@ -83,8 +84,8 @@ func setup(new_kind: String, new_world: Node2D) -> void:
 	kind = new_kind
 	world = new_world
 	stats = Content.ENEMIES[kind].duplicate()
-	stats.hp *= world.toughness() * world.progress.factor("hp")
-	stats.damage *= world.toughness()
+	stats.hp *= world.toughness() * world.progress.factor("hp") * (1.0 if stats.sense >= 2000.0 or kind == world.strata.elite else Strength.now.vermin_hp[world.descended])
+	stats.damage *= Strength.now.fall_damage[world.descended] * Strength.now.boss_damage.get(kind, 1.0)
 	hp = stats.hp
 
 
@@ -92,9 +93,10 @@ func setup(new_kind: String, new_world: Node2D) -> void:
 func harden(to: int) -> void:
 	if to <= hard or (stats.sense >= 2000.0 and hp < stats.hp):  # not in the middle of a boss fight
 		return
-	for what: String in HARDER:
-		stats[what] *= (1.0 + HARDER[what] * to) / (1.0 + HARDER[what] * hard)
-	hp *= (1.0 + HARDER.hp * to) / (1.0 + HARDER.hp * hard)
+	for what: String in ["hp", "damage"]:
+		var each: float = Strength.now["angry_" + what]
+		stats[what] *= (1.0 + each * to) / (1.0 + each * hard)
+	hp *= (1.0 + Strength.now.angry_hp * to) / (1.0 + Strength.now.angry_hp * hard)
 	hard = to
 	if stats.sense >= 2000.0 or title != "" or kind == world.strata.elite:
 		return
@@ -187,12 +189,18 @@ func _tick(delta: float) -> bool:
 	if poison_left > 0.0:
 		poison_left -= delta
 		seeping = true
-		hurt(poison * delta, Vector2.ZERO, true)  # it came in with the shovel, or with a spray that was counted itself
+		hurt(poison * _wet_through() * delta, Vector2.ZERO, true)  # it came in with the shovel, or with a spray that was counted itself
+		seeping = false
+	if venom > 0.0:
+		var share := minf(venom, (venom / VENOM_TIME + 1.0) * delta)
+		venom -= share
+		seeping = true
+		hurt(share * _wet_through(), Vector2.ZERO, true)
 		seeping = false
 	if burn_left > 0.0:
 		burn_left -= delta
 		seeping = true
-		hurt(BURN * world.player.power() * delta, Vector2.ZERO)
+		hurt(Strength.now.burn * world.player.power() * delta, Vector2.ZERO)
 		seeping = false
 	if bleed_left > 0.0:
 		bleed_left -= delta
@@ -271,6 +279,11 @@ func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 			last_known = world.player.position
 	if hp <= 0.0:
 		world.kill(self)
+
+
+## Fermented Sap: poison works better on whoever is wet.
+func _wet_through() -> float:
+	return Strength.now.wet_venom if slow_left > 0.0 and "fermented" in world.player.synergies else 1.0
 
 
 ## The men a sergeant or the General has whistled up.

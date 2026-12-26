@@ -4,8 +4,7 @@ extends "res://tactics.gd"
 ## Run from her or spray her from afar, and she leaps. Where she lands she bristles, and thorns fly out all round;
 ## with her thorns spent, her veil hangs open for a moment.
 
-const VEIL := 0.28  # share of damage that gets through the veil
-const TORN_TIME := 2.3
+const TORN_TIME := 1.8
 const LEAP_TIME := 0.8
 const LEAP_REACH := 130.0
 const WEEP_TIME := 2.6
@@ -192,4 +191,4 @@ func daze(_time: float) -> void:
 
 func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 	if not buried and awake:
-		super.hurt(amount * (1.0 if torn_left > 0.0 else VEIL), knock, shovel)
+		super.hurt(amount * (1.0 if torn_left > 0.0 else Strength.now.veil), knock, shovel)

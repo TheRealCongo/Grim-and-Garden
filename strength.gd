@@ -1,0 +1,27 @@
+extends RefCounted
+## How strong you get and how strong they get: every number of it, in one place. tests/strength.py measures it.
+
+const NUMBERS := {
+	"power": 0.06, "power_more": 0.03,  # damage for a growth, and for its second and third time
+	"health": 6.0, "health_more": 3.0,
+	"first": 45.0, "step": 17.0,  # mulch for the next growth, and so much more for each one after
+	"dear_from": 8, "dear": 90.0,  # beyond so many each one costs this much more on top: a run ends with about 16 of them, so nobody has everything
+	"full": 200.0,  # and with nothing left to grow, for something else in its place
+	"nail": 0.25, "tooth": 0.6, "weeds": 0.6, "claw": [1.0, 0.72, 0.6, 0.5],  # shovel damage, added to the general bonus, and the time between swings at each tier
+	"venom": [0.0, 0.45, 0.8, 1.15],  # Festering Shovel: this share of each blow again as poison, on top of its old poison
+	"burn": 30.0, "wet_venom": 1.5,  # the Black Candle's fire a second; Fermented Sap: poison works so many times as well on whoever is wet
+	"sap": [0.0, 0.6, 1.0, 1.5], "sap_cost": [1.0, 0.7, 0.5, 0.35],  # Pressurised Sap: so much more damage, and this share of the mulch does, or spraying is only healing thrown away
+	"wake": [0.0, 60.0, 100.0, 150.0], "cap_cloud": 80.0, "splinter": 80.0, "mole_bite": 7.0,  # Pumpkin Wake; a second in the clouds of Fungal Cap and Splinter Truffles; a bite of the Skeleton Crew
+	"veil": 0.4,  # what gets through the Widow's veil
+	"cap": 0.75, "gourd_bares": 1.0,  # what gets through the General's cap, and for how many seconds a gourd takes it off him
+	"fall_hp": [1.0, 1.2, 1.35, 1.55], "fall_damage": [1.0, 1.18, 1.3, 1.5],  # after so many worlds in one run
+	"vermin_hp": [1.0, 1.6, 1.3, 1.5],  # and ordinary vermin so much more again: a blow and a half more is a fight, on a boss it is a chore
+	"angry_at": [3, 6, 8], "angry_hp": 0.05, "angry_damage": 0.03,  # growths at tier 3 that make them grow too, and by how much each time
+	"boss_damage": {"duke": 0.9, "widow": 0.7, "morell": 0.65, "count": 1.25},
+}
+
+static var now := NUMBERS  # the test tries others
+
+
+static func anger(at_last_tier: int) -> int:
+	return now.angry_at.filter(func(need): return at_last_tier >= need).size()

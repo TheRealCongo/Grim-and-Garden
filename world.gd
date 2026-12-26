@@ -49,7 +49,6 @@ const GOURD_REACH := 120.0
 const GOURD_DAMAGE := 65.0
 const ALLY_TIME := 9.0
 const ALLY_SPEED := 240.0
-const ALLY_BITE := 14.0
 const LOOM_CYCLE := 4.5
 const LOOM_WARN := 0.6
 const LOOM_DAMAGE := 18.0
@@ -93,7 +92,7 @@ const GRAB_SKIP := 1.3  # after this much of it you may skip the rest
 const CAPTION_TIME := 4.6  # what a boss says to you can be read this long
 const FAREWELL_SKIP := 0.5  # the same for the end of the last boss
 const FAREWELL_TIME := 5.6  # the end of the last boss, until the picture is all sun
-const FALL_TOUGH := [1.0, 1.2, 1.3, 1.45]  # vermin are this much stronger after so many strata in one run: you bring everything with you
+const Strength := preload("res://strength.gd")
 const FALL_HP := 0.5  # you land in the next strata with at least this share of your health
 
 const GEYSER_CYCLE := 2.6
@@ -147,6 +146,7 @@ var targets: Array[Vector2] = []     # iron dummies only a shell can break
 var flag := 0.0  # how far your colours are up
 var soil := Vector2.ZERO  # where a dandelion seed can resprout
 var time := 0.0
+var asking := {}  # a relic he wants with his belt full: which one goes back? See swap()
 var daily := ""  # the date, if this is a Daily Grave
 var time_above := 0.0  # and the seconds it took to get this far down
 var over := ""  # "", "won", "lost" or "descended": dragged below, and waiting for go_down() or go_home()
@@ -264,6 +264,7 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	_last_tile = Vector2i(-1, -1)
 	banner_left = 0.0
 	caption = {}
+	asking = {}
 	ambush_wave = 0
 	flag = 0.0
 	secrets_found = 0
@@ -401,22 +402,45 @@ func _place_secret(at: Vector2) -> void:
 		_: add_pile(at, 40.0, ["rotten", "bloom", "burrow"][rng.randi_range(0, 2)])
 
 
-## Two relics, of which you may take one, or with `both` the pair.
-func offer_relics(at: Vector2, pool: Dictionary, both := false) -> void:
+## The dice for what is on offer. In a Daily Grave each offer has its own, so that whoever has done the same is offered the same.
+func dice(offer: String) -> RandomNumberGenerator:
+	if daily == "":
+		return rng
+	var own := RandomNumberGenerator.new()
+	own.seed = (daily + "/" + offer).hash()
+	return own
+
+
+## Two relics, of which you may take one, or with `both` the pair. `place`: whose they are, if not of the place where they lie.
+func offer_relics(at: Vector2, pool: Dictionary, both := false, place := level.place_at(at)) -> void:
+	var thrown := dice("relics %d %s" % [progress.strata, [place, pool == Content.CURSED] if place >= 0 else Level.tile_of(at)])
 	var offered := things.filter(func(thing): return thing.kind == "relic").map(func(thing): return thing.id)
 	var choices := pool.keys().filter(func(id): return id not in player.relics and id not in offered)
 	if choices.size() < 2:
 		choices = pool.keys().filter(func(id): return id not in player.relics)
+	if player.dandelion_used:  # it flies once a run, wherever it is now
+		choices.erase("dandelion")
 	if choices.is_empty():  # you own them all: a spare is worth mulch
 		choices = pool.keys()
 	_groups += 1
-	for side: float in [-1.0, 1.0]:
+	var spots := _side_by_side(at)
+	for spot in spots:
 		if choices.is_empty():
 			break
 		_groups += 1 if both else 0
-		var id: String = choices.pop_at(rng.randi() % choices.size())
-		var spot := level.slide(at, Vector2(side * 40.0, 0), 12.0)
+		var id: String = choices.pop_at(thrown.randi() % choices.size())
 		things.append({"kind": "relic", "id": id, "pos": spot, "group": _groups, "cursed": pool == Content.CURSED, "place": level.place_at(at)})
+
+
+## Two spots for two relics. Against a wall both would slide onto the same one, and nobody could reach for the lower.
+func _side_by_side(at: Vector2) -> Array[Vector2]:
+	var best: Array[Vector2] = [at, at]
+	for turned: float in [0.0, 0.5, 0.25, -0.25]:
+		var way := Vector2(40, 0).rotated(turned * PI)
+		var two: Array[Vector2] = [level.slide(at, -way, 12.0), level.slide(at, way, 12.0)]
+		if two[0].distance_to(two[1]) > best[0].distance_to(best[1]) + 8.0:
+			best = two
+	return best
 
 
 func add_pile(at: Vector2, amount: float, family: String) -> void:
@@ -460,7 +484,7 @@ func kill(enemy: Enemy) -> void:
 		clouds.append({"pos": enemy.position, "radius": player.by_tier("spore_burst", 0.0, 95.0, 125.0, 160.0), "left": 1.6, "dps": player.by_tier("spore_burst", 0.0, 26.0, 39.0, 52.0), "hurts": "vermin"})
 	player.mourn()
 	if enemy.kind == strata.elite:
-		offer_relics(enemy.position, Content.RELICS)
+		offer_relics(enemy.position, Content.RELICS, false, enemy.home_place)
 	if enemy.seal:
 		earn_seal()
 		if enemy.home_place >= 0 and level.places[enemy.home_place].type != "ambush":  # that one opens its gates first
@@ -664,7 +688,7 @@ func held() -> bool:
 
 ## The share of their usual health and damage vermin have in this run.
 func toughness() -> float:
-	return FALL_TOUGH[descended]
+	return Strength.now.fall_hp[descended]
 
 
 ## The same run goes on in the next strata.
@@ -804,7 +828,7 @@ func _look_around() -> void:
 
 ## Something on you has grown to its last tier. Every third time, everything down here takes note.
 func stir() -> void:
-	var now: int = mini(player.tiers.values().count(player.TIERS) / 3, THREATS.size())
+	var now: int = Strength.anger(player.tiers.values().count(player.TIERS))
 	if now <= threat:
 		return
 	threat = now
@@ -1008,7 +1032,7 @@ func _burst(at: Vector2) -> void:
 	var splinter: bool = "splinter" in player.synergies
 	var reach := 150.0 if splinter else 90.0
 	shake = maxf(shake, 5.0)
-	clouds.append({"pos": at, "radius": reach, "left": 1.8 if splinter else 0.25, "dps": 26.0 if splinter else 0.0, "hurts": "vermin"})
+	clouds.append({"pos": at, "radius": reach, "left": 1.8 if splinter else 0.25, "dps": Strength.now.splinter if splinter else 0.0, "hurts": "vermin"})
 	for enemy in enemies.duplicate():
 		if enemy.position.distance_to(at) < reach + enemy.stats.radius:
 			enemy.daze(1.6)
@@ -1262,7 +1286,7 @@ func _run_gourds(delta: float) -> void:
 			ally.pos = ally.pos.move_toward(prey.position, ALLY_SPEED * delta)  # they dig, so nothing is in their way
 		elif ally.bite <= 0.0:
 			ally.bite = 0.5
-			prey.hurt(ALLY_BITE * player.power(), ally.pos.direction_to(prey.position) * 40.0)
+			prey.hurt(Strength.now.mole_bite * player.power(), ally.pos.direction_to(prey.position) * 40.0)
 
 
 ## Seconds until this stone of the Loom shoots.
@@ -1429,12 +1453,6 @@ func use(thing: Dictionary) -> void:
 		Sound.play("relic_bound")
 		player.tell(bond(thing))
 	elif thing.kind == "relic":
-		Sound.play("relic_cursed" if thing.get("cursed", false) else "relic_taken")
-		if thing.id in player.relics:
-			add_pile(thing.pos, SPARE, Content.MUTATIONS.values()[rng.randi() % Content.MUTATIONS.size()].family)
-			player.tell("You have one of these. It crumbles into mulch.")
-		else:
-			player.take_relic(thing.id)
 		if here >= 0 and level.places[here].type in ["vigil", "gauntlet", "loom", "nursery", "colours", "range", "banquet", "pendulum"] and level.places[here].state != "done":
 			level.places[here].state = "done"
 			Ledger.add("dungeons")
@@ -1443,9 +1461,10 @@ func use(thing: Dictionary) -> void:
 			level.places[here].state = "done"
 			Ledger.add("dungeons")
 			earn_seeds("hollow")
-		for other in things.duplicate():
-			if other.get("group", 0) == thing.group:
-				things.erase(other)
+		if thing.id not in player.relics and player.relics.size() >= player.LOOPS:
+			asking = thing
+		else:
+			_take(thing)
 	elif thing.kind == "abyss":
 		_peer()
 	elif thing.kind == "thorns":
@@ -1460,6 +1479,26 @@ func use(thing: Dictionary) -> void:
 		view.tiles_changed()
 		things.erase(thing)
 		shake = 5.0
+
+
+## His answer: this one goes back into the ground, or with "" the new one stays where it is.
+func swap(out: String) -> void:
+	var thing := asking
+	asking = {}
+	if out != "":
+		_take(thing, out)
+
+
+func _take(thing: Dictionary, instead := "") -> void:
+	Sound.play("relic_cursed" if thing.get("cursed", false) else "relic_taken")
+	if thing.id in player.relics:
+		add_pile(thing.pos, SPARE, Content.MUTATIONS.values()[rng.randi() % Content.MUTATIONS.size()].family)
+		player.tell("You have one of these. It crumbles into mulch.")
+	else:
+		player.take_relic(thing.id, instead)
+	for other in things.duplicate():
+		if other.get("group", 0) == thing.group:
+			things.erase(other)
 
 
 func smash_pot(at: Vector2) -> void:

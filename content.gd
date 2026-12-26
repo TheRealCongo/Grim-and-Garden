@@ -3,21 +3,23 @@ extends RefCounted
 
 const FAMILY_COLORS := {"rotten": Color("8fae3c"), "bloom": Color("b05cc0"), "burrow": Color("d8c080")}
 
-## Each grows three times: `text` is what it does at first, `more` what it does after the second and the third time.
+## Each grows three times: `text` is what it does at first, `more` what it does after the second and the third time, each in full and with the numbers of the code (before the general bonus). Nobody can picture a pixel, so distances are in shovel lengths: 1 is as far as the Shovel hits. tests/test_rules.gd measures them. There is one growth to each `place`.
 const MUTATIONS := {
-	"spore_burst": {"family": "rotten", "name": "Spore Burst", "text": "kills leave a cloud that hurts vermin", "more": ["kills leave a wide cloud that hurts vermin half as much again", "kills leave a huge cloud that hurts vermin twice as much"]},
-	"festering": {"family": "rotten", "name": "Festering Shovel", "text": "shovel hits poison", "more": ["shovel hits poison, almost twice as strong", "shovel hits poison, more than twice as strong and twice as long"]},
-	"comfy_rot": {"family": "rotten", "name": "Comfortable Rot", "text": "from 100 mulch on you gas whoever stands near, and it never slows you", "more": ["from 100 mulch on your gas reaches further, burns harder and never slows you", "from 100 mulch on your gas burns three times as hard and never slows you"]},
-	"mold": {"family": "rotten", "name": "Stubborn Mold", "text": "survive one killing blow", "more": ["survive two killing blows", "survive three killing blows, with more health left"]},
-	"thorns": {"family": "bloom", "name": "Thorns", "text": "attackers get hurt, and so does whoever touches your corpse", "more": ["attackers and whoever touches your corpse get hurt twice as much", "attackers and whoever touches your corpse get hurt three times as much"]},
-	"pumpkin": {"family": "bloom", "name": "Pumpkin Wake", "text": "you explode when you get up", "more": ["you explode when you get up, wider and stronger", "you explode when you get up, twice as strong and much wider"]},
-	"roots": {"family": "bloom", "name": "Deep Roots", "text": "composting heals 50% more", "more": ["composting heals 80% more", "composting heals 120% more"]},
-	"sap": {"family": "bloom", "name": "Pressurised Sap", "text": "spray reaches further and hits harder", "more": ["spray reaches much further and hits much harder", "spray reaches furthest and hits twice as hard"]},
-	"paws": {"family": "burrow", "name": "Mole Paws", "text": "dash comes back faster", "more": ["dash comes back in half the time", "dash comes back in a third of the time"]},
-	"tunnel": {"family": "burrow", "name": "Tunnel Dash", "text": "dashing through vermin hurts them", "more": ["dashing through vermin hurts them almost twice as much", "dashing through vermin hurts three times as much and stops them"]},
-	"claw": {"family": "burrow", "name": "Second Claw", "text": "shovel swings faster", "more": ["shovel swings much faster", "shovel swings twice as fast"]},
-	"worm": {"family": "burrow", "name": "Worm Sense", "text": "cracked walls glow, and show on your map", "more": ["your map also shows mulch and moles from afar", "your map shows it all, and when you play dead worms bring you the mulch nearby"]},
+	"spore_burst": {"family": "rotten", "place": "back", "name": "Spore Burst", "text": "kills leave a cloud 1.7 shovel lengths wide that does 26 damage a second to vermin", "more": ["kills leave a cloud 2.3 shovel lengths wide that does 39 damage a second to vermin", "kills leave a cloud 2.9 shovel lengths wide that does 52 damage a second to vermin"]},
+	"festering": {"family": "rotten", "place": "shovel", "name": "Festering Shovel", "text": "shovel hits poison for 45% of their damage, and 8 a second for 3 s", "more": ["shovel hits poison for 80% of their damage, and 14 a second for 3 s", "shovel hits poison for 115% of their damage, and 20 a second for 6 s"]},
+	"comfy_rot": {"family": "rotten", "place": "belly", "name": "Comfortable Rot", "text": "gas from 100 mulch: 9 damage a second within 1.3 shovel lengths, never slows", "more": ["gas from 100 mulch: 16 damage a second within 1.6 shovel lengths, never slows", "gas from 100 mulch: 27 damage a second within 2.1 shovel lengths, never slows"]},
+	"mold": {"family": "rotten", "place": "belly", "name": "Stubborn Mold", "text": "survive one killing blow, with 35 health", "more": ["survive two killing blows, with 35 health each time", "survive three killing blows, with 56 health each time"]},
+	"thorns": {"family": "bloom", "place": "shoulders", "name": "Thorns", "text": "attackers take 22 damage, and so does whoever touches your corpse", "more": ["attackers take 44 damage, and so does whoever touches your corpse", "attackers take 66 damage, and so does whoever touches your corpse"]},
+	"pumpkin": {"family": "bloom", "place": "shoulders", "name": "Pumpkin Wake", "text": "you explode when you get up: 60 damage within 1.2 shovel lengths", "more": ["you explode when you get up: 100 damage within 1.5 shovel lengths", "you explode when you get up: 150 damage within 1.8 shovel lengths"]},
+	"roots": {"family": "bloom", "place": "feet", "name": "Deep Roots", "text": "composting heals 50% more", "more": ["composting heals 80% more", "composting heals 120% more"]},
+	"sap": {"family": "bloom", "place": "spray", "name": "Pressurised Sap", "text": "spray reaches 35% further, does 60% more damage and costs 30% less mulch", "more": ["spray reaches 50% further, does 100% more damage and costs 50% less mulch", "spray reaches 65% further, does 150% more damage and costs 65% less mulch"]},
+	"paws": {"family": "burrow", "place": "spray", "name": "Mole Paws", "text": "dash is ready again after 0.48 s, not 0.8", "more": ["dash is ready again after 0.4 s, not 0.8", "dash is ready again after 0.26 s, not 0.8"]},
+	"tunnel": {"family": "burrow", "place": "head", "name": "Tunnel Dash", "text": "dashing through vermin does 28 damage", "more": ["dashing through vermin does 50 damage", "dashing through vermin does 84 damage and slows them. All but bosses lose their attack"]},
+	"claw": {"family": "burrow", "place": "shovel", "name": "Second Claw", "text": "you swing 39% faster", "more": ["you swing 67% faster", "you swing 100% faster"]},
+	"worm": {"family": "burrow", "place": "head", "name": "Worm Sense", "text": "cracked walls glow, and show on your map", "more": ["your map shows cracked walls, mulch and moles", "your map shows cracked walls, mulch and moles. Worms bring mulch to your corpse"]},
 }
+
+const PLACES := {"head": "On the head", "shoulders": "On the shoulders", "back": "On the back", "belly": "On the belly", "shovel": "On the shovel hand", "spray": "On the spray hand", "coat": "On the coat", "feet": "On the feet"}
 
 const RELICS := {
 	"nail": {"name": "Coffin Nail", "text": "+25% shovel damage"},
@@ -36,20 +38,20 @@ const RELICS := {
 	"dandelion": {"name": "The Golden Dandelion", "text": "die once as a seed: reach soil in 10 s to resprout"},
 }
 
-## Two growths or relics that do something extra together.
+## Growths and relics that do something extra together. A growth joins in from its second tier.
 const SYNERGIES := {
-	"fermented": {"needs": ["festering", "sap"], "name": "Fermented Sap", "text": "your spray poisons just like your shovel"},
+	"fermented": {"needs": ["festering", "sap"], "name": "Fermented Sap", "text": "your spray poisons just like your shovel, and poison does half as much again to the wet"},
 	"rooted": {"needs": ["roots", "tunnel"], "name": "Rooted Burrow", "text": "lying still, not even blind vermin find you"},
-	"fungal_cap": {"needs": ["spore_burst", "pumpkin"], "name": "Fungal Cap", "text": "getting up leaves a spore cloud"},
+	"fungal_cap": {"needs": ["spore_burst", "pumpkin"], "name": "Fungal Cap", "text": "getting up leaves a cloud that does 80 damage a second"},
 	"moles": {"needs": ["gourd", "roots", "tunnel"], "name": "Skeleton Crew", "text": "each gourd wakes two bone moles that fight for you"},
-	"splinter": {"needs": ["truffle", "spore_burst"], "name": "Splinter Truffles", "text": "truffles burst wider and leave spores"},
+	"splinter": {"needs": ["truffle", "spore_burst"], "name": "Splinter Truffles", "text": "truffles burst wider and leave a cloud that does 80 damage a second"},
 }
 
 const CURSED := {
 	"tooth": {"name": "The Red Tooth", "text": "+60% shovel damage, but -35 health"},
 	"hourglass": {"name": "The Empty Hourglass", "text": "vermin do everything a quarter slower, you walk and swing a tenth slower"},
 	"glutton": {"name": "The Glutton's Spoon", "text": "double mulch, but it heals half: you lie twice as long, and grow twice as fast"},
-	"candle": {"name": "The Black Candle", "text": "half a second of spray sets vermin on fire, and one beside them. But you see less"},
+	"candle": {"name": "The Black Candle", "text": "half a second of spray sets vermin on fire for 30 damage a second, and one beside them. But you see less"},
 }
 
 const REGIONS := {
@@ -175,7 +177,7 @@ const ENEMIES := {
 		"attack": "lunge", "rush": 860.0, "rush_time": 0.2, "steady": 1.5, "sighted": true, "sense": 480.0, "mulch": 10.0, "family": "burrow"},
 	"beetle": {"hp": 560.0, "speed": 110.0, "radius": 36.0, "damage": 38.0, "reach": 40.0, "windup": 0.8, "start": 420.0,
 		"attack": "charge", "rush": 640.0, "rush_time": 1.6, "steady": 0.05, "sighted": true, "sense": 560.0, "mulch": 50.0, "family": "burrow"},
-	"duke": {"hp": 7600.0, "speed": 145.0, "radius": 46.0, "damage": 40.0, "reach": 62.0, "windup": 0.8, "start": 0.0,
+	"duke": {"hp": 5500.0, "speed": 145.0, "radius": 46.0, "damage": 40.0, "reach": 62.0, "windup": 0.8, "start": 0.0,
 		"attack": "charge", "rush": 780.0, "rush_time": 1.1, "steady": 0.0, "sighted": true, "sense": 2000.0, "mulch": 60.0, "family": "bloom"},
 	"briarling": {"hp": 50.0, "speed": 215.0, "radius": 15.0, "damage": 20.0, "reach": 22.0, "windup": 0.4, "start": 140.0,
 		"attack": "lunge", "rush": 820.0, "rush_time": 0.22, "steady": 1.2, "sighted": true, "sense": 460.0, "mulch": 12.0, "family": "bloom"},
@@ -185,7 +187,7 @@ const ENEMIES := {
 		"attack": "slam", "steady": 0.2, "sighted": false, "burrows": true, "sense": 420.0, "mulch": 25.0, "family": "burrow"},
 	"pallbearer": {"hp": 850.0, "speed": 95.0, "radius": 34.0, "damage": 34.0, "reach": 100.0, "windup": 0.85, "start": 85.0,
 		"attack": "slam", "steady": 0.05, "sighted": true, "sense": 560.0, "mulch": 50.0, "family": "rotten"},
-	"widow": {"hp": 16500.0, "speed": 175.0, "radius": 42.0, "damage": 66.0, "reach": 90.0, "windup": 0.6, "start": 0.0,
+	"widow": {"hp": 10000.0, "speed": 175.0, "radius": 42.0, "damage": 66.0, "reach": 90.0, "windup": 0.6, "start": 0.0,
 		"attack": "slam", "steady": 0.0, "sighted": true, "sense": 2000.0, "mulch": 60.0, "family": "bloom"},
 	"private": {"hp": 75.0, "speed": 180.0, "radius": 16.0, "damage": 29.0, "reach": 22.0, "windup": 0.45, "start": 185.0,
 		"attack": "lunge", "rush": 860.0, "rush_time": 0.25, "beat": 1.7, "steady": 0.9, "sighted": true, "sense": 480.0, "mulch": 14.0, "family": "bloom"},
@@ -195,7 +197,7 @@ const ENEMIES := {
 		"attack": "charge", "rush": 690.0, "rush_time": 0.95, "steady": 0.3, "sighted": false, "sense": 440.0, "mulch": 26.0, "family": "burrow"},
 	"sergeant": {"hp": 680.0, "speed": 115.0, "radius": 32.0, "damage": 32.0, "reach": 92.0, "windup": 0.8, "start": 70.0,
 		"attack": "slam", "steady": 0.05, "sighted": true, "sense": 560.0, "mulch": 50.0, "family": "bloom"},
-	"morell": {"hp": 10000.0, "speed": 135.0, "radius": 46.0, "damage": 38.0, "reach": 125.0, "windup": 0.7, "start": 0.0,
+	"morell": {"hp": 12000.0, "speed": 135.0, "radius": 46.0, "damage": 38.0, "reach": 125.0, "windup": 0.7, "start": 0.0,
 		"attack": "horn", "steady": 0.0, "sighted": true, "sense": 2000.0, "mulch": 60.0, "family": "rotten"},
 	"heapling": {"hp": 60.0, "speed": 195.0, "radius": 14.0, "damage": 23.0, "reach": 20.0, "windup": 0.4, "start": 135.0,
 		"attack": "lunge", "rush": 800.0, "rush_time": 0.21, "steady": 1.3, "sighted": true, "sense": 440.0, "mulch": 10.0, "family": "rotten"},
@@ -205,6 +207,16 @@ const ENEMIES := {
 		"attack": "lunge", "rush": 720.0, "rush_time": 0.52, "again": true, "steady": 0.9, "sighted": false, "sense": 440.0, "mulch": 18.0, "family": "burrow"},
 	"butler": {"hp": 1400.0, "speed": 120.0, "radius": 26.0, "damage": 36.0, "reach": 95.0, "windup": 0.85, "start": 380.0,
 		"attack": "slam", "steady": 0.05, "sighted": true, "sense": 560.0, "mulch": 50.0, "family": "rotten"},
-	"count": {"hp": 13000.0, "speed": 140.0, "radius": 48.0, "damage": 46.0, "reach": 118.0, "windup": 0.8, "start": 0.0,
+	"count": {"hp": 15000.0, "speed": 140.0, "radius": 48.0, "damage": 46.0, "reach": 118.0, "windup": 0.8, "start": 0.0,
 		"attack": "slam", "steady": 0.0, "sighted": true, "sense": 2000.0, "mulch": 60.0, "family": "rotten"},
 }
+
+
+## What a growth does at a tier.
+static func does(id: String, tier: int) -> String:
+	return MUTATIONS[id].text if tier < 2 else MUTATIONS[id].more[tier - 2]
+
+
+## How many places there is something for.
+static func places() -> int:
+	return PLACES.keys().filter(func(place): return MUTATIONS.values().any(func(growth): return growth.place == place)).size()

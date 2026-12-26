@@ -10,9 +10,11 @@ const Progress := preload("res://progress.gd")
 const World := preload("res://world.gd")
 const Title := preload("res://ui/title.gd")
 const Tools := preload("res://tools.gd")
+const Strength := preload("res://strength.gd")
 const Digging := preload("res://ui/digging.gd")
 const Book := preload("res://ui/book.gd")
 const Sprouting := preload("res://ui/sprouting.gd")
+const Belt := preload("res://ui/belt.gd")
 
 const TIERS := ["", "  I", "  II", "  III"]
 const PLAIN := Color("e8dcc0")
@@ -205,6 +207,10 @@ func _fill(families: Array) -> void:
 func _grow(id: String, to: int) -> void:
 	var player := _player()
 	player.tiers.erase(id)
+	var old: String = player.in_place_of(id)
+	if to > 0 and old != "":
+		player.tiers.erase(old)
+		player.mutations.erase(old)
 	if to == 0:
 		player.mutations.erase(id)
 	elif id not in player.mutations:
@@ -213,7 +219,7 @@ func _grow(id: String, to: int) -> void:
 		player.tiers[id] = to
 	player.mold_used = mini(player.mold_used, player.tier("mold"))
 	_pair()
-	_run().threat = mini(_run().threat, player.tiers.values().count(player.TIERS) / 3)  # what is already hardened stays so
+	_run().threat = mini(_run().threat, Strength.anger(player.tiers.values().count(player.TIERS)))  # what is already hardened stays so
 	_run().stir()
 	_run().view.sprouted()
 
@@ -239,7 +245,6 @@ func _hold(id: String, wanted: bool) -> void:
 ## Pairs end when half of them is gone, and nobody keeps more health or mulch than he can hold.
 func _pair() -> void:
 	var player := _player()
-	player.synergies.assign(player.synergies.filter(func(id): return Content.SYNERGIES[id].needs.all(func(need): return need in player.mutations or need in player.relics)))
 	player._match_synergies()
 
 
@@ -317,7 +322,7 @@ func close() -> void:
 	_sheet.hide()
 	if _run() != null:
 		var screen: Control = _run().get_node("HudLayer/Hud").screen
-		get_tree().paused = screen is Book or screen is Sprouting
+		get_tree().paused = screen is Book or screen is Sprouting or screen is Belt
 
 
 func _process(_delta: float) -> void:

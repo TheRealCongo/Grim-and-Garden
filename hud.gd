@@ -5,6 +5,7 @@ extends Control
 const Ink := preload("res://ui/ink.gd")
 const Book := preload("res://ui/book.gd")
 const Sprouting := preload("res://ui/sprouting.gd")
+const Belt := preload("res://ui/belt.gd")
 const Bench := preload("res://ui/bench.gd")
 const Ending := preload("res://ui/ending.gd")
 const Between := preload("res://ui/between.gd")
@@ -131,6 +132,15 @@ func _show_growths() -> void:
 		_player.world.view.sprouted()
 		_close_growths())
 	_player.world.view.sprout_ahead(_player.choices)
+	get_tree().paused = true
+
+
+## His belt is full and he wants another relic.
+func _show_belt() -> void:
+	_open(Belt.new(world.asking.id, _player))
+	screen.chose.connect(func(out: String):
+		world.swap(out)
+		_close_growths())
 	get_tree().paused = true
 
 
@@ -349,8 +359,13 @@ func _process(delta: float) -> void:
 	if screen is Sprouting:
 		if _player.choices.is_empty():
 			_close_growths()
+	elif screen is Belt:
+		if world.asking.is_empty():
+			_close_growths()
 	elif screen == null and world.over == "" and world.pulled() == 0.0 and not _player.choices.is_empty() and is_visible_in_tree():
 		_show_growths()
+	elif screen == null and world.over == "" and not world.asking.is_empty() and is_visible_in_tree():
+		_show_belt()
 	if world.over != "" and screen == null and is_visible_in_tree():
 		if _over_for == 0.0:
 			_book()
@@ -391,7 +406,7 @@ func _redraw_changes() -> void:
 	var player := _player
 	var view = world.view
 	var any := [player, size, get_window().size, Ink.on_pad, screen]
-	var gone := _shown <= 0.0 or screen is Ending or screen is Bench or screen is Sprouting
+	var gone := _shown <= 0.0 or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt
 	for part in _parts:
 		part.visible = not gone
 		part.modulate.a = _shown
@@ -484,7 +499,7 @@ func _new_grave() -> void:
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
-	if _player == null or screen is Ending or screen is Bench or screen is Sprouting:  # the way down is an Ending too
+	if _player == null or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt:  # the way down is an Ending too
 		return
 	if _shown <= 0.0:
 		if world.over == "" or world.farewell > 0.0:
@@ -672,7 +687,7 @@ func _draw_growths(on: Node2D) -> void:
 		things.append([id, Content.SYNERGIES[id].name, Color("9cc4c2")])
 	for id in _player.relics:
 		if id != "gourd":
-			things.append([id, (Content.CURSED if Content.CURSED.has(id) else Content.RELICS)[id].name, Color("e58a78") if Content.CURSED.has(id) else Ink.BONE])
+			things.append([id, (Content.CURSED if Content.CURSED.has(id) else Content.RELICS)[id].name, Ink.PALE if id == "dandelion" and _player.dandelion_used else Color("e58a78") if Content.CURSED.has(id) else Ink.BONE])
 	if "gourd" in _player.relics:  # last, so its button stays in sight
 		things.append(["gourd", Content.RELICS.gourd.name, Ink.BONE])
 	var crowd := maxi(things.size() - NAMED, 0) if things.size() > NAMED + 2 else 0
@@ -762,6 +777,8 @@ func _draw_prompt(bottom: float) -> float:
 			text += "\n" + world.bond(thing)
 		elif world.things.any(func(other): return other != thing and other.get("group", 0) == thing.group):
 			text += "\nThe other one crumbles."
+		if not bound and thing.id not in _player.relics and _player.relics.size() >= _player.LOOPS:
+			text += "\nYour belt is full. One would have to go back."
 	elif thing.kind == "abyss":
 		title = "Peer into the abyss"
 		text = "Take what you want from up here first"

@@ -1,6 +1,97 @@
 {
 	"issues": [
 		{
+			"version": "BETA 1.2",
+			"price": "Price: one tetanus shot",
+			"headline": "Undertaker buys a rake",
+			"lead": "Tool shed opens in the Greenhouse. Neighbours are counting their fingers.",
+			"picture": "x_room_shed",
+			"caption": "The shed. Knock first.",
+			"stories": [
+				{
+					"title": "Two hands, six tools",
+					"text": "One tool goes in the hand, one on the back. Six to pick from, one of them breathes. You choose before you dig, not while something is chewing on you."
+				},
+				{
+					"title": "Accounting is upset",
+					"text": "Accounting ordered one shovel in 1874 and considers the matter closed."
+				},
+				{
+					"title": "Rake left lying about",
+					"text": "Lie down beside it and somebody will step on it. It is the oldest joke in the trade. It still does 40 damage."
+				},
+				{
+					"title": "Trowel missing",
+					"text": "The Rusty Trowel is not for sale. It was last seen in a garden that nobody admits to having."
+				},
+				{
+					"title": "Seeds: the party is over",
+					"text": "Seeds no longer fall out of everything you look at. Beat something for them, like honest people."
+				}
+			]
+		},
+		{
+			"version": "BETA 1.2",
+			"price": "Page two. Mind the stains",
+			"headline": "Body declared full",
+			"lead": "Eight places, one growth in each. Surgeon: \"We ran out of him.\"",
+			"picture": "standing",
+			"caption": "Before. We do not print the after.",
+			"stories": [
+				{
+					"title": "One head, one mushroom",
+					"text": "A new growth on a taken spot throws out the old one. You are asked first. Read the question. It is your head."
+				},
+				{
+					"title": "Belt holds six relics",
+					"text": "For a seventh, one goes back into the ground. The ground has not complained."
+				},
+				{
+					"title": "Landlords stand in line",
+					"text": "By height, by health and by temper. The Duke goes first. The Widow was asked to stop being the largest and took it badly."
+				},
+				{
+					"title": "Winning no longer included",
+					"text": "Readers wrote that they could not lose if they tried. We have looked into it. You can now."
+				},
+				{
+					"title": "Widow gives herself away",
+					"text": "She throws thorns. You have a shovel. This paper will say no more, but the game now does."
+				}
+			]
+		},
+		{
+			"version": "BETA 1.2",
+			"price": "Page three. Bring a rope",
+			"headline": "Abyss asks for a moment",
+			"lead": "It used to grab people. It has been spoken to, and now waits until you look in.",
+			"picture": "news_abyss",
+			"caption": "The abyss. It looks like a hand. It is a hand.",
+			"stories": [
+				{
+					"title": "Time to tidy up",
+					"text": "Beat a landlord and the floor opens, but nothing pulls at you. Pick up your mulch. Have a think. Then peer in, if you must."
+				},
+				{
+					"title": "Complaints welcome",
+					"if": "report",
+					"text": "A form for bugs and ideas hangs on the title and on the pause screen. No account needed. It goes up on a public page, where we read it and wince."
+				},
+				{
+					"title": "Sack of Urea",
+					"text": "New at the Potting Bench: ten sacks, and each makes you rot faster. Do not ask where it is from. It is from where you think."
+				},
+				{
+					"title": "Vermin learn to fall over",
+					"text": "They used to turn into mulch on the spot, which upset the children. Now they fall over and burst."
+				},
+				{
+					"title": "Paper grows a back",
+					"text": "Turn this paper over for what really changed, in plain words. No jokes there. We checked."
+				}
+			]
+		},
+		{
 			"version": "BETA 1.1",
 			"price": "Price: one turnip, washed",
 			"headline": "Undertaker gets a name",
@@ -11,11 +102,6 @@
 				{
 					"title": "What do we call you?",
 					"text": "The game now asks for the name on the headstone. It turns up on the stone, in this paper and in the Ledger. Leave it empty and you stay \"the undertaker\". Second thoughts go in the settings, under Playing."
-				},
-				{
-					"title": "Complaints welcome",
-					"if": "report",
-					"text": "A form for bugs and ideas hangs on the title and on the pause screen. No account needed. It shows you all that it sends. Your name is not on it."
 				},
 				{
 					"title": "Local paper prints itself",
@@ -138,8 +224,7 @@
 	],
 	"changes": [
 		{
-			"version": "Next update",
-			"waiting": true,
+			"version": "BETA 1.2",
 			"sections": [
 				{
 					"title": "New",
@@ -178,6 +263,28 @@
 					]
 				},
 				{
+					"title": "Six relics, one growth to a place",
+					"lines": [
+						"Every growth has its place on your body: head, shoulders, back, belly, shovel hand, spray hand or feet. There is one to each place, and the card says which. A new one there replaces the old one and keeps its tier, but only after you say so.",
+						"You can also leave all three cards.",
+						"Your belt holds six relics. For a seventh, one has to go back into the ground.",
+						"A growth joins in a pair from tier 2. The pair ends when half of it goes. The cards say so before you pick.",
+						"A growth gives 6% damage and 6 health, tiers 2 and 3 give 3 each. Was: 4, then 2 each.",
+						"Growths cost 45 mulch, then 17 more each time. The tenth costs another 90 on top, the eleventh 180, and so on, so a run pays for about 16 of 21 and you choose. Was: 20 more each time, never over 165. With everything at tier 3 a change costs 200.",
+						"Coffin Nail, The Red Tooth and Widow's Weeds add up with your other damage. Before, they multiplied it.",
+						"Festering Shovel: also poisons for 45%, 80% or 115% of each hit.",
+						"In a Daily Grave everybody who does the same is offered the same growths and relics."
+					]
+				},
+				{
+					"title": "How strong they are",
+					"lines": [
+						"Growths at tier 3 make vermin tougher by 5% health and 3% damage at three and at six. Was: 25% and 12%.",
+						"After each fall all enemies are tougher than in the first world: 20%, 35% and 55% more health, 18%, 30% and 50% more damage. Was: 20%, 30% and 45% for both.",
+						"Ordinary vermin after the first world have more health still: another 60%, 30% and 50% in worlds two, three and four. Mini-bosses do not. Most of them no longer fall to one blow."
+					]
+				},
+				{
 					"title": "Relics",
 					"lines": [
 						"Spat Boots: you run half as fast again for 1.5 seconds after a dash. Was: 12% faster walking.",
@@ -188,7 +295,7 @@
 						"Lucky Button: pots also burst and hurt the vermin beside them.",
 						"Widow's Weeds: vermin turn brittle after half a second of spray. Was: at once.",
 						"The Empty Hourglass: slows all that vermin and bosses do, not only their walk. You also swing a tenth slower.",
-						"The Black Candle: spray sets vermin on fire, and one more beside them. Was: 50% more spray damage.",
+						"The Black Candle: spray sets vermin on fire for 30 damage a second, and one more beside them. Was: 50% more spray damage.",
 						"The Trimmed Wick with the Black Candle: the Candle wins, you see less.",
 						"Gourd Grenade: its card now says that it knocks the General's cap off. It always did."
 					]
@@ -199,14 +306,22 @@
 						"Comfortable Rot: the gas starts at 100 mulch, however much your jar holds.",
 						"Thorns: also hurt whoever touches your corpse.",
 						"Worm Sense: cracked walls show on the map from tier 1, mulch and moles from tier 2. At tier 3 worms bring you mulch while you play dead. It no longer doubles seeds from secrets.",
-						"Fermented Sap: the spray now poisons as strongly as your Festering Shovel.",
+						"Fermented Sap: the spray now poisons as strongly as your Festering Shovel, and poison does half as much again to whoever is wet.",
 						"Tunnel Dash: dashing through the same enemy again within 0.6 seconds hurts it less.",
-						"Pumpkin Wake: weaker if you get up again within 0.85 seconds."
+						"Pumpkin Wake: 60, 100 and 150 damage, was 40, 60 and 80. Weaker if you get up again within 0.85 seconds.",
+						"Pressurised Sap: spray does 60%, 100% and 150% more damage, was 40%, 70% and 100%. It also costs 30%, 50% or 65% less mulch.",
+						"Fungal Cap and Splinter Truffles: their clouds do 80 damage a second. Was: 26.",
+						"Skeleton Crew: a mole bites for 7, was 14. It was better than every other pair."
 					]
 				},
 				{
 					"title": "Bosses",
 					"lines": [
+						"Every boss now has more health than the one before. In a whole run on Medium: Duke 5500, Widow 12000, General 16200, Count 23250. Was: 7600, 19800, 13000, 18850.",
+						"The Duke hits 10% softer.",
+						"The Widow: her veil lets 40% of a hit through, was 28%. A thorn batted back tears it for 1.8 seconds, was 2.3. She hits 30% softer.",
+						"The General: his cap lets 75% of a hit through, was 26%. A gourd takes it off him for 1 second, was 3.2. He hits 35% softer.",
+						"The Count hits 25% harder.",
 						"The Bramble Widow and the General now tell you how to get past the veil and the iron cap, until you have done it once in the fight. Was: nobody said so."
 					]
 				},
@@ -227,6 +342,7 @@
 					"lines": [
 						"Poisoned vermin flashed and made hit sounds without a break.",
 						"Long notes about relics covered the list on the left.",
+						"Beside a wall two relics could lie on the same spot, and you only got at one.",
 						"A damaged save file is now set aside. Before, the next save wrote over it."
 					]
 				}
