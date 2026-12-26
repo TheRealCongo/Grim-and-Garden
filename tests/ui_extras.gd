@@ -43,7 +43,7 @@ func _run() -> void:
 	Ledger.open(MY_LEDGER)
 	Ledger.name_him("")  # or the title would ask first
 	_counts()
-	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "own_dig", "wardrobe", "bench", "shed", "shed_after", "tools", "difficulty", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits"]):
+	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "fights", "own_dig", "wardrobe", "bench", "shed", "shed_after", "tools", "difficulty", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits"]):
 		await call("_" + part)
 	for path: String in [MY_NORMAL, MY_HARDCORE, MY_LEDGER]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -201,7 +201,7 @@ func _limits() -> void:
 	for id in ["thorns", "thorns", "thorns", "spore_burst", "spore_burst"]:
 		player.grow(id)
 	for how: String in ["mouse", "keys", "pad"]:
-		player.choices.assign(["pumpkin", "festering", "roots"])
+		player.choices.assign(["pumpkin", "festering", "comfy_rot"])
 		await wait(1.2)
 		if how == "mouse":
 			hud.screen.cards[2].grab_focus()
@@ -228,8 +228,8 @@ func _limits() -> void:
 		for tier in [1, 2, 3]:
 			var text := Content.does(id, tier)
 			text = text.left(1).to_upper() + text.substr(1) + "."
-			var of: int = GrowthCard.small(text, 78.0)
-			check(Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, 200.0, of).y <= 78.0 and of >= 15, "%s, tier %d: fits above the red board, in %d" % [id, tier, of])
+			var of: int = GrowthCard.small(text, GrowthCard.ROOM)
+			check(Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, 200.0, of).y <= GrowthCard.ROOM and of >= 15, "%s, tier %d: fits above the red board, in %d" % [id, tier, of])
 	check(hud.screen.cards.map(func(card): return card.old) == ["thorns", "", ""], "only what would take a place says so")
 	for how: String in ["double click", "double Enter", "held Enter", "double number", "double pad", "held pad", "click"]:
 		hud.screen.cards[0].grab_focus()
@@ -633,7 +633,7 @@ func _daily_title() -> void:
 	const Daily := preload("res://daily.gd")
 	const DailyCard := preload("res://ui/daily_card.gd")
 	# afterwards the title looks for its shelves where the game keeps them: only ever in the folder of this run
-	if not "/ideas/ad/" in OS.get_user_data_dir().replace("\\", "/"):
+	if not "/tools/ad/" in OS.get_user_data_dir().replace("\\", "/"):
 		check(false, "this part needs a save folder of its own")
 		return
 	Ledger.daily = {}
@@ -914,6 +914,89 @@ func _ledger() -> void:
 	await click(middle(book.buttons.close))
 	check(closed[0], "the book can be closed")
 	book.queue_free()
+
+
+## The fights with the four: an empty book, one fight, and three hundred.
+func _fights() -> void:
+	const Fights := preload("res://fights.gd")
+	var before: String = Fights.path
+	Fights.path = "user://test_fights_%d.jsonl" % OS.get_process_id()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	for many: int in [0, 1, 7, 300]:
+		var lines := PackedStringArray()
+		for i in many:
+			var result: String = ["lost", "won", "won", "left", "lost"][i % 5] if many > 1 else "lost"
+			var boss: String = Ledger.BOSSES[dice.randi() % (4 if many > 7 else 2)]
+			lines.append(JSON.stringify({"boss": boss, "difficulty": Ledger.DIFFICULTIES.keys()[(i / 2) % 4], "result": result, "by": "" if result != "lost" else ["heapling", boss, "sergeant", "pallbearer"][i / 5 % 4] if many > 1 else boss, "seconds": dice.randf_range(41.0, 340.0) if i != many - 3 else 3725.0, "lost": 60.0,
+				"hits": {boss + ":charge": {"n": dice.randi() % 9, "lost": 41.0}, "turnip": {"n": dice.randi() % 4, "lost": 8.0}}, "molds": 0, "dandelion": false, "hand": "shovel", "back": "sprayer", "tools": {}, "growths": {}, "relics": [], "version": "BETA 1.2.2", "date": "2026-12-26 01:30", "grave": i + 1, "world": 1}))
+		var file := FileAccess.open(Fights.path, FileAccess.WRITE)
+		file.store_string("\n".join(lines) + "\n")
+		file.close()
+		Fights._known = null  # it is read once, and this is another book
+		if many == Fights.MOST:
+			Fights.add({"boss": "count", "difficulty": "hard", "result": "won", "seconds": 187.0, "hits": {"count:slam": {"n": 2, "lost": 30.0}, "teapot": {"n": 1, "lost": 6.0}}})
+			check(Fights.last(1)[0].boss == "count" and Fights.last().size() == many, "one more goes on top, and the oldest makes room")
+		var book: Control = await show_alone(LedgerBook.new())
+		book.turn(book.FIGHTS)
+		await wait(0.6)
+		await picture("x_fights_%d" % many)
+		check(book._records.values().all(func(sum): return sum.won == 0 or sum.best > 0.0), "%d: whoever was beaten has a best time" % many)
+		check(book.spread == book.FIGHTS and book.fights.size() == many, "%d fights in the book" % many)
+		var owner := focus()
+		await key(KEY_DOWN)
+		if many <= book.LINES:
+			check(book.first == 0 and focus() != owner, "%d: nothing more below, so down goes to the next button" % many)
+		else:
+			await wait(0.1)
+			check(book.first == 1 and focus() == owner, "down shows an older one (%d)" % book.first)
+			await pad(JOY_BUTTON_DPAD_DOWN)
+			await wait(0.1)
+			check(book.first == 2 and focus() == owner, "so does the pad (%d)" % book.first)
+			var wheel := InputEventMouseButton.new()
+			wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+			wheel.position = root.get_final_transform() * Vector2(900, 300)
+			wheel.global_position = wheel.position
+			await press(wheel)
+			check(book.first == 5, "and the wheel, three at a time (%d)" % book.first)
+			Input.action_press("ui_down")
+			await until(func(): return book.first == many - book.LINES, 9.0)
+			Input.action_release("ui_down")
+			check(book.first == many - book.LINES, "held, it goes to the very first fight (%d)" % book.first)
+			await picture("x_fights_oldest")
+			await key(KEY_DOWN)
+			check(focus() != owner, "and from there to the buttons")
+			await key(KEY_UP)
+			await wait(0.1)
+			check(book.first == many - book.LINES - 1, "up goes back to the later ones (%d)" % book.first)
+		await key(KEY_RIGHT)
+		await wait(0.6)
+		check(book.spread == book.LAST, "right still turns the page")
+		book.queue_free()
+		await wait(0.1)
+	# Whoever was beaten before there was a diary is no stranger.
+	var counted := Ledger._counts.duplicate()
+	Ledger._counts = {"beat_duke": 4.0, "beat_count": 2.0, "fights_lost_duke": 1.0, "fights_lost_widow": 1.0}
+	Fights.path = "user://test_fights_none.jsonl"
+	Fights._known = null
+	var veteran: Control = await show_alone(LedgerBook.new())
+	veteran.turn(veteran.FIGHTS)
+	await wait(0.6)
+	await picture("x_fights_veteran")
+	check(veteran._records.duke.lost == 1 and veteran._records.count.lost == 0 and veteran.fights.is_empty(), "the totals outlive the diary")
+	veteran.queue_free()
+	Ledger._counts = counted
+	Fights.path = "user://test_fights_%d.jsonl" % OS.get_process_id()
+	for boss: String in Ledger.BOSSES:
+		for by: String in LedgerBook.BY:
+			var ended: String = LedgerBook.how_it_ended({"result": "lost", "by": by, "boss": boss})
+			check(Ink.fitting(ended, LedgerBook.WIDE - 18.0 - 292.0, 21) >= 17, "'%s' can be read in its column" % ended)
+	check(Epitaphs.KILLERS.keys().all(func(id): return id in LedgerBook.BY or id in Ledger.BOSSES), "whoever can kill him has a name here")
+	check(LedgerBook.how_it_ended({"result": "lost", "by": "something new", "boss": "duke"}) == "lost to somebody", "whoever is not known yet is somebody")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Fights.path))
+	Fights.path = before
+	Fights._known = null
+	Fights._late.clear()
 
 
 ## A torn page as it lies in each kind of hidden place, and what is said when it is picked up on foot.
@@ -1937,7 +2020,7 @@ func _credits() -> void:
 	var whole: float = credits.lasts()
 	check(whole >= 60.0 and whole <= 75.0, "the credits take 60 to 75 seconds (%.1f)" % whole)
 	var people: Array = credits.lines.filter(func(line): return line.has("person"))
-	check(people.size() == 27 and Credits.GROUPS.all(func(group): return not group[1].is_empty()), "27 names in %d groups, none of them empty" % Credits.GROUPS.size())
+	check(people.size() == 28 and Credits.GROUPS.all(func(group): return not group[1].is_empty()), "28 names in %d groups, none of them empty" % Credits.GROUPS.size())
 	var beside: Array = people.filter(func(line): return line.person[3] not in ["", "gerald"])
 	check(beside.filter(func(line): return line.person[3] == "terrys")[0].side == 1, "Big Terry hangs in from the right")
 	var reach := func(line: Dictionary) -> Rect2:
@@ -1993,7 +2076,7 @@ func _credits() -> void:
 	credits = await show_alone(Credits.new())
 	credits.leave.connect(func(): left[0] += 1)
 	check(Sound._tracks.music == "music_credits", "they have their music")
-	for who: String in ["phil", "artie", "paige", "noah", "lolly", "drew", "bill", "mark", "anna", "vandal"]:
+	for who: String in ["phil", "artie", "paige", "noah", "lolly", "drew", "bill", "mark", "anna", "vandal", "mailbox", "bones"]:
 		var line: Dictionary = credits.lines.filter(func(one): return one.has("person") and one.person[3] == who)[0]
 		credits.clock = credits.when(line.y - 300.0)
 		await wait(0.1)
@@ -2464,7 +2547,7 @@ func _buried() -> void:
 		for i in 2:
 			if shot[1 + i] != "":
 				Ledger.wearing[["hat", "coat"][i]] = shot[1 + i]
-		var ending: Control = await show_alone(Ending.new({"gave_up": shot[3], "killer": shot[4], "line": "I was lying down anyway.", "number": 7, "seeds": 14, "headline": "Hole filled at last", "facts": facts, "hook": "3 more seeds buy the Whetted Shovel at the potting bench.", "family": shot[5], "spend": false}))
+		var ending: Control = await show_alone(Ending.new({"gave_up": shot[3], "killer": shot[4], "line": "I was lying down anyway.", "number": 7, "difficulty": "medium", "seeds": 14, "headline": "Hole filled at last", "facts": facts, "hook": "3 more seeds buy the Whetted Shovel at the potting bench.", "family": shot[5], "spend": false}))
 		ending.clock = 4.0
 		await wait(0.1)
 		await picture("x_buried_" + shot[0])
@@ -2541,11 +2624,12 @@ func _quitters() -> void:
 					await until(func(): return is_down(world), 14.0)
 					await wait(0.5)
 					check(Ledger.count("runs") == 1 and Ledger.count("deaths") == 0, story + "one run, no death")
+					check(hud.screen != null and hud.screen.run.get("difficulty") == difficulty, story + "the paper says how hard it was")
 					world.go_down()
 					await wait(0.3)
 				"won":
 					await until(func(): return hud.screen != null and hud.screen.get_script() == Won, 12.0)
-					check(hud.screen != null and hud.screen.get_script() == Won and Ledger.count("runs") == 1, story + "the last page")
+					check(hud.screen != null and hud.screen.get_script() == Won and Ledger.count("runs") == 1 and hud.screen.run.difficulty == difficulty, story + "the last page, and how hard it was")
 			Ledger.save_file()
 			check(once.call(), story + "and still exactly once")
 			if is_instance_valid(world):

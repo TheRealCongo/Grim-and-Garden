@@ -1,6 +1,32 @@
 {
 	"issues": [
 		{
+			"version": "BETA 1.2.2",
+			"price": "Price: one tuft, slightly used",
+			"headline": "Mold keeps man alive, asks for thanks",
+			"lead": "Undertaker survives the last blow. Something green on him took it personally.",
+			"picture": "mold",
+			"caption": "The mold, with an earlier customer.",
+			"stories": [
+				{
+					"title": "Count your tufts",
+					"text": "Stubborn Mold now shows how many killing blows are left in it, beside your health. When it saves you, you will hear it. So will the neighbours."
+				},
+				{
+					"title": "Poisoned, and sorry",
+					"text": "Whoever tastes the Festering Shovel hits softer until the poison is out. The Duke's bombs do not taste anything."
+				},
+				{
+					"title": "Ledger keeps score",
+					"text": "Your fights with the four bosses now have two pages of their own. Won, lost, and how long you lasted. We did not ask them for their side."
+				},
+				{
+					"title": "Books put in a safe",
+					"text": "If the game dies while writing, your Ledger should outlive it. One of you is enough."
+				}
+			]
+		},
+		{
 			"version": "BETA 1.2.1",
 			"price": "Price: one stamp",
 			"headline": "Postman told to come every time",
@@ -245,6 +271,39 @@
 		}
 	],
 	"changes": [
+		{
+			"version": "BETA 1.2.2",
+			"sections": [
+				{
+					"title": "Menus",
+					"lines": [
+						"New in the settings, under Playing: \"Look now\" asks for a new version at once and says what came out. It works with \"Look for updates\" switched off too. Was: only by starting the game again.",
+						"New: the newspaper after every grave says how hard it was. Was: nowhere.",
+						"New in the Ledger: a spread for your fights with the four bosses. Won, lost, best and usual time of the fight on the left, the last 300 fights on the right, a line for each. Was: only how often you beat them. Fights from before this update are not in it."
+					]
+				},
+				{
+					"title": "Changed",
+					"lines": [
+						"The credits name Mailbox, who tests from far away. Nobody has met him.",
+						"The cards of growths, relics and pairs say in plain words what each one does for you, then the numbers. Tier 2 and 3 say how much wider or further it reaches than tier 1. Was: distances in shovel lengths. The words changed, the rules did not.",
+						"Whoever your Festering Shovel has poisoned hits 10, 20 or 30% softer, at tier 1, 2 and 3. Only the Duke's bombs and roots keep their full force. Was: poison did not touch their strength.",
+						"Stubborn Mold says how many killing blows it will still survive, with tufts beside your health bar, in your list on the left and each time it saves you. Was: the list only said when all were used up.",
+						"When Stubborn Mold saves you, you see and hear it: a bone cracks, a tuft of mold bursts out of you and a pale light runs round you. The last time there is only dust. Was: it looked and sounded like any other hit."
+					]
+				},
+				{
+					"title": "Fixed",
+					"lines": [
+						"If the game ends in the middle of saving, your Ledger and your seeds are still there. Was: the file could be cut in half or left empty.",
+						"A Ledger that cannot be read is put aside, under its own name with .broken behind it. Was: the next save wrote over it.",
+						"If another program holds your save files while the game starts, the game waits for them, and writes nothing over them before it has read them. Was: it began with an empty Ledger, and the next save wrote that over yours.",
+						"The helpers of a mini-boss stay inside the fence with you. Was: beside the fence one could land outside, and the gates stayed shut until you got it from there.",
+						"In the corners of a shut graveyard the fight goes on as anywhere else. Was: if the last of a wave died while you stood in a corner, no next wave came and no gate opened until you stepped inwards."
+					]
+				}
+			]
+		},
 		{
 			"version": "BETA 1.2.1",
 			"sections": [

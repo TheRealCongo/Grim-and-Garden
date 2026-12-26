@@ -35,6 +35,8 @@ func _run() -> void:
 	if words.size() < 4 or words[3] == "update":
 		await _update()
 		await _asks()
+	if words.size() < 4 or words[3] in ["update", "look_now"]:
+		await _look_now()
 	_sweep()
 	failures += errors.report()
 	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d POST CHECKS PASSED" % passed)
@@ -346,7 +348,7 @@ func _names() -> void:
 	for line: String in ["%s takes nap", "%s digs own grave", "%s undertaken"]:
 		var headline := line % Ledger.called
 		check(Ink.fitting(headline.to_upper(), 312, 40, Ink.tall) >= 26 or Ending.column_size(headline) >= 24, "'%s' fits into the paper" % headline)
-	var ending: Control = Ending.new({"gave_up": false, "killer": "turnip", "line": "Turnip beats spade.", "number": 7, "seeds": 14, "headline": "%s digs own grave" % Ledger.called, "facts": [["Time below", "4:12"], ["Growths", "3"]], "hook": "3 more seeds buy the Whetted Shovel at the potting bench.", "family": "rotten", "spend": false})
+	var ending: Control = Ending.new({"gave_up": false, "killer": "turnip", "line": "Turnip beats spade.", "number": 7, "difficulty": "hard", "seeds": 14, "headline": "%s digs own grave" % Ledger.called, "facts": [["Time below", "4:12"], ["Growths", "3"]], "hook": "3 more seeds buy the Whetted Shovel at the potting bench.", "family": "rotten", "spend": false})
 	root.add_child(ending)
 	await wait(4.0)
 	await picture("p_name_stone")
@@ -585,3 +587,96 @@ func _one_look(server: TCPServer, code: String, body: String) -> Array:
 		said[1] = "offered before the answer was there"
 	updater.queue_free()
 	return said
+
+
+## Seconds of the clock on the wall: another program has to answer.
+func real(seconds: float) -> void:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await process_frame
+
+
+## "Look now" in the settings, with mouse, keys and pad.
+func _look_now() -> void:
+	var before := [Updater.source, Updater.notes, Updater.active, Updater.heard]
+	Updater.notes = "user://test_post_updates.json"
+	Updater.active = true
+	Updater.heard = true
+	# the button, with the switch off
+	Updater.source = relay + "/newest"
+	var title := fresh_title()
+	Settings.change("updates", false)
+	title._choose("settings")
+	var book: Control = title.screen
+	var tick: Control = book.lines.playing[-2]
+	var button: Control = book.lines.playing[-1]
+	check(button == book.ask_now, "it is the last thing on the page")
+	await click(middle(book.tabs.playing))
+	await wait(0.3)
+	check(button.visible and tick.label == "Look for updates" and not Settings.now.updates, "the button is there, also with the switch off")
+	check(tick.position.x + tick.size.x <= button.position.x and book.lines.playing.all(func(line): return line.position.y + line.size.y <= 594.0 and line.position.x + line.size.x <= 1144.0), "beside the switch, and on the page")
+	await picture("p_updates_off")
+	await click(middle(button))
+	await real(1.5)
+	check(title.updater.answer == "newest" and not Settings.now.updates, "the mouse asks at once, although this launch has asked already")
+	await picture("p_updates_newest")
+	await key(KEY_A)
+	check(focus() == tick, "left is the switch")
+	await key(KEY_W)
+	check(focus() == book.lines.playing[-3], "above it the name")
+	await key(KEY_S)
+	check(focus() == tick, "down is the switch again")
+	await key(KEY_D)
+	check(focus() == button, "right is the button")
+	Updater.source = relay + "/refused"
+	await key(KEY_ENTER)
+	await real(1.5)
+	check(title.updater.answer == "unreached", "Enter asks too, and a refusal is said")
+	await picture("p_updates_unreached")
+	Updater.source = "http://127.0.0.1:9/"
+	await pad(JOY_BUTTON_A)
+	await real(4.0)
+	check(title.updater.answer == "unreached", "so is no GitHub at all: " + title.updater.answer)
+	Updater.source = relay + "/silent"
+	await key(KEY_ENTER)
+	await key(KEY_ENTER)
+	await real(0.5)
+	check(title.updater.answer == "asking" and title.updater.get_children().filter(func(node): return node is HTTPRequest and not node.is_queued_for_deletion()).size() == 1, "pressed twice, it asks once and says that it is asking")
+	await picture("p_updates_asking")
+	title.updater.hush()
+	check(title.updater.answer == "", "and it can be stopped")
+	Updater.source = relay + "/newer"
+	title.updater.found = {"version": "BETA 98.0", "size": 1e9, "url": "", "digest": ""}  # an older answer hangs there already
+	await wait(0.1)
+	check(title.planks.update.label == "BETA 98.0 is out", "one note: " + title.planks.update.label)
+	await pad(JOY_BUTTON_A)
+	await real(1.5)
+	check(title.planks.update.label == "BETA 99.0 is out", "the note follows the newer answer: " + title.planks.update.label)
+	check(title.updater.answer == "newer" and title.planks.has("update"), "the controller finds a new one, and the note hangs on the title")
+	await picture("p_updates_newer")
+	await click(middle(book.tabs.sound))
+	await click(middle(book.tabs.playing))
+	check(not book._looking, "the answer goes when you leaf on")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	await wait(0.3)
+	await click(middle(title.planks.update))
+	await wait(0.3)
+	check(title.get_child(-2).get_script() == UpdateCard, "the note opens the card")
+	await key(KEY_ESCAPE)
+	title.queue_free()
+	await wait(0.1)
+	# nobody could fetch one there
+	Updater.active = false
+	title = fresh_title()
+	title._choose("settings")
+	title.screen.show_tab("playing")
+	await wait(0.1)
+	check(not title.screen.ask_now.visible, "no button in the developers' version")
+	title.queue_free()
+	await wait(0.1)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Updater.notes))
+	Updater.heard = before[3]
+	Updater.source = before[0]
+	Updater.notes = before[1]
+	Updater.active = before[2]

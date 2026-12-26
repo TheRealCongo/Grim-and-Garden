@@ -24,6 +24,7 @@ var state := "idle"  # "loading", "checking", "unpacking", "swapping", "starting
 var part := 0.0  # 0..1 of the present state
 var why := ""  # it failed
 var by_hand := false  # and only the download page can help
+var answer := ""  # what became of the last question: "asking", "newer", "newest" or "unreached"
 var _ask: HTTPRequest = null
 var _load: HTTPRequest = null
 var _thread: Thread = null
@@ -95,18 +96,36 @@ func _init() -> void:
 
 ## Asks GitHub, once for each launch of the game.
 func look() -> void:
-	if not active:
+	if not active or _ask != null:
 		return
 	if heard:
 		_recall()
 		return
+	answer = "asking"
 	_ask = HTTPRequest.new()
 	_ask.timeout = 15.0
 	_ask.body_size_limit = 1 << 21
 	_ask.request_completed.connect(_heard)
 	add_child(_ask)
 	if _ask.request(source, ["User-Agent: grim-and-garden", "Accept: application/vnd.github+json"]) != OK:
+		hush()
+		answer = "unreached"
 		_recall()
+
+
+## Asks again, because somebody wants to know now.
+func ask() -> void:
+	heard = false
+	look()
+
+
+## Somebody is about to act on what was found: it must not change under their nose any more.
+func hush() -> void:
+	if _ask != null:
+		_ask.cancel_request()
+		_ask.queue_free()
+		_ask = null
+		answer = ""
 
 
 ## What GitHub said the last time. Not while a question is on its way: the note on the title would keep the old answer.
@@ -118,12 +137,15 @@ func _recall() -> void:
 
 func _heard(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_ask.queue_free()
+	_ask = null
 	var parser := JSON.new()
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or parser.parse(body.get_string_from_utf8()) != OK or not parser.data is Array:
+		answer = "unreached"
 		_recall()  # offline or turned away: that is no answer, so the last one holds and the next title asks again
 		return
 	heard = true
 	found = _newest(parser.data)
+	answer = "newest" if found.is_empty() else "newer"
 	_remember()
 
 

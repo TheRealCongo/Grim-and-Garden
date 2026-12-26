@@ -6,6 +6,9 @@ GROUPS = ("player", "vermin", "world", "boss", "heap", "descent", "gerald", "men
 
 
 ORDER = {"clock_tick": "alternate", "seed_count": "climb"}
+ENDS = {n: ["mold_holds", "mold_tears"] for n in ("mold_holds", "mold_tears")}       # whose place it takes: they fade out quickly as it begins
+STAYS = ("mold_holds", "mold_tears")                                                # heard to the end even when Gerald walks in and everything else stops
+FRONT = STAYS                                                                       # everything but the warnings makes room for them
 WARNINGS = ("widow_aim", "duke_rise_warning", "morell_horn_breath", "geyser_hiss", "eye_warn", "lantern_notice", "cocoon_fuse", "shell_whistle", "count_rise_warning", "count_inhale", "count_toast", "host_looks_up")
 is_warning = lambda n: n.endswith("_windup") or n in WARNINGS
 
@@ -71,6 +74,9 @@ if __name__ == "__main__":
             if e["fit"]: out[n]["move_seconds"] = e["fit"]
             if is_warning(n): out[n]["warning"] = True                 # heard over everything else
             if n in ORDER: out[n]["order"] = ORDER[n]
+            if n in ENDS: out[n]["ends"] = ENDS[n]
+            if n in STAYS: out[n]["stays"] = True
+            if n in FRONT: out[n]["front"] = True
         for n in [n for n in out if n.startswith("step_")]:           # the same steps, but somebody else's
             out["prowl_" + n[5:]] = out[n] | dict(group="vermin", volume_db=PROWL_DB, max_at_once=6, when="vermin walking near you while you play dead, on the same ground as " + n)
         for n, e in MUSIC.items():

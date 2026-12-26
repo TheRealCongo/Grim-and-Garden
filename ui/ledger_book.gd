@@ -9,6 +9,7 @@ const Ledger := preload("res://ledger.gd")
 const Content := preload("res://content.gd")
 const Gerald := preload("res://gerald.gd")
 const OwnDig := preload("res://ui/own_dig.gd")
+const Fights := preload("res://fights.gd")
 
 const LEFT := Vector2(122, 44)  # where the writing area of each page begins
 const RIGHT := Vector2(688, 44)
@@ -28,10 +29,18 @@ const VERMIN := [
 const HOUSES := [["turnip", 5], ["briarling", 4], ["private", 4], ["heapling", 4]]  # the first in each strata, and how many
 const GENTRY := {"duke": "Abdicated.", "widow": "Reunited, in a way.", "morell": "Discharged.", "count": "Composted. He asked for it."}
 
-const LAST := 6  # spread: always his own dig
+const FIGHTS := 6  # spread: his fights with the four at the bottom
+const LAST := 7  # spread: always his own dig
 const ENDED := {"won": "came back up from", "lost": "stayed in", "gave_up": "gave up in", "left": "walked out of"}
 ## In Gerald's hand: who lay down beside him, one line for each time. From the tenth on he has asked for a name.
 const GUESTS := ["A man with a shovel", "The same man?", "Tall turnip, wilted", "Him again", "A wasp. Brief", "Delivery. Refused", "Somebody's uncle", "Shovel man", "Must ask his name"]
+## The four as he calls them when there is little room, and whoever else can end a fight with them.
+const CALLED := {"duke": "Duke", "widow": "Widow", "morell": "General", "count": "Count"}
+const BY := {"turnip": "a turnip", "wasp": "a wasp", "grub": "a grub", "puffer": "a puffball", "beetle": "a beetle", "briarling": "a briarling", "needler": "a needler", "mole": "a bone mole", "pallbearer": "a pallbearer", "private": "a private", "mortar": "a mortar",
+	"hog": "a truffle hog", "sergeant": "a sergeant", "heapling": "a heapling", "teapot": "a teapot", "tailcoat": "a tailcoat", "butler": "a butler", "geyser": "a geyser", "eye": "the Eye", "wire": "a tripwire", "cocoon": "a cocoon", "gun": "a gun", "pendulum": "a pendulum",
+	"host": "a host", "loom": "a loom stone", "horn": "the horn", "beam": "the limelight", "seed": "being a seed"}
+const LINES := 12  # fights on one page
+const AGAIN := [0.4, 0.09, 0.012]  # seconds until a held key moves on, then between two lines, and after a while
 ## How people spell who only heard it. The first that fits, but never the first letter.
 const HEARD := [["ph", "f"], ["ck", "k"], ["ng", "gn"], ["ee", "ea"], ["ei", "ie"], ["ie", "ei"], ["sh", "sch"], ["k", "ck"], ["c", "k"], ["y", "ie"], ["i", "y"]]
 
@@ -40,6 +49,11 @@ var buttons := {}
 var _turning := 0.0  # 1 to 0 while a page is on its way
 var _from := 0
 var dig := OwnDig.new()
+var fights: Array = Fights.last()  # the latest first
+var first := 0  # the one on top of the page
+var _records := {}  # boss -> won, lost, left, best, usual
+var _held := 0.0  # seconds up or down has been held on that page
+var _wait := 0.0
 
 
 ## Writing on the page that can be pressed.
@@ -68,6 +82,8 @@ func _init() -> void:
 	dig.size = Vector2(WIDE + 26.0, 532)
 	dig.visible = false
 	add_child(dig)
+	for boss: String in Ledger.BOSSES:
+		_records[boss] = Fights.tally(boss).merged({"best": Fights.best(boss), "usual": Fights.usual(boss)})
 
 
 func _ready() -> void:
@@ -117,6 +133,10 @@ func _input(event: InputEvent) -> void:
 		turn(way)
 	elif event.is_action_pressed("restart") and not event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
+	elif spread == FIGHTS and (event.is_action("ui_down") and first < _most() or event.is_action("ui_up") and first > 0):
+		get_viewport().set_input_as_handled()  # up and down belong to the list as long as there is more of it that way
+	elif spread == FIGHTS and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_leaf(3 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3)
 	elif spread == LAST and dig.takes(event):
 		get_viewport().set_input_as_handled()
 	elif spread == LAST and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -126,7 +146,26 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_turning = move_toward(_turning, 0.0, delta / TURN)
 	dig.visible = spread == LAST and _turning == 0.0
+	var way := int(signf(Input.get_axis("ui_up", "ui_down"))) if spread == FIGHTS and _turning == 0.0 else 0
+	if way == 0:
+		_held = 0.0
+		_wait = 0.0
+	else:
+		_wait -= delta
+		while _wait <= 0.0:  # after a while more than one line a frame
+			_leaf(way)
+			_wait += AGAIN[0] if _held == 0.0 else AGAIN[1] if _held < 1.6 else AGAIN[2]
+		_held += delta
 	queue_redraw()
+
+
+## So many fights down the list, or up.
+func _leaf(by: int) -> void:
+	first = clampi(first + by, 0, _most())
+
+
+func _most() -> int:
+	return maxi(fights.size() - LINES, 0)
 
 
 func _draw() -> void:
@@ -164,6 +203,8 @@ func _page(number: int, base: Transform2D) -> void:
 		9: _kept(base)
 		10: _days(base)
 		11: _day_rules(base)
+		FIGHTS * 2: _records_page(base)
+		FIGHTS * 2 + 1: _last_fights(base)
 		LAST * 2: _own_dig(base)
 		LAST * 2 + 1: draw_rect(Rect2(dig.position - RIGHT, dig.size), Color("6d5560"))  # until the page lies flat
 		_: _house(number - 2, base)
@@ -353,6 +394,69 @@ func _day_rules(base: Transform2D) -> void:
 	var won := Ledger.daily.values().filter(func(day): return day.result == "won").size()
 	if won > 0:
 		_remark("Came back up from %s of the last %d." % [["none", "one", "two"][won] if won < 3 else str(won), Ledger.daily.size()], 508)
+
+
+## The four at the bottom: how often, how fast.
+func _records_page(base: Transform2D) -> void:
+	_heading("Fights with the gentry", base)
+	for i in 4:
+		var boss: String = Content.STRATA[i].boss
+		var sum: Dictionary = _records[boss]
+		var fought: bool = sum.won + sum.lost + sum.left > 0
+		var before := Ledger.count("beat_" + boss) > 0  # maybe before there was this book
+		var met := fought or before
+		var y := 74.0 + i * 117.0
+		_portrait(boss, met, Rect2(0, y, 124, 116))
+		var title: String = Content.STRATA[i].boss_name.get_slice(",", 0) if met else "? ? ?"
+		Ink.write(self, title, Vector2(138, y + 38), Ink.fitting(title, WIDE - 138.0, 25, Ink.tall), Ink.INK if met else QUIET, Ink.tall)
+		if not fought:
+			Ink.write(self, "Not since this book was opened." if before else "No fight on the books.", Vector2(138, y + 66), 20, QUIET)
+			continue
+		var much := "won %d, lost %d" % [sum.won, sum.lost] + (", walked out %d" % sum.left if sum.left > 0 else "")
+		Ink.write(self, much, Vector2(138, y + 65), 20, RED)
+		Ink.write(self, "best fight %s, usually %s" % [clock(sum.best), clock(sum.usual)] if sum.won > 1 and sum.usual > 0.0 else "best fight %s" % clock(sum.best) if sum.won > 0 else "Not beaten since." if before else "Still standing.", Vector2(138, y + 91), 20, QUIET)
+
+
+static func clock(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+
+
+## A line for each, the latest on top.
+func _last_fights(base: Transform2D) -> void:
+	_heading("The last fights", base)
+	if fights.is_empty():
+		Ink.write_column(self, "Nothing here yet. Every fight with one of the four is written down from now on, won or not.", Vector2(WIDE / 2.0, 104), WIDE - 30.0, 22, QUIET)
+		return
+	var more := _most() > 0
+	var ends := WIDE - (18.0 if more else 0.0)
+	for head in [["time", 226.0], ["hits", 276.0]]:
+		Ink.write(self, head[0], Vector2(head[1] - Ink.width(head[0], 17), 84), 17, QUIET)
+	for i in mini(LINES, fights.size()):
+		var fight: Dictionary = fights[first + i]
+		var y := 112.0 + i * 34.0
+		var hits := 0
+		for blow: Dictionary in fight.hits.values():
+			hits += int(blow.n)
+		var time := clock(fight.seconds)
+		Ink.write(self, CALLED.get(fight.boss, "?"), Vector2(0, y), 23)
+		Ink.write(self, Ledger.DIFFICULTIES.get(fight.difficulty, {"name": "?"}).name, Vector2(88, y), 19, QUIET)
+		Ink.write(self, time, Vector2(226.0 - Ink.width(time, 21, Ink.tall), y), 21, Ink.INK, Ink.tall)
+		Ink.write(self, str(hits), Vector2(276.0 - Ink.width(str(hits), 21, Ink.tall), y), 21, Ink.INK, Ink.tall)
+		var ended := how_it_ended(fight)
+		Ink.write(self, ended, Vector2(292, y), Ink.fitting(ended, ends - 292.0, 21), Ink.INK if fight.result == "won" else RED if fight.result == "lost" else QUIET)
+	if more:
+		var low := 112.0 + (LINES - 1) * 34.0 + 6.0
+		var high := maxf((low - 92.0) * LINES / fights.size(), 30.0)
+		var top := lerpf(92.0, low - high, float(first) / _most())
+		draw_line(Vector2(WIDE - 3, 92), Vector2(WIDE - 3, low), Color(Ink.INK, 0.35), 3.0, true)
+		draw_line(Vector2(WIDE - 3, top), Vector2(WIDE - 3, top + high), RED, 7.0, true)
+	_remark("%d to %d of %s" % [first + 1, first + LINES, thousands(fights.size())] if more else "The first one on the books." if fights.size() == 1 else "All since this book was opened.", 520)
+
+
+static func how_it_ended(fight: Dictionary) -> String:
+	if fight.result != "lost":
+		return "won" if fight.result == "won" else "walked out"
+	return "lost" if fight.by == fight.boss else "lost to " + BY.get(fight.by, "somebody")
 
 
 func _own_dig(base: Transform2D) -> void:

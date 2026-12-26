@@ -73,6 +73,7 @@ func _march(delta: float) -> void:
 	if _close > 0.9:
 		_close = 0.0
 		world.add_blast(position, stats.reach, STAMP_TIME, stats.damage, kind)
+		world.blasts[-1].what = "stamp"  # on the march, whatever his last order was
 		Sound.play("morell_stamp_windup", position)
 		Sound.play("morell_stamp", position, 1.0, STAMP_TIME / world.tempo())
 		_shout("slam", "")

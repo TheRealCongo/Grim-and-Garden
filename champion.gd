@@ -63,7 +63,10 @@ func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 	if hp > 0.0 and hp < stats.hp * 0.5 and not _called:
 		_called = true
 		for i in HELPERS:
-			var helper: Node2D = world.spawn(world.strata.swarm, world.level.slide(position, Vector2.from_angle(TAU * i / HELPERS) * 110.0, 20.0))
+			var at := position
+			for step in 5:  # in one leap it would clear a fence, and the gates would wait for it for ever
+				at = world.level.slide(at, Vector2.from_angle(TAU * i / HELPERS) * 22.0, 20.0)
+			var helper: Node2D = world.spawn(world.strata.swarm, at)
 			helper.home_place = home_place
 			helper.worth = 0.4
 			helper.alert = true

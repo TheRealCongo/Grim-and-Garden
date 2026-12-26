@@ -341,7 +341,7 @@ func _grow(mouthfuls: int) -> void:
 	bulk = clampi(bulk + mouthfuls, 0, BULK)
 	stats.reach = _full.reach * size()
 	stats.radius = _full.radius * size()
-	stats.damage = _full.damage * (1.0 + STRONG * bulk)
+	stats.damage = _full.damage * (1.0 + STRONG * bulk) * weak
 
 
 func _second_course() -> void:

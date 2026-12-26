@@ -3,6 +3,7 @@ extends RefCounted
 ## Everything is static: preload this file and call add(). Nothing here makes you stronger.
 
 const FILE := "user://grim_and_garden_ledger.json"
+const HALF := ".new"  # behind the name of a book that is still being written
 const SLOTS := ["hat", "coat", "shovel"]
 const LONGEST_NAME := 16
 const DAYS := 10  # of the Daily Grave are kept
@@ -55,6 +56,9 @@ const SETS := {
 }
 
 static var difficulty := "medium"  # the last one chosen
+static var patience := 5  # how often it tries to put a new book in the place of the old one
+static var shut := false  # the book that was read last is there, but another program would not let go of it
+static var _unread := false  # that was the ledger: nobody knows yet what is in it, so nothing is written over it
 static var path := ""  # empty: nothing is read or written (the tests start like that; the title opens FILE)
 static var wearing := {}  # slot -> treat; a slot that is missing holds the undertaker's own
 static var fresh: Array[String] = []  # earned but not yet looked at in the wardrobe
@@ -98,10 +102,12 @@ static func open(file: String) -> void:
 	called = ""
 	asked = false
 	paper_read = ""
-	if path == "" or not FileAccess.file_exists(path):
+	_unread = false
+	if path == "" or not is_there(path):
 		paper_read = version()  # nothing is news to somebody who is new
 		return
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var saved = read(path)
+	_unread = shut
 	if not saved is Dictionary:
 		return
 	for id in saved.get("counts", {}):
@@ -132,11 +138,61 @@ static func open(file: String) -> void:
 
 
 static func save_file() -> void:
-	if path == "":
-		return
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify({"counts": _counts, "wearing": wearing, "fresh": fresh, "told": told, "killer": killer, "killer_again": killer_again, "grudges": grudges, "stopped_before": stopped_before, "last": last, "sets": sets, "daily": daily, "layers": layers, "pages": pages, "difficulty": difficulty, "name": called, "asked": asked, "paper": paper_read, "record": record}, "\t"))
+	if _unread and is_free(path):
+		open(path)
+	if path != "" and not _unread:
+		write(path, JSON.stringify({"counts": _counts, "wearing": wearing, "fresh": fresh, "told": told, "killer": killer, "killer_again": killer_again, "grudges": grudges, "stopped_before": stopped_before, "last": last, "sets": sets, "daily": daily, "layers": layers, "pages": pages, "difficulty": difficulty, "name": called, "asked": asked, "paper": paper_read, "record": record}, "\t"))
+
+
+## Every book is written like this, the bench's too: beside the old one first, and only a finished one takes its place. Whatever ends the game
+## in the middle of it, one of the two is whole. False if there was no room, or nobody may write there.
+static func write(to: String, text: String) -> bool:
+	var file := FileAccess.open(to + HALF, FileAccess.WRITE)
+	if file == null:
+		return false
+	var whole := file.store_string(text)
+	file.close()
+	if not whole or FileAccess.get_file_as_string(to + HALF) != text:  # a full disk
+		return false
+	for i in patience:  # a virus scanner may have its hands on it. Short, for it is in the middle of the game; read() finds the new one in any case
+		if i > 0:
+			OS.delay_msec(10)
+		if DirAccess.rename_absolute(to + HALF, to) == OK:
+			break
+	return true
+
+
+static func is_there(file: String) -> bool:
+	return FileAccess.file_exists(file) or FileAccess.file_exists(file + HALF)
+
+
+## Whether nobody else has his hands on it. A book that was `shut` when it should have been read is whole, and what the game has in its head instead
+## is nothing: whoever wanted it reads it as soon as it is free, and writes nothing before that.
+static func is_free(file: String) -> bool:
+	return [file, file + HALF].all(func(name): return not FileAccess.file_exists(name) or FileAccess.open(name, FileAccess.READ) != null)
+
+
+## What is in a book, or null. A whole new one beside it could not take its place the last time and knows more, whatever became of the old one; half
+## a new one is nothing. A book that cannot be read is put aside, because the next save would write over it.
+static func read(from: String) -> Variant:
+	shut = false
+	for file: String in [from + HALF, from]:
+		if not FileAccess.file_exists(file):
+			continue
+		var page := FileAccess.open(file, FileAccess.READ)
+		for i in patience * 20:  # a scanner or a backup is done with it in no time, as a rule: up to a second, and only then
+			if page != null:
+				break
+			OS.delay_msec(10)
+			page = FileAccess.open(file, FileAccess.READ)
+		if page == null:
+			shut = true
+			return null
+		var saved = JSON.parse_string(page.get_as_text())
+		if saved is Dictionary:
+			return saved
+	DirAccess.copy_absolute(from if FileAccess.file_exists(from) else from + HALF, from + ".broken")
+	return null
 
 
 static func version() -> String:
@@ -201,6 +257,18 @@ static func won(boss: String, difficulty: String, seconds: float, only_shovel: b
 		add("shovel_bosses")
 	_counts["best_" + boss] = minf(seconds, _counts.get("best_" + boss, INF))
 	save_file()
+
+
+## A fight against a boss is over: how often each way, and the fastest one won. The diary (fights.gd) forgets the oldest, these do not.
+static func fought(boss: String, result: String, seconds: float) -> void:
+	add("fights_%s_%s" % [result, boss])
+	if result == "won":
+		_counts["fastest_" + boss] = minf(seconds, _counts.get("fastest_" + boss, INF))
+
+
+## 0 if there is none. Not whole seconds, as count() has them.
+static func fastest(boss: String) -> float:
+	return _counts.get("fastest_" + boss, 0.0)
 
 
 ## What the end of a world adds, won or not. `result` is "won", "lost" or "gave_up" (which is no death), `depth` that world's number from 1.

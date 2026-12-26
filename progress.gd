@@ -49,6 +49,7 @@ var strata := 0  # the world the next grave is dug in
 var difficulty := "medium"  # of Ledger.DIFFICULTIES; change it with choose()
 var hardcore_path := HARDCORE_FILE  # the tests point this and `path` elsewhere
 var _normal_path := FILE
+var _unread := false  # another program had its hands on the file: nothing is written over it before it has been read
 
 
 ## Changes the difficulty. Hardcore swaps to shelves of its own, and the others back.
@@ -79,6 +80,7 @@ func died() -> void:
 		return
 	seeds = 0
 	_lose()
+	_unread = false
 	if path != "":
 		_write(hardcore_path)
 
@@ -92,11 +94,12 @@ func _lose() -> void:
 
 
 func load_file() -> void:
-	if path == "" or not FileAccess.file_exists(path):
+	_unread = false
+	if path == "" or not Ledger.is_there(path):
 		return
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var saved = Ledger.read(path)
+	_unread = Ledger.shut
 	if saved is not Dictionary:
-		DirAccess.copy_absolute(path, path + ".broken")  # the next save would write over it
 		return
 	seeds = maxi(_number(saved.get("seeds")), 0)
 	runs = _number(saved.get("runs"))
@@ -152,14 +155,27 @@ func _give_back(paid: int, id: String) -> void:
 
 
 func save_file() -> void:
-	if path != "":
+	if _unread and Ledger.is_free(path):
+		_read_late()
+	if path != "" and not _unread:
 		_write(path)
 
 
+## Now that it can be opened: what is in it, and what has been found in the meantime on top.
+func _read_late() -> void:
+	var found := {"seeds": seeds, "runs": runs, "keys": keys.duplicate(), "tools": tools, "strata": strata}
+	seeds = 0
+	runs = 0
+	load_file()
+	seeds += found.seeds
+	runs += found.runs
+	keys.append_array(found.keys.filter(func(key): return key not in keys))
+	tools.merge(found.tools)
+	strata = found.strata  # he may be down there already
+
+
 func _write(to: String) -> void:
-	var file := FileAccess.open(to, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify({"shelves": SHELVES, "seeds": seeds, "runs": runs, "gerald_due": gerald_due, "strata": strata, "keys": keys, "bought": bought, "tools": tools, "carried": carried}, "\t"))
+	Ledger.write(to, JSON.stringify({"shelves": SHELVES, "seeds": seeds, "runs": runs, "gerald_due": gerald_due, "strata": strata, "keys": keys, "bought": bought, "tools": tools, "carried": carried}, "\t"))
 
 
 ## How many strata you may dig in: the first, and one more for each key.

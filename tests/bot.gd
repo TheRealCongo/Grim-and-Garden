@@ -103,8 +103,8 @@ func step(world: Node2D) -> void:
 		and (enemy.alert or ((enemy == _foe or world.level.in_sight(player.position, enemy.position)) and _is_near(world.level, player.position, enemy.position))) and not enemy.get("buried") and enemy.get("awake") != false)
 	if threats.any(func(enemy): return enemy.alert) or (world.player.growths() < 3 and world.time < 240.0):  # nobody wakes a mini-boss by picking on it in passing
 		threats = threats.filter(func(enemy): return enemy.get("asleep") != true)
-	if world.here >= 0 and world.level.places[world.here].state == "shut":  # what is outside the fence can wait. The boss at the rim cannot
-		threats = threats.filter(func(enemy): return enemy == world.boss or enemy.position.distance_to(world.level.places[world.here].pos) < 9.0 * Level.TILE)
+	if world.level.places.any(func(place): return place.type in ["ambush", "boss"] and place.state == "shut"):  # what is outside the fence can wait, wherever in the yard he stands
+		threats = threats.filter(func(enemy): return enemy == world.boss or _way_to(world.level, player.position, enemy.position))
 	if _bat_shell(world) or _escape(world) or _leave_the_heap(world):
 		return
 	if plays_dead and _hide(world):
@@ -665,6 +665,11 @@ func _strike_at(world: Node2D, at: Vector2) -> void:
 
 func _reachable(level, from: Vector2, to: Vector2) -> bool:
 	return level.tile_at(Level.tile_of(to)) == Level.FLOOR and not level.paths.get_id_path(level.footing(from), Level.tile_of(to)).is_empty()
+
+
+## Shut gates are in the way, a corner of the yard is not. The boss at the rim of his court has no ground of his own to walk to: ask for him by name.
+func _way_to(level, from: Vector2, to: Vector2) -> bool:
+	return not level.paths.get_id_path(level.footing(from), level.footing(to)).is_empty()
 
 
 ## Close on foot too, not just across a pond.

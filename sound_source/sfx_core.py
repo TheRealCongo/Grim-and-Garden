@@ -86,11 +86,12 @@ def bubble(rng, f, dur, rise=.5):
 effects.bubble = bubble                                  # drops() falls into the same mud
 
 
-def sound(name, takes=1, db=-16.0, vol=0.0, pitch=0.04, voices=2, when="", room_=(0.16, 0.3), keep=0, fit=None):
+def sound(name, takes=1, db=-16.0, vol=0.0, pitch=0.04, voices=2, when="", room_=(0.16, 0.3), keep=0, fit=None, over=None):
     """Registers fn(rng, take). db = loudness of the file, vol = starting volume in the game, pitch = random range,
-    keep = how many already approved takes come first, fit = the move's length in the game, in seconds."""
+    keep = how many already approved takes come first, fit = the move's length in the game, in seconds,
+    over = when nothing of it may be left, not even the room, in seconds."""
     def reg(fn):
-        BOOK[name] = dict(fn=fn, takes=takes, db=db, vol=vol, pitch=pitch, voices=voices, when=when, room=room_, keep=keep, fit=fit)
+        BOOK[name] = dict(fn=fn, takes=takes, db=db, vol=vol, pitch=pitch, voices=voices, when=when, room=room_, keep=keep, fit=fit, over=over)
         return fn
     return reg
 
@@ -339,6 +340,8 @@ def finish(name, y):
     if e["fit"] and e["fit"] < 3:                           # a warning is over when the blow falls: only the room is left
         a = int((e["fit"] - .02) * SR); w = np.ones(len(z)); m = min(int(.32 * SR), max(1, len(z) - a)); w[a:a + m] = np.cos(np.linspace(0, np.pi / 2, len(w[a:a + m]))) ** 2; w[a + m:] = 0
         z = (z * w)[:a + m]
+    if e["over"]:
+        z = z[:int((e["over"] - .003) * SR)]; m = max(0, len(z) - int((e["over"] - .20) * SR)); z[len(z) - m:] *= np.cos(np.linspace(0, np.pi / 2, m)) ** 2
     return np.r_[np.zeros(int(.003 * SR)), fades(z - z.mean(), .0012, min(.12, len(z) / SR / 4))]        # a breath of silence, so that Vorbis has room to begin
 
 

@@ -9,6 +9,8 @@ const NUMBERS := {
 	"full": 200.0,  # and with nothing left to grow, for something else in its place
 	"nail": 0.25, "tooth": 0.6, "weeds": 0.6, "claw": [1.0, 0.72, 0.6, 0.5],  # shovel damage, added to the general bonus, and the time between swings at each tier
 	"venom": [0.0, 0.45, 0.8, 1.15],  # Festering Shovel: this share of each blow again as poison, on top of its old poison
+	"venom_time": 1.5,  # the larger part of that is done in so many seconds
+	"sick": [1.0, 0.9, 0.8, 0.7],  # and whoever has it in him hits with only this share of his strength, at each tier
 	"burn": 30.0, "wet_venom": 1.5,  # the Black Candle's fire a second; Fermented Sap: poison works so many times as well on whoever is wet
 	"sap": [0.0, 0.6, 1.0, 1.5], "sap_cost": [1.0, 0.7, 0.5, 0.35],  # Pressurised Sap: so much more damage, and this share of the mulch does, or spraying is only healing thrown away
 	"wake": [0.0, 60.0, 100.0, 150.0], "cap_cloud": 80.0, "splinter": 80.0, "mole_bite": 7.0,  # Pumpkin Wake; a second in the clouds of Fungal Cap and Splinter Truffles; a bite of the Skeleton Crew

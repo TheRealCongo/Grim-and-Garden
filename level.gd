@@ -267,6 +267,9 @@ func _stamp_court(place: Dictionary) -> void:
 				_put(tile, WALL)
 
 
+const YARD := Rect2(Vector2(-7.5, -6.5) * TILE, Vector2(15, 13) * TILE)  # what lies inside its fence, seen from its middle
+
+
 ## An iron-fenced yard. The fence is open where trails cross it, until the gates slam.
 func _stamp_graveyard(place: Dictionary, rng: RandomNumberGenerator) -> void:
 	var centre := tile_of(place.pos)
@@ -941,10 +944,10 @@ func region_at(tile: Vector2i) -> String:
 	return strata.regions[regions[tile.y * size.x + tile.x]] if inside(tile) else strata.regions[0]
 
 
-## The landmark you are standing in, or -1 out in the wilds.
+## The landmark you are standing in, or -1 out in the wilds. They are round, but a fenced yard goes right into its corners.
 func place_at(pos: Vector2) -> int:
 	for index in places.size():
-		if pos.distance_to(places[index].pos) < places[index].radius * TILE:
+		if pos.distance_to(places[index].pos) < places[index].radius * TILE or (places[index].type == "ambush" and YARD.has_point(pos - places[index].pos)):
 			return index
 	return -1
 

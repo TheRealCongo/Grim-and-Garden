@@ -6,11 +6,15 @@ extends SceneTree
 const Bot := preload("res://tests/bot.gd")
 const Content := preload("res://content.gd")
 const Strength := preload("res://strength.gd")
+const Fights := preload("res://fights.gd")
 const LONGEST := 1500.0  # seconds in one world
 const AGAIN := 0.7  # the next tier of a growth is worth so much of the first
 
 var job: Dictionary
 var kills := []  # of ordinary vermin: [kind, blows, seconds from the first hurt to the death, when in this world]
+var harms := []  # what he took: [when in this world, from whom ("" for what flies or lies about), health lost, how he was, whether poison would have killed that one anyway]
+var _grace := 0.0
+var _health := 0.0
 var _seen := {}  # enemy: {hp, first, blows}
 var _cooldown := 0.0
 var _swung := false
@@ -40,7 +44,11 @@ func _run() -> void:
 		var time := 0.0
 		var player = world.player
 		var line := {}
+		var fights := Fights.last().size()
 		kills = []
+		harms = []
+		_grace = player.grace_left
+		_health = player.hp
 		_seen = {}
 		while world.over == "" and time < LONGEST:
 			_choose(world)
@@ -49,12 +57,13 @@ func _run() -> void:
 			await physics_frame
 			time += 1.0 / 60.0
 			_count_blows(world, time)
+			_count_harm(world, time)
 			if line.is_empty() and is_instance_valid(world.boss) and world.boss.awake:
 				line = _state(player, time)
 		if world.over == "":  # so that a bot who cannot get on is not taken for a loser
 			var places: Array = range(world.level.places.size()).filter(func(i): return world.level.places[i].get("state", "") != "done").map(func(i): return [i, world.level.places[i].type, world.level.places[i].state])
 			print("STUCK ", {"goal": bot.goal_name, "foe": [bot._foe.kind, bot._foe.position, bot._foe.hp, bot._foe.title, bot._foe.get("mode")] if is_instance_valid(bot._foe) else [], "at": player.position, "heading": bot.heading, "here": world.here, "seals": world.seals, "relics": player.relics, "places": places, "things": world.things.map(func(thing): return [thing.kind, thing.get("id", ""), thing.pos]), "near": world.enemies.filter(func(enemy): return enemy.position.distance_to(player.position) < 700.0).map(func(enemy): return [enemy.kind, enemy.position, enemy.alert, enemy.hp])})
-		worlds.append({"boss": line, "end": _state(player, time), "over": world.over, "by": player.killer if world.over == "lost" else "", "kills": kills})
+		worlds.append({"boss": line, "end": _state(player, time), "over": world.over, "by": player.killer if world.over == "lost" else "", "kills": kills, "harms": harms, "fight": Fights.last(1)[0] if Fights.last().size() > fights else {}})
 		if world.over != "descended":
 			break
 		world.progress.strata += 1  # as go_down() does, but with dice that can be thrown again
@@ -84,6 +93,22 @@ func _count_blows(world: Node2D, time: float) -> void:
 				was.blows += 1
 		was.hp = enemy.hp
 		was.time = time
+
+
+## A blow gives him a moment's grace, and that is how it is seen. Whoever ran into him or slammed has just begun to get their breath back.
+func _count_harm(world: Node2D, time: float) -> void:
+	var player = world.player
+	if player.grace_left > _grace:
+		var by := ""
+		var doomed := false
+		for enemy in world.enemies:
+			if enemy.recover_left >= enemy.RECOVER_TIME - 0.001 and not enemy.dazed and enemy.position.distance_to(player.position) <= enemy.stats.reach + player.RADIUS + 8.0:
+				by = enemy.kind
+				doomed = enemy.hp <= enemy.venom + enemy.poison * maxf(enemy.poison_left, 0.0) + Strength.now.burn * player.power() * maxf(enemy.burn_left, 0.0)
+				break
+		harms.append([roundi(time), by, roundi(maxf(_health - player.hp, 0.0)), "breathes in" if player.breathing else "dead" if player.looks_dead() else "lies" if player.lying else "scoops" if player.scooping else "", doomed])
+	_grace = player.grace_left
+	_health = player.hp
 
 
 func _note_death(enemy: Node2D, world: Node2D) -> void:

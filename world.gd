@@ -14,6 +14,7 @@ const Content := preload("res://content.gd")
 const Progress := preload("res://progress.gd")
 const Gerald := preload("res://gerald.gd")
 const Ledger := preload("res://ledger.gd")
+const Fights := preload("res://fights.gd")
 const Pages := preload("res://pages.gd")
 const Portraits := preload("res://portraits.gd")
 const Sound := preload("res://sound.gd")
@@ -149,6 +150,7 @@ var time := 0.0
 var asking := {}  # a relic he wants with his belt full: which one goes back? See swap()
 var daily := ""  # the date, if this is a Daily Grave
 var time_above := 0.0  # and the seconds it took to get this far down
+var fight: Fights = null  # against the boss, from the moment he wakes. See fights.gd
 var over := ""  # "", "won", "lost" or "descended": dragged below, and waiting for go_down() or go_home()
 var heap: Heap = null  # the rules of the last strata, while you are in it
 var gerald: Gerald = null
@@ -243,6 +245,7 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	for list: Array in [enemies, piles, pots, things, geysers, blasts, clouds, truffles, plants, regions_seen, darts, wires, cocoons, looms, gourds, allies, watchers, targets]:
 		list.clear()
 	boss = null
+	fight = null
 	time_above = time_above + time if faller != null else 0.0
 	time = 0.0
 	over = ""
@@ -498,6 +501,7 @@ func kill(enemy: Enemy) -> void:
 			progress.keys.append(strata.boss)
 			Sound.play("key_taken")
 		shovel_win = enemy.only_shovel
+		end_fight("won")
 		Ledger.won(strata.boss, progress.difficulty, time, shovel_win)
 		if progress.strata + 1 >= Content.STRATA.size():
 			_begin_farewell(enemy)
@@ -511,11 +515,27 @@ func finish(result: String) -> void:
 		descent = 0.0
 		over = "descended"
 	elif over == "":
+		if result == "lost":
+			end_fight("lost", player.killer)
 		over = result
 		progress.runs += 1
 		if result == "lost":
 			progress.died()
 		progress.save_file()
+
+
+## "left": given up, or the game was closed. Whoever says so first is right.
+func end_fight(result: String, by := "") -> void:
+	if fight != null:
+		fight.end(result, by)
+		fight = null
+
+
+## What a boss who is awake is about, "" for anybody else. Some let go of a thing before they are said to be at it.
+func doing(kind: String) -> String:
+	if boss == null or boss.kind != kind or not boss.awake:
+		return ""
+	return boss.mode if boss.mode != "rest" else boss.last_move
 
 
 # ---------------------------------------------------------------- the way down
@@ -879,6 +899,7 @@ func _run_places(delta: float) -> void:
 				place.state = "shut"
 				_shut(here, true)
 				boss.awake = true
+				fight = Fights.new(self)
 				say(boss.kind, Words.greeting(boss.kind))
 		"nursery":
 			if place.state == "" and (player.position.distance_to(place.pos) < NURSERY_WAKE or cocoons.any(func(cocoon): return cocoon.fuse >= 0.0 and cocoon.get("place", -1) == here)):
@@ -971,7 +992,7 @@ func geyser_state(geyser: Dictionary) -> String:
 
 ## `by`: who or what to blame.
 func add_blast(at: Vector2, radius: float, delay: float, damage: float, by: String, cloud := false) -> void:
-	blasts.append({"pos": at, "radius": radius, "left": delay, "time": delay, "damage": damage, "by": by, "cloud": cloud})
+	blasts.append({"pos": at, "radius": radius, "left": delay, "time": delay, "damage": damage, "by": by, "what": doing(by), "cloud": cloud})
 
 
 func _run_blasts(delta: float) -> void:
@@ -983,14 +1004,14 @@ func _run_blasts(delta: float) -> void:
 		if blast.has("from"):
 			_land_shell(blast)
 		if blast.cloud:
-			clouds.append({"pos": blast.pos, "radius": blast.radius, "left": 2.2, "dps": 20.0, "hurts": "player", "by": blast.by})
+			clouds.append({"pos": blast.pos, "radius": blast.radius, "left": 2.2, "dps": 20.0, "hurts": "player", "by": blast.by, "what": blast.get("what", "")})
 			clouds[-1].left = blast.get("stays", TEA_TIME if blast.has("tea") else 2.2)
 			clouds[-1].tea = blast.has("tea")
 		else:
 			Sound.play("shell_land", blast.pos)
 			shake = maxf(shake, 6.0)
 		if blast.pos.distance_to(player.position) < blast.radius + player.RADIUS * 0.5:
-			player.hurt(blast.damage, null, blast.by)
+			player.hurt(blast.damage, null, blast.by, blast.get("what", ""))
 
 
 func _run_clouds(delta: float) -> void:
@@ -1000,7 +1021,7 @@ func _run_clouds(delta: float) -> void:
 			clouds.erase(cloud)
 		elif cloud.hurts == "player":
 			if cloud.pos.distance_to(player.position) < cloud.radius:
-				player.sicken(cloud.dps * delta, cloud.by)
+				player.sicken(cloud.dps * delta, cloud.by, cloud.get("what", ""))
 		else:
 			for enemy in enemies.duplicate():
 				if enemy.position.distance_to(cloud.pos) < cloud.radius + enemy.stats.radius:
@@ -1044,7 +1065,7 @@ func _burst(at: Vector2) -> void:
 func shoot(from: Vector2, way: Vector2, damage: float, owner: Node2D, by: String, bounces := 0) -> void:
 	if owner == null:
 		Sound.play("thorn_shot", from)
-	darts.append({"pos": from + way * 30.0, "way": way, "damage": damage, "left": 2.6 if bounces == 0 else SPORE_TIME, "owner": owner, "by": by, "bounces": bounces, "spore": bounces > 0})
+	darts.append({"pos": from + way * 30.0, "way": way, "damage": damage, "left": 2.6 if bounces == 0 else SPORE_TIME, "owner": owner, "by": by, "what": doing(by), "bounces": bounces, "spore": bounces > 0})
 
 
 func dart_speed(dart: Dictionary) -> float:
@@ -1090,7 +1111,7 @@ func _run_darts(delta: float) -> void:
 					break
 		elif dart.pos.distance_to(player.position) < player.RADIUS + DART_RADIUS and not player.lying:  # they fly over a corpse
 			darts.erase(dart)
-			player.hurt(dart.damage, null, dart.by)
+			player.hurt(dart.damage, null, dart.by, dart.get("what", ""))
 
 
 ## What Old Wheezer takes out of the air: thorns, spores and plates are gone and returned by name, clouds only thin out.

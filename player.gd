@@ -457,8 +457,9 @@ func _call_worms(delta: float) -> void:
 			pile.pos = pile.pos.move_toward(position, WORM_SPEED * delta)
 
 
-## A blow. `attacker` is null for traps, hazards and whatever flies; `by` names what it was.
-func hurt(amount: float, attacker: Node2D, by := "") -> void:
+## A blow. `attacker` is null for traps, hazards and whatever flies; `by` names who it was,
+## `what` what a boss was doing when it left his hands, if that was a while ago.
+func hurt(amount: float, attacker: Node2D, by := "", what := "") -> void:
 	if dash_left > 0.0 or grace_left > 0.0 or world.is_safe():
 		return
 	if seed_left > 0.0:
@@ -474,23 +475,30 @@ func hurt(amount: float, attacker: Node2D, by := "") -> void:
 	if attacker != null and grew("thorns"):
 		attacker.hurt(THORN_DAMAGE * tier("thorns"), position.direction_to(attacker.position) * 160.0)
 	Sound.play("hurt")
-	_lose(amount, by)
+	_lose(amount, by, what)
 
 
 ## Slow damage from spore clouds. It does not make you flinch.
-func sicken(amount: float, by := "") -> void:
+func sicken(amount: float, by := "", what := "") -> void:
 	if dash_left <= 0.0 and seed_left <= 0.0:
-		_lose(amount, by)
+		_lose(amount, by, what, true)
 
 
-func _lose(amount: float, by: String) -> void:
+func _lose(amount: float, by: String, what := "", seeps := false) -> void:
 	if immortal or world.is_safe():  # your thorns may have just beaten the boss
 		return
-	hp -= amount * world.progress.factor("damage")
+	var harm: float = amount * world.progress.factor("damage")
+	if world.fight != null:
+		if what == "":
+			what = world.doing(by)
+		world.fight.took(by if what == "" else by + ":" + what, minf(harm, hp), seeps)
+	hp -= harm
 	if hp <= 0.0 and mold_used < tier("mold"):
 		mold_used += 1
 		hp = MOLD_HP * by_tier("mold", 1.0, 1.0, 1.0, 1.6)
-		tell("Stubborn Mold keeps you standing")
+		var more := tier("mold") - mold_used
+		Sound.play("mold_holds" if more > 0 else "mold_tears")
+		tell("Stubborn Mold keeps you standing: " + ("that was the last time" if more == 0 else "%d left" % more))
 	if hp <= 0.0:
 		hp = 0.0
 		if "dandelion" in relics and not dandelion_used:
@@ -635,6 +643,9 @@ func _swing_shovel() -> void:
 		for pile in world.piles:
 			if pile.pos.distance_to(position) > RAKED and _in_cone(facing, pile.pos, 10.0, reach, arc):
 				pile.raked = position + position.direction_to(pile.pos) * RAKED
+	if world.fight != null:
+		world.fight.swings += 1
+		world.fight.landed += int(landed > 0)
 	var batted: int = world.swing_at(facing, reach, arc)
 	_early = batted > 0 and can("quick_wrist") or felled >= 3 and can("harvest_home")
 	var ahead := Level.tile_of(position + facing * 58.0)

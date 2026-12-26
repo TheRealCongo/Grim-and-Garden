@@ -21,6 +21,7 @@ const Daily := preload("res://daily.gd")
 const DailyLeaf := preload("res://ui/daily_leaf.gd")
 const DailyCard := preload("res://ui/daily_card.gd")
 const Ledger := preload("res://ledger.gd")
+const Fights := preload("res://fights.gd")
 const Sound := preload("res://sound.gd")
 const Progress := preload("res://progress.gd")
 const Digging := preload("res://ui/digging.gd")
@@ -54,6 +55,7 @@ var screen: Control = null  # the greenhouse, the settings or the form, while on
 var outfit: Array[String] = ["undertaker"]  # what he digs in
 var _calling := false  # there are seeds to spend, and the greenhouse has not been looked at
 var updater := Updater.new()
+var _told := ""  # the version on the note in the corner
 var clock := 0.0
 var _dark := ColorRect.new()
 var _falling: Array[Dictionary] = []
@@ -77,6 +79,7 @@ func _ready() -> void:
 			return
 	if Ledger.path == "" and progress.path == Progress.FILE:
 		Ledger.open(Ledger.FILE)
+		Fights.path = Fights.FILE
 	if waiting == null:
 		progress.choose(Ledger.difficulty)
 	Ledger.save_file()
@@ -146,8 +149,17 @@ func _greet() -> void:
 	move_child(_dark, -1)
 
 
-## There is a newer version: a note under the labels in the corner says so, and nothing else happens.
+## There is a newer version: a note under the labels in the corner says so, and nothing else happens. A later answer may change it.
 func _tell() -> void:
+	_told = updater.found.get("version", "")
+	if planks.has("update"):
+		if planks.update.has_focus():
+			planks.dig.grab_focus()
+		planks.update.queue_free()
+		planks.erase("update")
+	if _told == "":
+		_order()
+		return
 	planks.update = Tag.new(updater.found.version + " is out", Rect2(1068, 98 if planks.has("report") else 52, 196, 44), 0.03)
 	menu.add_child(planks.update)
 	planks.update.pressed.connect(_choose.bind("update"))
@@ -170,12 +182,14 @@ func _choose(what: String) -> void:
 		"settings":
 			screen = Book.new("Settings", {"settings": "Settings", "controls": "Controls", "close": "Back"}, "settings")
 			screen.may_restart = waiting == null
+			screen.updater = updater if waiting == null and Updater.active else null
 			screen.chose.connect(func(_answer): _close("settings"))
 			_show_screen()
 		"news":
 			Ink.lay_over(self, News.new())
 			move_child(_dark, -1)
 		"update":
+			updater.hush()
 			Ink.lay_over(self, UpdateCard.new(updater))
 			move_child(_dark, -1)
 		"daily":
@@ -301,7 +315,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	if not updater.found.is_empty() and not planks.has("update"):
+	if updater.found.get("version", "") != _told:
 		_tell()
 	if waiting == null and clock > 0.7 and not updater.is_busy():  # the grave is got ready while you look around
 		View.fetch(_strata(), [WORLD])

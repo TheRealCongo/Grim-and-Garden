@@ -2,6 +2,7 @@ extends RefCounted
 ## What you can set, kept in a small file of its own. The presets only make the picture less work; the game stays the same.
 
 const Keys := preload("res://keys.gd")
+const Ledger := preload("res://ledger.gd")
 
 const FILE := "user://settings.json"
 const DEFAULTS := {"graphics": "high", "resolution": 1.0, "engine": "opengl", "card": "", "screen": "window", "monitor": 0, "frames": 0, "vsync": true, "brightness": 1.0, "fps": false,
@@ -35,13 +36,18 @@ static var chip := 0  # which card the engine was told to take, counted its way
 static var _shown := {}  # what the window was last told
 static var _cards := []
 static var _asked_cards := false
+static var _unread := false  # another program had its hands on the file: nothing is written over it before it has been read
 static var _trying := ""  # the engine we are about to start again with, until its first pictures are there
 
 
 static func open(file: String) -> void:
 	path = file
 	now = DEFAULTS.duplicate()
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	_unread = false
+	var saved: Variant = null
+	if path != "" and Ledger.is_there(path):
+		saved = Ledger.read(path)
+		_unread = Ledger.shut
 	if saved is Dictionary:
 		if saved.has("volume") or saved.has("fullscreen"):  # from before Dec 24
 			saved = {"screen": "borderless" if saved.get("fullscreen") == true else "window", "shake": 1.0 if saved.get("shake", true) == true else 0.0}.merged(saved.get("volume", {}))
@@ -89,10 +95,10 @@ static func preset(what: String) -> Variant:
 
 
 static func save_file() -> void:
-	if path != "":
-		var file := FileAccess.open(path, FileAccess.WRITE)
-		if file != null:
-			file.store_string(JSON.stringify(now.merged({"buttons": Keys.chosen, "chip": chip, "trying": _trying, "alt": true}), "\t"))
+	if _unread and Ledger.is_free(path):
+		open(path)
+	if path != "" and not _unread:
+		Ledger.write(path, JSON.stringify(now.merged({"buttons": Keys.chosen, "chip": chip, "trying": _trying, "alt": true}), "\t"))
 
 
 static func apply() -> void:

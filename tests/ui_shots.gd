@@ -52,6 +52,7 @@ func _run() -> void:
 	await _pulled()
 	_epitaphs()
 	_headlines()
+	_card_texts()
 	_sweep()
 	failures += errors.report()
 	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d UI CHECKS PASSED" % passed)
@@ -74,12 +75,16 @@ func _gallery(which: Array) -> void:
 			await _pulled()
 			print("%d passed, %d FAILED" % [passed, failures])
 			continue
+		if id == "card_texts":
+			_card_texts()
+			print("%d passed, %d FAILED" % [passed, failures])
+			continue
 		if id == "newcomer":
 			await _newcomer()
 			print("%d passed, %d FAILED" % [passed, failures])
 			continue
 		var killer := id.trim_prefix("after_")
-		var run := {"gave_up": id == "crow", "killer": "" if id == "crow" else killer, "line": Epitaphs.KILLERS.get(killer, [Epitaphs.GAVE_UP])[0], "number": 7, "seeds": 14, "headline": "Hole filled at last", "facts": [["Time below", "4:12"], ["Growths", "3"]],
+		var run := {"gave_up": id == "crow", "killer": "" if id == "crow" else killer, "line": Epitaphs.KILLERS.get(killer, [Epitaphs.GAVE_UP])[0], "number": 7, "difficulty": Ledger.DIFFICULTIES.keys()[which.find(id) % 4], "seeds": 14, "headline": "Hole filled at last", "facts": [["Time below", "4:12"], ["Growths", "3"]],
 			"hook": "3 more seeds buy the Whetted Shovel at the potting bench.", "family": ["rotten", "bloom", "burrow"][which.find(id) % 3], "spend": false}
 		if id.begins_with("after_"):
 			var at: int = range(Content.STRATA.size()).filter(func(i): return Content.STRATA[i].boss == killer)[0]
@@ -105,6 +110,26 @@ func _headlines() -> void:
 	for strata: Dictionary in Content.STRATA:
 		for line: String in [strata.won, Hud.at_large(strata.boss_name)]:
 			check(Ink.fitting(line.to_upper(), 312, 40, Ink.tall) >= 26 or Ending.column_size(line) >= 24, "'%s' fits into the paper" % line)
+	for id: String in Ledger.DIFFICULTIES:
+		check(Ending.grave_size("Grave number 9999, dug on", Ledger.DIFFICULTIES[id].name.to_upper()) >= 16, "grave 9999 on %s can still be read" % id)
+
+
+## What growths and relics do can be read wherever it stands: on the card, on the slip at the belt and in the line that announces it.
+func _card_texts() -> void:
+	const GrowthCard := preload("res://ui/growth_card.gd")
+	for id: String in Content.MUTATIONS:
+		for tier in [1, 2, 3]:
+			var text := Content.does(id, tier) + "."
+			var sizes := [GrowthCard.small(text, 132.0), GrowthCard.small(text, GrowthCard.ROOM), Ink.fitting(text, 760, 22)]
+			var high := Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, 200.0, sizes[1]).y
+			print("%s %d: %s, %d of %d high" % [id, tier, sizes, high, GrowthCard.ROOM])
+			check(sizes[0] >= 17 and high <= GrowthCard.ROOM and sizes[2] >= 16, "%s, tier %d can be read %s" % [id, tier, sizes])
+	for list: Dictionary in [Content.RELICS, Content.CURSED, Content.SYNERGIES]:
+		for id: String in list:
+			var text: String = list[id].text + "."
+			var high := Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, 266.0, 17).y
+			print("%s: %d high, %d" % [id, high, Ink.fitting(text, 760, 22)])
+			check((high <= 70.0 or list == Content.SYNERGIES) and Ink.fitting(text, 760, 22) >= 16, "%s can be read (%d high, %d)" % [id, high, Ink.fitting(text, 760, 22)])
 
 
 ## While a hand pulls you down, the screen belongs to the hand.

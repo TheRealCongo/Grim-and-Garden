@@ -127,3 +127,52 @@ def _(r, k):
     cough = throat(r, .17, [(0, 118), (.25, 150), (1, 74)], ["uh", "ah", "mm"], 1.3, .55, .8, 26, shape=((0, 0), (.06, 1), (.4, .6), (1, 0)))
     return mix(.8, (0, cough, -4), (.012, toot, 3), (0, thud(150, 70, .12, 40, 26), -5), (.01, air(r, .34, [(0, 1700), (1, 480)], .6, (0, 0), (.06, 1), (.3, .5), (1, 0)), -11),
                (d + .06, ticks(r, .16, [0, .045, .10], 520, 900, .025, .5), -7), (.10, crumbs(r, .3, 14, 1200, 4200), -15))
+
+
+# ---------- Stubborn Mold: a bone cracks and the mold sews it shut. The picture, a flash, a tuft and flying crumbs, is over after 0.75 s.
+SEWN, TORN, DROPPED = .60, .52, .745
+
+
+def bone_crack(r, k):
+    """Dry and close, all of it in 90 ms: one hard snap, then the crack runs on in splinters, each smaller and higher than the one before."""
+    y = np.zeros(int(.18 * SR)); f = (690, 610, 760, 655)[k % 4]
+    snap = band(white(r, .030), 1300, 9000, 1) * np.exp(-tt(.030) * 150)
+    put(y, snap / np.abs(snap).max(), 0, 1.0)
+    shell = strike(r, np.array([1, 1.71, 2.63, 3.9, 5.7]) * f, [.07, .06, .045, .03, .02], [.7, 1, 1, .9, .7], 1, 1, .14, .8)
+    put(y, shell / np.abs(shell).max(), 0, 1.0)
+    t = 0.0
+    for i in range(4 + k % 2):
+        t += r.uniform(.009, .021) * (1 + .12 * i); q = r.uniform(1700, 2500) * (1 + .16 * i)
+        chip = strike(r, [q, 1.63 * q, 2.4 * q], [.022, .014, .008], [1, .8, .6], 1, 1, .035, 1.2) + .5 * band(white(r, .035), 2000, 8000, 1)[:int(.035 * SR)] * np.exp(-tt(.035) * 320)
+        put(y, chip / np.abs(chip).max(), t, r.uniform(.55, .9) * .86 ** i)
+    return np.tanh(3 * y / np.abs(y).max())                # more bone, less spike
+
+
+def stitch(r, i, d):
+    """A thread hauled through something wet: it catches, slides and goes tight. Each one sits higher than the last."""
+    n = int(d * SR); wet = squelch(r, d, 420 * 1.2 ** i, 1150 * 1.2 ** i)
+    slide = tf_noise(r, d, lambda t, f: bump(f, 1500 * 1.12 ** i * 2 ** (t / d), .20))[:n] * np.clip(.35 + .9 * slow_noise(r, n, 150), 0, 2.5)
+    return mix(d + .05, (0, wet, 0), (0, env(slide, (0, .2), (.7, 1), (1, 0)), -2), (d * .55, bubble(r, r.uniform(520, 760) * 1.12 ** i, .045, .8), -7))
+
+
+def sewing(r, k, at=(.125, .24, .345, .440), hard=5):
+    """The crack and the stitches. The last time there are only two before it gives way."""
+    at = np.array(at) + r.uniform(-.022, .022, len(at))
+    return [(0, bone_crack(r, k), hard)] + [(t, stitch(r, i, d), g) for i, (t, d, g) in enumerate(zip(at, (.11, .10, .09, .08), (-1, -.5, 0, .5)))]
+
+
+@sound("mold_holds", 4, db=-18.5, vol=2, voices=2, pitch=.02, when="player._lose(): Stubborn Mold catches a killing blow and has more left; crack at 0, sewn shut by 0.6 s", room_=(.05, .2), over=.95)
+def _(r, k):
+    shut = mix(.2, (0, squelch(r, .09, 1500, 520), 0), (0, thud(210, 120, .08, 40, 40), -2), (.004, strike(r, np.array([1, 1.9, 3.1]) * (400 + 25 * k), [.05, .03, .02], [1, .7, .4], .8, .5, .12), -3))
+    return mix(.85, *sewing(r, k), (SEWN - .065, shut, 1))
+
+
+@sound("mold_tears", 3, db=-18.5, vol=2, voices=2, pitch=.02, when="player._lose(): the last Stubborn Mold catches a killing blow; begins alike, but tears at 0.52 s and drops off at 0.75 s", room_=(.05, .2), over=1.0)
+def _(r, k):
+    n, m = int(.20 * SR), int(.20 * SR)
+    pull = tf_noise(r, .20, lambda t, f: bump(f, 800 * 2.6 ** (t / .20), .22) + .5 * bump(f, 2100 * 2.2 ** (t / .20), .18))[:m] * np.clip(.2 + 1.1 * slow_noise(r, m, 75), 0, 2.5)
+    threads = ticks(r, .20, np.sort(r.uniform(.01, .15, 4)), 1500, 3400, .016)             # they give way one after the other
+    rip = tf_noise(r, .20, lambda t, f: bump(f, 4200 * .36 ** (t / .20), .8))[:n] * np.clip(.25 + 1.1 * slow_noise(r, n, 210), 0, 3)
+    tear = mix(.33, (0, env(rip, (0, .5), (.05, 1), (.75, .8), (1, 0)), 0), (0, crumbs(r, .23, 55, 1600, 6000), -3), (0, stone(r, 900, .02), -9))
+    flop = mix(.25, (0, squelch(r, .13, 780, 230), 0), (0, thud(125, 62, .11, 34, 30), -3), (.045, bubble(r, 300, .05, .5), -10))
+    return mix(1.0, *sewing(r, k, (.115, .215), 7.5), (TORN - .195, env(pull, (0, .2), (.9, 1), (1, .4)), -1), (TORN - .18, threads, -6), (TORN, tear, 9), (DROPPED, flop, -4))

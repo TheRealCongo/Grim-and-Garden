@@ -20,6 +20,7 @@ const Sound := preload("res://sound.gd")
 const Ledger := preload("res://ledger.gd")
 const TreatTag := preload("res://ui/treat_tag.gd")
 const Digging := preload("res://ui/digging.gd")
+const MoldSaves := preload("res://ui/mold_saves.gd")
 const Content := preload("res://content.gd")
 const Level := preload("res://level.gd")
 
@@ -55,6 +56,7 @@ var _lay := 9.0  # seconds since you last lay down
 var _threw := false  # the gourd grenade
 var _tag: Control
 var _caption: Node2D
+var _mold: MoldSaves
 var _shown := 1.0  # 0: gone, because a hand has you and that wants the screen to itself
 var _lesson := ""
 var _lesson_left := 0.0
@@ -78,6 +80,8 @@ func _ready() -> void:
 		part.draw.connect(draws.bind(part))
 		add_child(part)
 		_parts.append(part)
+	_mold = MoldSaves.new()
+	add_child(_mold)
 	_caption = Node2D.new()
 	_caption.draw.connect(_draw_caption)
 	add_child(_caption)
@@ -165,6 +169,7 @@ func _paused_chose(what: String) -> void:
 		Ink.sound("menu_pause", 1.15)
 	if what == "abandon":
 		_gave_up = true
+		world.end_fight("left")
 		world.finish("lost")
 
 
@@ -181,7 +186,7 @@ func _show_ending() -> void:
 	var run := {"gave_up": _gave_up, "killer": player.killer, "time": world.time, "secrets": world.secrets_found, "deaths": Ledger.count("deaths"), "same_killer": 0,
 		"boss_left": 0.0, "lying": _lay < 0.5, "cursed": player.relics.any(func(id): return Content.CURSED.has(id)), "played_dead": _played_dead, "jar": player.pack_total() / player.pack_max(),
 		"gourd": "gourd" in player.relics, "threw": _threw, "could_afford": _within_reach(_begun.seeds) > 0, "upgrades": _begun.upgrades, "hit_gerald": Ledger.count("gerald_hit") > _begun.gerald,
-		"number": progress.runs, "seeds": world.earned, "family": _family(), "spend": _within_reach(progress.seeds) > 0, "hook": _hook()}
+		"number": progress.runs, "difficulty": progress.difficulty, "seeds": world.earned, "family": _family(), "spend": _within_reach(progress.seeds) > 0, "hook": _hook()}
 	if world.boss != null and world.boss.awake:
 		run.boss_left = world.boss.hp / world.boss.stats.hp
 	if not _gave_up:
@@ -211,7 +216,7 @@ func _show_ending() -> void:
 func _show_between() -> void:
 	var player = world.player
 	var below: int = Content.STRATA.find(world.strata) + 1
-	_open(Between.new({"number": world.progress.runs + 1, "seeds": world.earned, "headline": world.strata.won, "boss": world.strata.boss, "key": world.strata.key, "next": Content.STRATA[below],
+	_open(Between.new({"number": world.progress.runs + 1, "difficulty": world.progress.difficulty, "seeds": world.earned, "headline": world.strata.won, "boss": world.strata.boss, "key": world.strata.key, "next": Content.STRATA[below],
 		"facts": _facts([["Secrets", world.secrets_found], ["Growths", player.growths()], ["Relics", player.relics.size()]]),
 		"daily": world.daily, "hook": _hook() if world.daily == "" else "Today's grave goes deeper."}))
 	screen.down.connect(func(): Digging.first(self, Content.STRATA[below], func():
@@ -331,6 +336,7 @@ func _pause_away() -> void:
 
 ## The game is about to end, on purpose. A hardcore grave you leave this way is yours.
 func close() -> void:
+	world.end_fight("left")
 	if world.over == "" and world.progress.difficulty == "hardcore":
 		world.finish("lost")
 		if world.over == "lost":
@@ -384,6 +390,10 @@ func _process(delta: float) -> void:
 	if _player.hp < _last_hp - 0.5:
 		_flash = 1.0
 	_last_hp = _player.hp
+	if not get_tree().paused:
+		_mold.follow(_player, get_viewport().get_canvas_transform() * (world.view.iso(_player.position) - Vector2(0, 38)), delta)
+		if _mold.time == 0.0:  # health goes up then, and this was still a blow
+			_flash = 1.0
 	_flash = move_toward(_flash, 0.0, delta * 2.5)
 	_shown = move_toward(_shown, 0.0 if world.snatched() or world.farewell > 0.0 else 1.0, delta / 0.3)
 	_tag.modulate.a = _shown
@@ -407,6 +417,8 @@ func _redraw_changes() -> void:
 	var view = world.view
 	var any := [player, size, get_window().size, Ink.on_pad, screen]
 	var gone := _shown <= 0.0 or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt
+	_mold.visible = not gone
+	_mold.modulate.a = _shown
 	for part in _parts:
 		part.visible = not gone
 		part.modulate.a = _shown
@@ -417,7 +429,7 @@ func _redraw_changes() -> void:
 		var you: Transform2D = view.laid
 		you.origin = player.position
 		for part: Array in [
-				[0, any, moving, player.pack.values(), player.pack_max(), player.hp, player.max_hp(), player.composted.values(), player.mutation_cost()],
+				[0, any, moving, player.pack.values(), player.pack_max(), player.hp, player.max_hp(), player.composted.values(), player.mutation_cost(), player.tier("mold")],
 				[1, any, view.laid, view.map_texture, _marks, world.seals, world.progress.seeds, world.secrets_found, world.secrets_total],
 				[2, any, you, player.facing],
 				[3, any, player.mutations.duplicate(), player.tiers.duplicate(), player.synergies.duplicate(), player.relics.duplicate(), player.mold_used, player.gourd_cooldown]]:
@@ -557,6 +569,8 @@ func _draw_vitals(on: Node2D) -> void:
 	var full: float = player.pack_total() / player.pack_max()
 	if player.bloated:
 		Ink.strip(on, "stain_row", Rect2(96, 74, 342, 46), 36)
+	if player.tier("mold") > 0:  # under its tufts, see ui/mold_saves.gd
+		Ink.strip(on, "stain_row", Rect2(MoldSaves.ROW - Vector2(44, 25), Vector2(MoldSaves.APART * player.tier("mold") + 62.0, 50)), 36)
 	Ink.draw(on, "stain_left", Vector2.ZERO)
 	if player.bloated:
 		Ink.write(on, "Ripe! Let them come close" if player.grew("comfy_rot") else _overfull(), Vector2(130, 106), 21, Ink.GROWN.rotten if fmod(_clock, 0.6) < 0.42 else Ink.BONE)
@@ -682,7 +696,7 @@ func _draw_growths(on: Node2D) -> void:
 	for id in _player.mutations:
 		var info: Dictionary = Content.MUTATIONS[id]
 		var used: bool = id == "mold" and _player.mold_used >= _player.tier("mold")
-		things.append([id, info.name + ["", "", " II", " III"][_player.tier(id)] + (", used up" if used else ""), Ink.PALE if used else Ink.GROWN[info.family]])
+		things.append([id, info.name + ["", "", " II", " III"][_player.tier(id)] + (", used up" if used else ", %d left" % (_player.tier(id) - _player.mold_used) if id == "mold" else ""), Ink.PALE if used else Ink.GROWN[info.family]])
 	for id in _player.synergies:
 		things.append([id, Content.SYNERGIES[id].name, Color("9cc4c2")])
 	for id in _player.relics:
@@ -856,5 +870,8 @@ func _draw_banner() -> void:
 	var wide := clampf(maxf(Ink.width(world.banner.to_upper(), 36, Ink.tall), Ink.width(world.banner_tip, 20)) + 130.0, 330.0, 580.0)
 	var tip := Ink.fitting(world.banner_tip, wide - 110.0, 20)
 	Ink.strip(self, "stain_top", Rect2((size.x - wide) / 2.0, drop - 4, wide, 100 if world.banner_tip != "" else 66), 70)
-	Ink.poster(self, world.banner, Vector2(size.x / 2.0, 43 + drop), Ink.fitting(world.banner.to_upper(), wide - 80.0, 36, Ink.tall), Ink.BONE, true)
+	var room := wide - 80.0
+	if _player.tier("mold") > 0:  # the long names end before its tufts
+		room = minf(room, size.x - 2.0 * (MoldSaves.ROW.x + MoldSaves.APART * _player.tier("mold") - 8.0))
+	Ink.poster(self, world.banner, Vector2(size.x / 2.0, 43 + drop), Ink.fitting(world.banner.to_upper(), room, 36, Ink.tall), Ink.BONE, true)
 	Ink.write_middle(self, world.banner_tip, Vector2(size.x / 2.0, 70 + drop), tip, Ink.PALE)

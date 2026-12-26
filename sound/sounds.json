@@ -447,6 +447,53 @@
 		"seconds": 1.03,
 		"when": "Old Wheezer coughs out what he had in the horn"
 	},
+	"mold_holds": {
+		"group": "player",
+		"takes": [
+			"mold_holds_1.ogg",
+			"mold_holds_2.ogg",
+			"mold_holds_3.ogg",
+			"mold_holds_4.ogg"
+		],
+		"volume_db": 2,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "player._lose(): Stubborn Mold catches a killing blow and has more left; crack at 0, sewn shut by 0.6 s",
+		"ends": [
+			"mold_holds",
+			"mold_tears"
+		],
+		"stays": true,
+		"front": true
+	},
+	"mold_tears": {
+		"group": "player",
+		"takes": [
+			"mold_tears_1.ogg",
+			"mold_tears_2.ogg",
+			"mold_tears_3.ogg"
+		],
+		"volume_db": 2,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "player._lose(): the last Stubborn Mold catches a killing blow; begins alike, but tears at 0.52 s and drops off at 0.75 s",
+		"ends": [
+			"mold_holds",
+			"mold_tears"
+		],
+		"stays": true,
+		"front": true
+	},
 	"turnip_notice": {
 		"group": "vermin",
 		"takes": [

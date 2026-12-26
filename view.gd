@@ -25,6 +25,7 @@ const PAINT_WHITE := 902
 const FOOT := 15.0  # how far the shadow at the foot of a bank reaches
 
 const SHOVEL_SWING := 0.3
+const SAVED_TIME := 0.55  # seconds the light runs round him when Stubborn Mold has caught a blow
 const TRAP_JUMPS := 0.45  # the handle of the rake, into somebody
 
 # The way down, in seconds. The same times stand as numbers in world.gd (_run_descent) and sound.gd (_way_down).
@@ -119,6 +120,8 @@ var _sight := 1.0  # the camera on its way to sight()
 var _screen := Rect2()  # what the camera sees, and some room around it for what is tall or wide
 var near := 0.0  # 1 while the camera is close to him, for the way down
 var abyss := PointLight2D.new()  # what shines out of the crack
+var _saved := -INF  # when Stubborn Mold last caught a blow, and how many it had
+var _molds := 0
 var _stage := Vector2.INF  # how far he staggers to where the crack has room; INF until it is known
 var _daylight := Color.WHITE
 var fetched := {}  # the pages for it: null while one is loading
@@ -3103,6 +3106,9 @@ func _draw_depths(at: Vector2, open: float, t: float) -> void:
 
 func _draw_player(player: Node2D) -> void:
 	var seen: Dictionary = motion.get(player, {"facing": 90.0, "walked": 0.0, "moving": false})
+	if player.mold_used > _molds:
+		_saved = clock
+	_molds = player.mold_used
 	if world.pulled() > 0.0:
 		_draw_pull(player)
 		return
@@ -3119,7 +3125,9 @@ func _draw_player(player: Node2D) -> void:
 		return
 	if world.held() and not player.lying:  # he looks at who comes in, and then at what it does
 		var at: Vector2 = world.boss.position if world.rescue.stage == "burn" else world.rescue.pos
-		_draw_undertaker(_shown(player), {"facing": rad_to_deg((at - _shown(player)).angle()), "walked": 0.0, "moving": false}, "idle", fmod(world.rescue.age / 1.2, 1.0), Color.WHITE, -_start_up())
+		var looks := {"facing": rad_to_deg((at - _shown(player)).angle()), "walked": 0.0, "moving": false}
+		_draw_saved(player, looks, "idle", fmod(world.rescue.age / 1.2, 1.0), -_start_up())  # often it is this very blow that calls him in
+		_draw_undertaker(_shown(player), looks, "idle", fmod(world.rescue.age / 1.2, 1.0), Color.WHITE, -_start_up())
 		return
 	var blade: float = effects.blade(player)
 	var pose := "idle"
@@ -3149,7 +3157,22 @@ func _draw_player(player: Node2D) -> void:
 		tint = Color(1.0, 0.55, 0.5)
 	elif player.lying and player.looks_dead():
 		tint = Color(0.72, 0.85, 0.72)
+	_draw_saved(player, seen, pose, progress)
 	_draw_undertaker(_shown(player), seen, pose, progress, tint)
+
+
+## Stubborn Mold has caught a killing blow: a light runs round him once. It is his own picture behind him, a little aside: only
+## its ink looks out, and that times these colours is pale green, or grey the last time.
+func _draw_saved(player: Node2D, seen: Dictionary, pose: String, progress: float, sunk := 0.0) -> void:
+	var part: float = (clock - _saved) / SAVED_TIME
+	if part >= 1.0:
+		return
+	var color := Color(4.6, 5.2, 4.6) if player.mold_used >= player.tier("mold") else Color(3.6, 7.4, 1.9)
+	for i in 12:
+		if part * 1.7 > i / 12.0:
+			draw_set_transform(Vector2.from_angle(PI / 2.0 + TAU * i / 12.0) * 4.5)  # from his feet, clockwise
+			_draw_undertaker(_shown(player), seen, pose, progress, Color(color, 1.0 - smoothstep(0.75, 1.0, part)), sunk)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Him and what he wears, all with the same frame. In a pose his clothes have not learned yet he wears his own.

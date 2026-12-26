@@ -23,7 +23,7 @@ const RAIN := 90
 
 const COLUMN := Vector2(300, 70)  # the room for a headline of more than one line
 
-var run: Dictionary  # what hud.gd knows: gave_up, killer, line, number, seeds, headline, facts [[what, how much]], hook, family, spend
+var run: Dictionary  # what hud.gd knows: gave_up, killer, line, number, difficulty, seeds, headline, facts [[what, how much]], hook, family, spend
 var planks: Array[Plank] = []
 var clock := 0.0
 var _counted := 0
@@ -167,6 +167,23 @@ static func column_size(headline: String) -> int:
 	return size
 
 
+## Which grave it was, and in red how hard it was.
+func _draw_grave(which: String, how: String) -> void:
+	var small := grave_size(which, how)
+	var wide := Ink.width(which, small) + 7.0
+	var x := 186.0 - (wide + Ink.width(how, small + 3, Ink.tall)) / 2.0
+	Ink.write(self, which, Vector2(x, 89), small)
+	Ink.write(self, how, Vector2(x + wide, 90), small + 3, Ink.BLOOD, Ink.tall)
+
+
+## As large as the column allows, also with a four-digit grave on Hardcore.
+static func grave_size(which: String, how: String) -> int:
+	var small := 19
+	while small > 9 and Ink.width(which, small) + 7.0 + Ink.width(how, small + 3, Ink.tall) > 308.0:
+		small -= 1
+	return small
+
+
 ## The Daily Compost: a headline, one number, a few facts, and what is within reach.
 func _draw_page() -> void:
 	var shown := _part(0.6, 0.35)
@@ -177,7 +194,7 @@ func _draw_page() -> void:
 	Ink.draw(self, "page", Vector2.ZERO)
 	Ink.poster(self, "The Daily Compost", Vector2(186, 60), 33, Ink.INK, true, base)
 	var daily: String = run.get("daily", "")
-	Ink.write_middle(self, "Grave number %d" % run.number if daily == "" else "Grave of " + daily.substr(5).replace("-", "/"), Vector2(186, 89), 18)
+	_draw_grave("Grave number %d, dug on" % run.number if daily == "" else "Grave of %s, dug on" % daily.substr(5).replace("-", "/"), Ledger.DIFFICULTIES[run.difficulty].name.to_upper())
 	var size := Ink.fitting(run.headline.to_upper(), 312, 40, Ink.tall)
 	if size >= 26:
 		Ink.poster(self, run.headline, Vector2(186, 140), size, Ink.BLOOD, true, base)

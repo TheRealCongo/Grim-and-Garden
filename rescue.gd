@@ -6,6 +6,7 @@ extends RefCounted
 const Level := preload("res://level.gd")
 const Ledger := preload("res://ledger.gd")
 
+const READ := 1.6  # if the blow that calls him in was a killing one: so many seconds to read what saved you
 const LOST := 1.0 / 3.0  # of your health
 const BURN := 1.0 / 3.0  # of his
 const WALK := 2.5  # seconds he takes to come in: calm, but nobody wants to wait, and his hum is as long
@@ -23,6 +24,7 @@ var stand := Vector2.ZERO  # where he stops
 var facing := Vector2.RIGHT
 var _way := Curve2D.new()  # from the gate to there
 var _pace := SLOWEST
+var _line := ""  # about him, for you to read, once you have read what else has just happened
 var _began_with := -1.0  # your health when the fight began
 
 
@@ -40,6 +42,9 @@ func run(delta: float) -> bool:
 		_begin()
 	clock += delta
 	age += delta
+	if _line != "" and (age > READ or not world.player.news.begins_with("Stubborn Mold") or world.player.news_left <= 0.0):
+		world.player.tell(_line)
+		_line = ""
 	match stage:
 		"walk":
 			_walk(clock * _pace, 1.0)
@@ -97,9 +102,9 @@ func _begin() -> void:
 	boss.order = "I am eating."
 	world.shake = 0.0
 	if world.gerald_hit or Ledger.last.get("hit_gerald", false):
-		world.player.tell("Gerald. After everything you did to him.")
+		_line = "Gerald. After everything you did to him."
 	else:
-		world.player.tell("It is Gerald. He was not invited either.")
+		_line = "It is Gerald. He was not invited either."
 
 
 func _next() -> void:

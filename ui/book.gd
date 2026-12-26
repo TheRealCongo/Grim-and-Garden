@@ -42,6 +42,9 @@ var lines := {}  # tab -> what stands on it
 var open_tab := {"settings": "picture", "controls": "keys"}  # page -> its tab
 var may_restart := false  # there is no run to lose
 var again: Control  # the button for it
+var updater: Node  # to ask for a newer version, or null where nobody could fetch one: in a run and in the developers' version
+var ask_now: Control  # the button for it
+var _looking := false  # it was pressed, so its answer belongs on the page
 var answers := []
 var cells := []  # the table of what you carry
 var _headings := []  # [what, first cell, cell after the last, where]
@@ -94,12 +97,14 @@ func turn_to(what: String) -> void:
 	page = what
 	_stop_asking()
 	_said = ""
+	_looking = false
 	for of: String in TABS:
 		for tab: String in TABS[of]:
 			tabs[tab].visible = page == of
 			for line: Control in lines[tab]:
 				line.visible = page == of and open_tab[of] == tab
 	again.visible = again.visible and may_restart and Settings.needs_restart()
+	ask_now.visible = ask_now.visible and updater != null
 	for answer in answers:
 		answer.visible = page == "abandon"
 	for cell in cells:
@@ -199,6 +204,16 @@ func _fill_settings() -> void:
 	called.pressed.connect(func(): Ink.lay_over(self, NameCard.new()))
 	_put("playing", called)
 	_add_tick("playing", "Look for updates", "updates")
+	var tick: Control = lines.playing[-1]
+	tick.size.x = 376.0  # the rest of the line belongs to the button
+	ask_now = Tag.new("Look now", Rect2(tick.position + Vector2(386, 2), Vector2(150, 40)), -0.012)
+	ask_now.pressed.connect(func():
+		_looking = true
+		updater.ask())
+	_put("playing", ask_now)
+	ask_now.ready.connect(func():  # two in one line: up and down keep to the left one
+		for way: Array in [[called, SIDE_BOTTOM, tick], [tick, SIDE_RIGHT, ask_now], [ask_now, SIDE_LEFT, tick], [ask_now, SIDE_TOP, called], [ask_now, SIDE_BOTTOM, ask_now]]:
+			way[0].set_focus_neighbor(way[1], way[0].get_path_to(way[2])), CONNECT_DEFERRED)
 
 
 static func _monitor(number: int) -> String:
@@ -335,6 +350,9 @@ func _draw_tabs() -> void:
 				word = "This needs a restart." if again.visible else "This changes the next time the game starts."
 			elif Settings.now.engine != "opengl":
 				word = "Now on: %s" % RenderingServer.get_video_adapter_name()
+		"playing":
+			if _looking:
+				word = {"asking": "Asking GitHub...", "newest": "You have the newest: %s." % Ledger.version(), "newer": "%s is out. Go back to the title to fetch it." % updater.found.get("version", ""), "unreached": "Could not reach GitHub. Try again later."}.get(updater.answer, "")
 		"keys":
 			word = word if word != "" else "Esc always pauses. Arrows and Enter always work here."
 		"pad":

@@ -23,6 +23,8 @@ const FAR := 1000.0  # and from here on it is not heard
 const FAR_DB := -30.0  # what is left just before that
 const WARNING_DB := -7.0  # a warning never gets fainter than this
 const DUCK := {"Effects": -5.0, "Surroundings": -5.0, "Music": -5.0}  # how far the rest steps back while a warning sounds
+const ASIDE_DB := -7.0  # and how far everything but warnings and voices makes room for what must not be missed, from its very first moment on
+const BACK := 0.45  # seconds in which it returns afterwards
 const SIDES := 2.0  # how far sounds spread left and right
 const CENTRE_DB := 6.0  # Godot plays a sound with a place at half its level in each ear: made good here
 const AGAIN := 0.04  # the same sound twice within this time is heard once
@@ -84,6 +86,7 @@ var voices: Array[Dictionary] = []  # {id, node, at, db, warning}
 var decks: Array[Dictionary] = []  # {kind, id, key, node, level, layers}: long pieces that fade in and out
 var duck := 0.0  # 0 to 1
 var hush := 0.0  # 0 to 1, while somebody speaks
+var aside := 0.0  # 0 to 1, while something with "front" in sounds.json is going on; a warning or a voice never makes room for it, but it does for them, for a warning just as far
 var murmur := 0.0  # 0 to 1, how near the humming is
 var ears := Vector2.ZERO  # where the player stands
 var _paused_with_game := Node.new()
@@ -311,6 +314,7 @@ func _process(delta: float) -> void:
 		if not voice.node.playing and not voice.node.stream_paused and voice.node.can_process():
 			_end(voice)
 	duck = move_toward(duck, 1.0 if voices.any(func(voice): return voice.warning) else 0.0, delta * 8.0)
+	aside = 1.0 if voices.any(func(voice): return voice.front and not voice.leaving and voice.node.can_process()) else move_toward(aside, 0.0, delta / BACK)  # at once: what it has to be heard over begins in the same moment
 	hush = move_toward(hush, 1.0 if voices.any(func(voice): return voice.speech and not voice.leaving) else 0.0, delta * (5.0 if hush > 0.0 else 8.0))
 	for voice in voices:
 		_place(voice)
@@ -324,6 +328,9 @@ func _start(wish: Dictionary) -> void:
 		return
 	if wish.at != null and _distance(wish.at) >= FAR or (voices.size() >= CROWD and not warning and info.group != "speech") or info.takes.is_empty():
 		return
+	for voice in voices:
+		if voice.id in info.get("ends", []):  # it takes their place, instead of piling up on them
+			voice.leaving = true
 	var same := voices.filter(func(voice): return voice.id == wish.id)
 	if same.size() >= info.max_at_once:
 		_end(same[0])
@@ -331,7 +338,7 @@ func _start(wish: Dictionary) -> void:
 	var take := _choose(wish.id, info)
 	node.stream = load(FOLDER + info.takes[take])
 	node.pitch_scale = wish.pitch * randf_range(info.pitch[0], info.pitch[1])
-	var voice := {"id": wish.id, "node": node, "at": wish.at, "db": float(info.volume_db), "warning": warning, "speech": info.group == "speech", "leaving": false}
+	var voice := {"id": wish.id, "node": node, "at": wish.at, "db": float(info.volume_db), "warning": warning, "speech": info.group == "speech", "front": info.get("front", false), "leaving": false}
 	(self if info.group == "menu" else _paused_with_game).add_child(node)
 	_place(voice)
 	node.play(info.from[take] if info.has("from") else 0.0)  # some swell before they strike: they begin where they are about to
@@ -372,7 +379,8 @@ func _end(voice: Dictionary) -> void:
 
 ## Volume from the distance on the ground, left and right from where it is on the screen, however the view is turned.
 func _place(voice: Dictionary) -> void:
-	var level: float = voice.db + (0.0 if voice.warning else minf(DUCK.Effects * duck, 0.0 if voice.get("speech", false) else SPEECH_DB * hush))
+	var front: bool = voice.get("front", false) and not voice.leaving
+	var level: float = voice.db + (0.0 if voice.warning else minf((ASIDE_DB if front else DUCK.Effects) * duck, 0.0 if voice.get("speech", false) else minf(SPEECH_DB * hush, 0.0 if front else ASIDE_DB * aside)))
 	if voice.at != null:
 		var far := FAR_DB * clampf((_distance(voice.at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
 		level += CENTRE_DB + (maxf(far, WARNING_DB) if voice.warning else far)
@@ -425,7 +433,7 @@ func _run_decks(delta: float) -> void:
 			if deck.kind == "music":
 				_halt(deck, info, delta)
 				level += linear_to_db(maxf(1.0 - maxf(deck.still, deck.lifted), 0.0001))
-			deck.node.volume_db = level + minf(DUCK[str(deck.node.bus)] * duck, minf(SPEECH_DB * hush, HUM_DB * murmur))
+			deck.node.volume_db = level + minf(minf(DUCK[str(deck.node.bus)] * duck, ASIDE_DB * aside), minf(SPEECH_DB * hush, HUM_DB * murmur))
 		deck.node.pitch_scale = move_toward(deck.node.pitch_scale, info.get("speed", 1.0), delta * 0.05)
 		if info.has("lying"):
 			deck.left = move_toward(deck.left, _leaving(info), delta / NEXT)
@@ -587,9 +595,9 @@ func _interrupted(rescue: RefCounted) -> bool:
 	var stops: bool = rescue.holds() and not _halted
 	_halted = rescue.holds()
 	if stops:
-		for voice in voices:
-			voice.leaving = true
-		_wanted.clear()
+		for voice in voices:  # but what has just saved you is heard to its end: often the blow that brought him in was a killing one
+			voice.leaving = voice.leaving or not list[voice.id].get("stays", false)
+		_wanted = _wanted.filter(func(wish): return list[wish.id].get("stays", false))
 		play("gerald_hums_in", null, 1.0, 0.7)
 		_small_steps = [rescue.pos, 0.0]
 	if _turned("rescue", rescue.stage, RESCUE, null):

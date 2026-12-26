@@ -83,6 +83,106 @@ func ids() -> Array:
 	return Sound._hub.voices.map(func(voice): return voice.id)
 
 
+## Stubborn Mold catches one killing blow after the other: the next sound takes the place of the last, and never sounds like it.
+func mold() -> void:
+	var holds: Dictionary = Sound.list.get("mold_holds", {})
+	var tears: Dictionary = Sound.list.get("mold_tears", {})
+	check(not holds.is_empty() and not tears.is_empty(), "Stubborn Mold has a sound for holding and one for the last time")
+	if holds.is_empty() or tears.is_empty():
+		return
+	check(holds.takes.size() >= 3 and tears.takes.size() >= 3 and not holds.has("from") and not tears.has("from"), "both have several takes, and begin at their beginning")
+	check(holds.seconds / holds.pitch[0] <= 1.0 and tears.seconds / tears.pitch[0] <= 1.05, "even at its slowest it is over within 1.0 s, the last one within 1.05 s: %.2f and %.2f" % [holds.seconds / holds.pitch[0], tears.seconds / tears.pitch[0]])
+	check(not holds.get("warning", false) and not tears.get("warning", false), "neither pushes the warnings aside")
+	await makes_room(holds)
+	await quiet()
+	var before := ""
+	for id: String in ["mold_holds", "mold_holds", "mold_holds", "mold_tears"]:
+		Sound.play("hurt")
+		Sound.play(id)
+		wind(0.05)
+		var here: Array = Sound._hub.voices.filter(func(voice): return voice.id.begins_with("mold_"))
+		var now: Array = here.filter(func(voice): return not voice.leaving)
+		check(now.size() == 1 and now[0].id == id and now[0].node.volume_db == float(Sound.list[id].volume_db), "%s after 0.2 s: only the new one stays, at its full volume" % id)
+		check(here.all(func(voice): return voice == now[0] or voice.node.volume_db <= -9.0), "and what was still going is on its way out: %s" % str(here.map(func(voice): return voice.node.volume_db)))
+		check("hurt" in ids(), "the blow itself is heard as well")
+		check(now[0].node.stream.resource_path != before, "and it is another take")
+		before = now[0].node.stream.resource_path
+		wind(0.15)
+		check(Sound._hub.voices.filter(func(voice): return voice.id.begins_with("mold_") and voice.node.volume_db > -35.0).size() == 1, "nothing piles up before the next one")
+	await quiet()
+	Sound.play("mold_holds")
+	Sound.play("mold_tears")
+	wind(0.05)
+	check(Sound._hub.voices.filter(func(voice): return not voice.leaving).map(func(voice): return voice.id) == ["mold_tears"], "two killing blows in one frame: the last one is what you hear")
+	for id: String in ["mold_holds", "mold_tears"]:
+		for late: bool in [false, true]:  # Gerald walks in in the frame of the blow, or a moment after it
+			await quiet()
+			Sound.play("count_slam")
+			Sound.play(id)
+			if late:
+				wind(0.05)
+			var visit := Visit.new()
+			visit.stage = "walk"
+			Sound._hub._interrupted(visit)
+			wind(0.05)
+			var still: Array = Sound._hub.voices.filter(func(voice): return not voice.leaving).map(func(voice): return voice.id)
+			check(id in still and "count_slam" not in still, "the blow that brings Gerald in: %s is still heard, the fight is not: %s" % [id, still])
+			Sound._hub._interrupted(null)
+			Sound._hub._states.erase("rescue")
+			Sound._wanted.clear()
+	await quiet()
+
+
+## For Stubborn Mold everything makes room at once, except the warnings; and three in a row are one dip, not three.
+func makes_room(holds: Dictionary) -> void:
+	await quiet()
+	Sound.music("boss_count_half")
+	wind(4.0)
+	var deck: Dictionary = Sound._hub.decks.filter(func(one): return one.kind == "music")[-1]
+	var usual: float = deck.node.volume_db
+	var level := func(id: String) -> float: return Sound._hub.voices.filter(func(voice): return voice.id == id)[-1].node.volume_db - Sound.list[id].volume_db
+	for id: String in ["mold_holds", "mold_tears"]:
+		await quiet()
+		wind(1.0)
+		check(absf(deck.node.volume_db - usual) < 0.01, "before it the band plays as always")
+		Sound.play("count_slam")
+		Sound.play("hurt")
+		Sound.play(id)
+		wind(0.01)
+		check(absf(level.call("hurt") - Sound.ASIDE_DB) < 0.01 and absf(level.call("count_slam") - Sound.ASIDE_DB) < 0.01 and absf(deck.node.volume_db - usual - Sound.ASIDE_DB) < 0.01 and level.call(id) == 0.0,
+			"%s: the blow and the band make room in the very same frame, it does not" % id)
+		Sound.play("count_windup")
+		wind(0.01)
+		check(level.call("count_windup") == 0.0, "a warning does not make room for it")
+		wind(0.3)
+		check(level.call("count_windup") == 0.0 and absf(level.call(id) - Sound.ASIDE_DB) < 0.01 and deck.node.volume_db < usual + Sound.DUCK.Music + 0.01, "but it does for a warning, and so does the band")
+	await quiet()
+	wind(1.0)
+	Sound.play("mold_holds")
+	wind(0.1)
+	paused = true
+	wind(0.6)
+	check(Sound._hub.aside == 0.0 and absf(deck.node.volume_db - usual) < 0.01, "a page that opens meanwhile does not keep the band down")
+	paused = false
+	await quiet()
+	wind(1.0)
+	check(Sound._hub.aside == 0.0 and absf(deck.node.volume_db - usual) < 0.01, "afterwards all is as it was")
+	check(holds.seconds / holds.pitch[1] > 0.8, "three in 1.6 s: the next begins before the last is over")
+	var lowest := 0.0
+	var highest := -INF
+	for i in 3:
+		Sound.play("mold_holds")
+		for step in 16:
+			wind(0.05)
+			lowest = minf(lowest, deck.node.volume_db - usual)
+			highest = maxf(highest, deck.node.volume_db - usual)
+	check(absf(lowest - Sound.ASIDE_DB) < 0.01 and absf(highest - Sound.ASIDE_DB) < 0.01, "and the band stays down for all three, it does not pump: between %.2f and %.2f" % [lowest, highest])
+	await quiet()
+	Sound.music("")
+	wind(3.0)
+	await quiet()
+
+
 ## The same drum three times, so that one take or pitch does not decide.
 func drum(at: Vector2) -> Vector2:
 	var total := Vector2.ZERO
@@ -536,6 +636,7 @@ func _run() -> void:
 	check(twice == 0, "no take twice in a row")
 	var wheeze: Dictionary = Sound.list.wheeze
 	check(wheeze.seconds > 0.45 + 0.2 and wheeze.seconds < 0.45 * wheeze.max_at_once and wheeze.takes.size() > 4, "Old Wheezer's next breath begins before the last one is over, and cuts none short")
+	await mold()
 	var ticks := range(4).map(func(_i): return Sound._hub._choose("clock_tick", Sound.list.clock_tick))
 	check(ticks == [0, 1, 0, 1], "tick and tock take turns %s" % str(ticks))
 

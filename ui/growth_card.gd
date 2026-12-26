@@ -4,6 +4,8 @@ extends "res://ui/plank.gd"
 const Content := preload("res://content.gd")
 const KINDS := {"rotten": "Rot", "bloom": "Bloom", "burrow": "Burrow"}
 
+const ROOM := 98.0  # for the text above the red board
+
 var id := ""
 var old := ""  # what it would take the place of
 var then := ""  # which pairs it would wake or end
@@ -59,8 +61,9 @@ func _draw() -> void:
 	var info: Dictionary = Content.MUTATIONS[id]
 	Ink.write_middle(self, Content.PLACES[info.place], Vector2(0, -156), 22, ink)
 	Ink.write_middle(self, KINDS[family] + ", " + ["new", "tier 2 of 3", "tier 3 of 3"][tier - 1], Vector2(0, -136), 18, Color(Content.FAMILY_COLORS[family].darkened(0.84), ink.a))
-	Ink.icon(self, id, Vector2(0, -78 + 3.0 * sin(Time.get_ticks_msec() / 400.0 + tilt * 90.0) * lit), 92.0 + 8.0 * lit, tint)
-	Ink.write_middle(self, label, Vector2(0, -2), Ink.fitting(label, 200.0, 28), ink)
+	var rise := 20.0 if taken else 0.0  # the red board takes its room from the picture
+	Ink.icon(self, id, Vector2(0, -78 - rise * 0.5 + 3.0 * sin(Time.get_ticks_msec() / 400.0 + tilt * 90.0) * lit), 92.0 - rise + 8.0 * lit, tint)
+	Ink.write_middle(self, label, Vector2(0, -2 - rise), Ink.fitting(label, 200.0, 28), ink)
 	var text := Content.does(id, tier)
 	text = text.left(1).to_upper() + text.substr(1) + "."
 	var low := 146.0  # the text ends above this
@@ -73,7 +76,7 @@ func _draw() -> void:
 		Ink.strip(self, "coffin_lit", Rect2(-146, 92, 292, 46), 62, Color(1, 1, 1, ink.a))
 		Ink.icon(self, old, Vector2(-112, 115), 44.0, tint)
 		Ink.write_middle(self, gone, Vector2(18, 122), Ink.fitting(gone, 200.0, 21), Color(Ink.BONE, ink.a))
-	Ink.write_column(self, text, Vector2(0, 26), 200.0, small(text, low - 14.0), ink)
+	Ink.write_column(self, text, Vector2(0, 26 - rise), 200.0, small(text, ROOM if taken else low - 14.0), ink)
 	Ink.write_middle(self, number, Vector2(0, 166 if not taken else 184), 20, Color(ink, 0.95 * ink.a))
 
 

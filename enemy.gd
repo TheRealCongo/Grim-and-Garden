@@ -11,7 +11,6 @@ const TRIP_TIME := 0.2
 const LOCK_TIME := 0.18  # a rush stops tracking you this long before it starts
 const NOTICE_TIME := 0.35
 const BURN_TIME := 3.0
-const VENOM_TIME := 1.5  # the larger part of it is done in so many seconds
 const FORGET_TIME := 3.0  # keeps looking this long after losing sight of you
 const SEARCH_TIME := 2.0
 const RECOVER_TIME := 0.7
@@ -66,6 +65,7 @@ var bleed := 0.0  # per second
 var chill := 0.0  # seconds of cold mulch it has had while winding up
 var poison_left := 0.0
 var poison := 8.0  # per second
+var weak := 1.0  # share of his strength he has left while he is poisoned; it is in stats.damage already
 var venom := 0.0  # what blows of the Festering Shovel still have to do
 var hard := 0  # how many steps harder it is than its kind
 var flash_left := 0.0
@@ -87,6 +87,14 @@ func setup(new_kind: String, new_world: Node2D) -> void:
 	stats.hp *= world.toughness() * world.progress.factor("hp") * (1.0 if stats.sense >= 2000.0 or kind == world.strata.elite else Strength.now.vermin_hp[world.descended])
 	stats.damage *= Strength.now.fall_damage[world.descended] * Strength.now.boss_damage.get(kind, 1.0)
 	hp = stats.hp
+
+
+## With the Festering Shovel's poison in him he hits less hard. What he has already thrown keeps its force.
+func _sicken() -> void:
+	var now: float = Strength.now.sick[world.player.tier("festering")] if poison_left > 0.0 or venom > 0.0 else 1.0
+	if now != weak:
+		stats.damage *= now / weak
+		weak = now
 
 
 ## The world's threat has risen, and this one with it. Bosses and mini-bosses only get tougher.
@@ -192,11 +200,12 @@ func _tick(delta: float) -> bool:
 		hurt(poison * _wet_through() * delta, Vector2.ZERO, true)  # it came in with the shovel, or with a spray that was counted itself
 		seeping = false
 	if venom > 0.0:
-		var share := minf(venom, (venom / VENOM_TIME + 1.0) * delta)
+		var share := minf(venom, (venom / Strength.now.venom_time + 1.0) * delta)
 		venom -= share
 		seeping = true
 		hurt(share * _wet_through(), Vector2.ZERO, true)
 		seeping = false
+	_sicken()
 	if burn_left > 0.0:
 		burn_left -= delta
 		seeping = true

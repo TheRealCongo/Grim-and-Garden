@@ -24,6 +24,7 @@ const GROUPS := [
 		["Lead Developer, Worlds One & Two", "Claude Von Dirt", "\"Called it 'spot on'. It was not.\"", "dirt"]]],
 	["Code & Dev", [
 		["Gameplay & World Three", "Bananas Foster-Graves", "\"Died for this game. Repeatedly.\"", "monkey"],
+		["Remote Testing", "Mailbox", "\"We have never met. Kind regards, M.\"", "mailbox"],
 		["World Four", "Phil Graves", "\"Built the bottom. Nobody's been.\"", "phil"],
 		["Camera", "Dizzy Spinwell", "\"Turned left, mostly\"", "dizzy"],
 		["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"]]],
@@ -54,10 +55,11 @@ const GROUPS := [
 		["", "Kevin", "Kevin", "kevin"],
 		["", "Gerald the Turnip", "Appears as himself", "gerald"]]],
 ]
-const ROW := 178.0  # from one pair to the next
-const HEAD := 114.0  # what a heading takes
+const ROW := 174.0  # from one pair to the next
+const HEAD := 106.0  # what a heading takes
 const ASIDE := 202.0  # how far the two columns stand from the middle
 const COLUMN := 372.0  # and how wide they are
+const FLAG := [Vector2(185.2, 85.5), Vector2(12, 86)]  # the bolt it turns on, in the picture of the mailbox and in its own
 const LAST := ["Donut Consultant: also Danny", "Nose Consultant: also Congo", "No worms were harmed. Several were promoted.", "Thank you for playing. Please return the shovel."]
 const EARTH := [Color("c9a08e"), Color("b490b4"), Color("a3ab84"), Color("cfae7c")]  # the four worlds, from the top down
 
@@ -89,15 +91,15 @@ func _init() -> void:
 		for i in range(0, people.size(), 2):
 			var pair := people.slice(i, i + 2)
 			var high: bool = pair.any(func(person): return person[3] == "terrys")  # he needs room for his ladder
-			y += 40.0 if high else 0.0
+			y += 44.0 if high else 0.0
 			for side in pair.size():
 				lines.append({"y": y, "person": pair[side], "side": side, "x": 640.0 if pair.size() == 1 else 640.0 + ASIDE * (side * 2 - 1)})
 			if pair[0][3] == "gerald":
 				tunnel = y + 340.0
 				y += 454.0
 			else:
-				y += ROW + (40.0 if high else 0.0)
-		y += 26.0
+				y += ROW + (44.0 if high else 0.0)
+		y += 26.0 if group == GROUPS[-1] else 16.0  # Gerald keeps his distance from the last lines
 	y += 150.0
 	for text: String in LAST:
 		lines.append({"y": y, "text": text})
@@ -310,6 +312,10 @@ func _draw_person(line: Dictionary, y: float) -> void:
 		"dizzy": lean = 0.05 * sin(time * 1.7)
 	draw_set_transform(at + Vector2(size.x / 2.0, size.y), lean)
 	Ink.draw(self, "x_gag_" + person[3], Vector2(-size.x / 2.0, -size.y), small)
+	if person[3] == "mailbox":  # the flag goes up, and nobody was there
+		var up := ease(clampf((560.0 - y) / 90.0, 0.0, 1.0), 0.35)
+		draw_set_transform(at + FLAG[0] * small, deg_to_rad(lerpf(168.0, -6.0, up)) + 0.06 * sin(time * 20.0) * float(up > 0.0 and up < 1.0))
+		Ink.draw(self, "x_gag_mailbox_flag", -FLAG[1] * small, small)
 	draw_set_transform(Vector2.ZERO)
 	if person[3] == "phil" and fmod(time, 5.0) < 1.5:  # something small falls in, and takes its time
 		draw_circle(at + Vector2(118.0, 24.0 + 101.0 * pow(fmod(time, 5.0), 2.0)) * small, (1.0 + fmod(time, 5.0) * 1.4) * small, Color("8b8480"), true, -1.0, true)

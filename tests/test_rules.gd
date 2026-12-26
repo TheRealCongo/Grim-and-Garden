@@ -32,7 +32,7 @@ func _run() -> void:
 	world.hide()
 	await physics_frame
 	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
-			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer]:
+			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _sick, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _saved_and_rescued, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _diary, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer]:
 		var asked := OS.get_cmdline_user_args()
 		if asked.is_empty() or group.get_method() in asked:
 			await group.call()
@@ -1561,6 +1561,31 @@ func _ambush() -> void:
 	var room := await _enter("ambush")
 	await frames(3)
 	check(room.state == "shut" and room.doors.all(func(tile): return world.level.tile_at(tile) == Level.SHUT), "the Open Grave locks its gates")
+	# The bot in the corner of the yard, right at the fence: a wasp beyond the fence is none of its business.
+	player.position = room.pos + Vector2(6.9, 5.9) * world.TILE
+	world._look_around()
+	var inside: Array = world.enemies.filter(func(enemy): return enemy.home_place == world.level.places.find(room))
+	for enemy in inside:
+		enemy.recover_left = 1000.0
+	var beyond := []
+	for far: Vector2 in [Vector2(0, 2), Vector2(-7, 2), Vector2(2, 0)]:  # south of him, south of the middle, east
+		beyond.append(dummy("wasp", far * world.TILE))
+		beyond[-1].alert = true
+	var bot := Bot.new()
+	bot.step(world)
+	Bot.release_all()
+	check(world.here >= 0 and not inside.is_empty() and bot._foe in inside, "from the corner of a shut yard the bot goes for who is in it: %s" % [bot._foe.kind if bot._foe != null else "nobody"])
+	player.position = room.pos + Vector2(-0.4, 5.9) * world.TILE
+	world._look_around()
+	bot = Bot.new()
+	bot.step(world)
+	Bot.release_all()
+	check(world.here >= 0 and bot._foe in inside, "and from its long side too: %s" % [bot._foe.kind if bot._foe != null else "nobody"])
+	for enemy in beyond:
+		world.enemies.erase(enemy)
+		enemy.queue_free()
+	player.position = room.pos
+	world._look_around()
 	var waves := 0
 	while room.state == "shut" and waves < 9:
 		waves += 1
@@ -1570,6 +1595,43 @@ func _ambush() -> void:
 				world.kill(enemy)
 		await frames(3)
 	check(waves == world.strata.waves.size() and room.state == "done", "every wave must be beaten")
+	# The same with him in a corner each time the last one falls, which is outside the circle that a place is.
+	room = await _enter("ambush")
+	await frames(3)
+	var corners := [Vector2(6.9, 5.9), Vector2(-6.9, 5.9), Vector2(-6.9, -5.9), Vector2(6.9, -5.9)]
+	waves = 0
+	while room.state == "shut" and waves < 9:
+		player.position = room.pos + corners[waves % 4] * world.TILE
+		world._look_around()
+		check(world.level.places.find(room) == world.here and player.position.distance_to(room.pos) > room.radius * world.TILE, "the corner of the yard is a part of it")
+		waves += 1
+		for enemy in world.enemies.duplicate():
+			if enemy.home_place == world.level.places.find(room):
+				world.kill(enemy)
+		await frames(3)
+	check(waves == world.strata.waves.size() and room.state == "done", "from the corners too, the next wave comes and the gates open: %d waves" % waves)
+	# Its helpers come out of the ground on his side of the fence, or the gates would never open again: wherever the mini-boss stands, right up against it too.
+	room = await _enter("ambush")
+	await frames(3)
+	var out := []
+	for at: Vector2 in [Vector2(6.9, 0), Vector2(-6.9, 0), Vector2(0, 5.9), Vector2(0, -5.9), Vector2(6.9, 5.9), Vector2(-6.9, -5.9)]:
+		for enemy in world.enemies.duplicate():
+			if enemy != world.boss:
+				world.enemies.erase(enemy)
+				enemy.queue_free()
+		var guard = world.spawn_guard("ambush", world.level.slide(room.pos, at * world.TILE, 24.0), world.level.places.find(room))
+		guard.hurt(guard.stats.hp * 0.6, Vector2.ZERO)
+		var helpers: Array = world.enemies.filter(func(enemy): return enemy != guard and enemy != world.boss)
+		check(helpers.size() == guard.HELPERS, "it calls for help")
+		out.append_array(helpers.filter(func(helper): return world.level.paths.get_id_path(world.level.footing(room.pos), world.level.footing(helper.position)).is_empty()).map(func(helper): return ((helper.position - room.pos) / world.TILE).snappedf(0.1)))
+	check(out.is_empty(), "and none of it lands beyond the fence: %s" % [out])
+	room = await _enter("ambush")
+	await frames(3)
+	while room.state == "shut":
+		for enemy in world.enemies.duplicate():
+			if enemy.home_place == world.here:
+				world.kill(enemy)
+		await frames(3)
 	check(room.doors.all(func(tile): return world.level.tile_at(tile) == Level.FLOOR), "then the gates open")
 	check(world.things.filter(func(thing): return thing.kind == "relic" and thing.pos.distance_to(room.pos) < 60.0).size() == 2, "and a relic choice appears %s" % [world.things.filter(func(thing): return thing.pos.distance_to(room.pos) < 300.0)])
 	check(world.seals == 1, "with a wax seal")
@@ -1580,7 +1642,12 @@ func _cards_tell_the_truth() -> void:
 	for pair: Array in [[Content.SYNERGIES.fungal_cap, "cap_cloud"], [Content.SYNERGIES.splinter, "splinter"], [Content.CURSED.candle, "burn"]]:
 		check(" %d damage a second" % roundi(Strength.now[pair[1]]) in pair[0].text, pair[0].name + " says how much")
 	check(Strength.now.wet_venom == 1.5, "half as much again")
-	var shovels := func(far: float) -> String: return "%.1f shovel lengths" % (far / Tools.TOOLS.shovel.reach)
+	var first := {}  # how far it reached at tier 1; the later cards say how much further that is now
+	var further := func(id: String, far: float) -> Array:
+		if not first.has(id):
+			first[id] = far
+			return []
+		return [100.0 * (far / first[id] - 1.0)]
 	for times in [1, 2, 3]:
 		var worth := {}
 		for id: String in Content.MUTATIONS:
@@ -1594,18 +1661,18 @@ func _cards_tell_the_truth() -> void:
 			match id:
 				"spore_burst":
 					world.kill(dummy("turnip", Vector2(300, 0)))
-					worth[id] = [shovels.call(world.clouds[0].radius * 2.0), world.clouds[0].dps]
+					worth[id] = [world.clouds[0].dps] + further.call(id, world.clouds[0].radius)
 				"festering":
 					grub.set_physics_process(false)  # or the poison is at work before it is read
 					Bot.push("aim_", Vector2.RIGHT)
 					await hold("shovel", 0.02)
-					worth[id] = [100.0 * grub.venom / player.shovel_damage(), grub.poison, grub.poison_left]
+					worth[id] = [100.0 * grub.venom / player.shovel_damage(), grub.poison, grub.poison_left, 100.0 - 100.0 * Strength.now.sick[times]]
 				"comfy_rot":
 					player.pack.bloom = 100.0
 					await frames(3)
 					grub.hp = 1000.0
 					await seconds(1.0)
-					worth[id] = [shovels.call(player.gas_reach()), 1000.0 - grub.hp]
+					worth[id] = [1000.0 - grub.hp] + further.call(id, player.gas_reach())
 				"mold":
 					for i in times:
 						player.grace_left = 0.0
@@ -1627,7 +1694,7 @@ func _cards_tell_the_truth() -> void:
 					await hold("play_dead", 0.95)
 					await frames(2)
 					check(edge[0].hp < 1000.0 and edge[1].hp == 1000.0, "Pumpkin Wake, tier %d: reaches %d and no further" % [times, reach])
-					worth[id] = [lost.call(), shovels.call(reach)]
+					worth[id] = [lost.call()] + further.call(id, player.WAKE_REACH * player.by_tier("pumpkin", 1.0, 1.0, 1.25, 1.5))  # to the pixel above, here to the percent
 				"roots":
 					player.hp = 1.0
 					player.pack.bloom = 20.0
@@ -1671,6 +1738,40 @@ func _boss_health() -> void:
 	world.progress.choose("medium")
 
 
+## Whoever is poisoned hits less hard, for as long as it is in him.
+func _sick() -> void:
+	for times in [1, 2, 3]:
+		await fresh()
+		player.mutations.assign(["festering"])
+		player.tiers = {"festering": times}
+		var grub = dummy("grub", Vector2(70, 0))
+		grub.hp = 100000.0
+		var full: float = grub.stats.damage
+		player.aim = Vector2.RIGHT
+		player.facing = player.aim
+		await hold("shovel", 0.1)
+		await seconds(0.3)
+		check(near(grub.stats.damage, full * Strength.now.sick[times], 0.01), "tier %d: whoever is poisoned hits with %d%% of his strength" % [times, roundi(Strength.now.sick[times] * 100.0)])
+		grub.harden(1)
+		await seconds(9.0)
+		check(grub.venom <= 0.0 and grub.poison_left <= 0.0 and near(grub.stats.damage, full * (1.0 + Strength.now.angry_damage), 0.01), "and with all of it once he is over it %.2f %.2f" % [grub.stats.damage, full])
+	await fresh()
+	player.mutations.assign(["festering"])
+	player.tiers = {"festering": 3}
+	var count = dummy("count", Vector2(200, 0))
+	count.awake = true
+	count._enter()
+	count._switch("rest", 1000.0)
+	var whole: float = count.stats.damage
+	count.poison_left = 1.0
+	await frames(3)
+	count._grow(5)
+	check(near(count.stats.damage, whole * 1.25 * 0.7, 0.01), "the Count too, however much he has eaten")
+	count.poison_left = 0.0
+	await frames(3)
+	check(near(count.stats.damage, whole * 1.25, 0.01), "and then he has the whole of it back %.1f %.1f" % [count.stats.damage, whole])
+
+
 func _tiers() -> void:
 	for id: String in Content.MUTATIONS:
 		check(Content.MUTATIONS[id].more.size() == player.TIERS - 1, id + " says what every tier does")
@@ -1695,10 +1796,25 @@ func _tiers() -> void:
 	player.hurt(50.0, null)
 	player.grace_left = 0.0
 	player.hurt(500.0, null)
-	check(world.over == "" and player.mold_used == 2, "Stubborn Mold, tier 2: two killing blows")
+	check(world.over == "" and player.mold_used == 2 and player.news.ends_with("the last time"), "Stubborn Mold, tier 2: two killing blows, and it says which was the last")
 	player.grace_left = 0.0
 	player.hurt(500.0, null)
 	check(world.over == "lost", "but not three")
+	await fresh()
+	for times in 3:
+		player.grow("mold")
+	player.hp = 1.0
+	var left := []
+	for i in 600:  # two blows and a cloud in every single frame
+		if world.over != "":
+			break
+		player.hurt(86.0, null, "count")
+		player.hurt(86.0, null, "count")
+		player.sicken(0.3, "count")
+		if left.is_empty() or left[-1] != 3 - player.mold_used:
+			left.append(3 - player.mold_used)
+		await frames(1)
+	check(left == [2, 1, 0] and world.over == "lost", "tier 3: the blows may come as thick as they like, none of the three is skipped %s" % [left])
 
 
 func _threat() -> void:
@@ -2949,6 +3065,171 @@ func until_free() -> void:
 		await physics_frame
 
 
+## The blow that Stubborn Mold catches is often the one that calls Gerald in. Both have something to say, one after the other.
+func _saved_and_rescued() -> void:
+	world.progress.keys = ["duke", "widow", "morell"] as Array[String]
+	world.progress.strata = 3
+	var room := await _enter("boss")
+	world.seals = 3
+	await frames(3)
+	player.position = room.pos + Vector2(0, 260)
+	await frames(4)
+	player.grow("mold")
+	world.boss._switch("rest", 50.0)
+	await frames(3)
+	player.grace_left = 0.0
+	player.hurt(500.0, null, "count")
+	await frames(3)
+	check(world.held() and player.news.begins_with("Stubborn Mold"), "Gerald comes in at once, and it still says what saved you: " + player.news)
+	await seconds(1.0)
+	check(player.news.begins_with("Stubborn Mold"), "for long enough to read it")
+	await seconds(0.8)
+	check(world.held() and "Gerald" in player.news, "then it is about Gerald: " + player.news)
+
+
+const Fights := preload("res://fights.gd")
+
+
+## Into the boss's yard with three seals, and the boss stands still.
+func _wake_boss(strata: int) -> void:
+	world.progress.strata = strata
+	var room := await _enter("boss")
+	world.seals = 3
+	await frames(3)
+	player.position = room.pos + Vector2(0, 260)
+	await frames(4)
+	if world.boss.has_method("_switch"):
+		world.boss._switch("rest", 50.0)
+	await frames(2)
+
+
+func _diary() -> void:
+	var book := "user://test_fights.jsonl"
+	var wipe := func():
+		for end: String in ["", Fights.Ledger.HALF, ".broken"]:
+			if FileAccess.file_exists(book + end):
+				DirAccess.remove_absolute(book + end)
+		Fights._late.clear()
+		Fights._known = null
+		Fights.Ledger.open("")
+	Fights.path = ""
+	wipe.call()
+	check(Fights.last().is_empty() and Fights.best("duke") == 0.0 and Fights.usual("duke") == 0.0 and Fights.tally("duke") == {"won": 0, "lost": 0, "left": 0}, "an empty diary has an answer to everything")
+
+	world.progress.keys = ["duke", "widow", "morell"] as Array[String]
+	await _wake_boss(1)
+	check(world.fight != null, "a fight begins as the boss wakes")
+	check(Fights.last().is_empty(), "and is not written down before it is over")
+	player.grow("mold")
+	player.hp = 50.0
+	player.grace_left = 0.0
+	player.hurt(10.0, null, "footman")
+	player.grace_left = 0.0
+	player.hurt(5.0, null, "widow", "aim")
+	for i in 20:
+		player.sicken(0.1, "puffer")
+		await frames(1)
+	player.grace_left = 0.0
+	world.boss.last_move = "leap"
+	player.hurt(900.0, null, "widow")
+	player.grace_left = 0.0
+	var stopped: float = world.time
+	await _stand_still()
+	check(world.time == stopped, "the clock stands still in the menus")
+	world.kill(world.boss)
+	await frames(2)
+	var entry: Dictionary = Fights.last(1)[0]
+	check(world.fight == null and Fights.last().size() == 1 and entry.boss == "widow" and entry.result == "won" and entry.by == "", "a fight won is written down once")
+	var factor: float = world.progress.factor("damage")
+	check(entry.hits.footman.n == 1 and near(entry.hits.footman.lost, 10.0 * factor, 0.11), "by whom he was hit: %s" % entry.hits)
+	check(entry.hits.has("widow:aim") and entry.hits.has("widow:leap"), "with what, and what flew before counts for what it was: %s" % entry.hits)
+	check(entry.hits.puffer.n == 1 and near(entry.hits.puffer.lost, 2.0 * factor, 0.2), "a cloud is one hit however long he stands in it: %s" % entry.hits.puffer)
+	check(near(entry.lost, 50.0, 0.3), "he lost what he had, not what the blow was worth: %s" % entry.lost)
+	check(entry.molds == 1 and not entry.dandelion and entry.growths == {"mold": 1} and entry.world == 2 and entry.grave == world.progress.runs + 1, "with what it cost him and what he had: %s" % entry)
+	check(entry.seconds < 3.0 and entry.date.length() == 16 and entry.version != "" and entry.hand == "shovel", "when, how long and with what in his hands: %s %s" % [entry.seconds, entry.date])
+	world.go_down() if world.over == "descended" else world.finish("lost")
+	check(Fights.last().size() == 1, "giving up after the boss is beaten is no second fight")
+
+	await _wake_boss(0)
+	player.grace_left = 0.0
+	player.hurt(900.0, null, "duke")
+	await frames(2)
+	check(world.over == "lost" and Fights.last(1)[0].result == "lost" and Fights.last(1)[0].by == "duke" and Fights.last(1)[0].grave == world.progress.runs, "a fight lost, and to whom")
+	await _wake_boss(0)
+	world.get_node("HudLayer/Hud").close()
+	check(Fights.last(1)[0].result == "left" and Fights.last(1)[0].by == "" and Fights.tally("duke") == {"won": 0, "lost": 1, "left": 1}, "the game was closed in the middle")
+	world.get_node("HudLayer/Hud").close()
+	world.finish("lost")
+	check(Fights.last().size() == 3, "and that counts once")
+	await _wake_boss(0)
+	world.get_node("HudLayer/Hud")._paused_chose("abandon")
+	check(world.over == "lost" and Fights.tally("duke") == {"won": 0, "lost": 1, "left": 2}, "giving up is no death")
+
+	wipe.call()
+	Fights.path = book
+	for i in 303:
+		Fights.add({"boss": "duke", "result": "won", "seconds": 10.0 + i, "grave": i, "difficulty": "hard" if i % 2 else "medium", "hits": {"duke:charge": {"n": 2, "lost": 3.5}}})
+	Fights._known = null
+	check(Fights.last().size() == Fights.MOST and Fights.last(1)[0].grave == 302 and Fights.last()[-1].grave == 3, "the last 300 are kept")
+	check(Fights.last(1)[0].grave is int and Fights.last(1)[0].hits == {"duke:charge": {"n": 2, "lost": 3.5}} and Fights.last(1)[0].relics == [], "and read as they were written, with nothing missing")
+	check(Fights.best("duke") == 10.0 and Fights.best("duke", "medium") == 14.0 and Fights.best("widow") == 0.0 and near(Fights.usual("duke"), 162.5, 0.01), "best %s, usual %s" % [Fights.best("duke"), Fights.usual("duke")])
+	for i in Fights.MOST:
+		Fights.add({"boss": "count", "result": "lost"})
+	check(Fights.last(300, "duke").is_empty() and Fights.tally("duke").won == 303 and Fights.best("duke") == 10.0 and Fights.tally("count").lost == 300, "what the book has forgotten still counts: %s" % Fights.tally("duke"))
+	wipe.call()
+	for i in 303:
+		Fights.add({"boss": "duke", "result": "won", "seconds": 10.0 + i, "grave": i})
+	var full := {}
+	for id in player.Content.MUTATIONS:
+		full[id] = 3
+	for i in Fights.MOST:
+		Fights._late.append(JSON.stringify(Fights.BLANK.merged({"boss": "duke", "result": "won", "seconds": 60.0, "grave": i, "growths": full, "bench": full, "hits": full}, true)))
+	var before := Time.get_ticks_usec()
+	Fights.add({"boss": "duke", "result": "won", "seconds": 13.0, "grave": 302})
+	print("    writing %d KB takes %.1f ms" % [FileAccess.get_file_as_bytes(book).size() / 1024, (Time.get_ticks_usec() - before) / 1000.0])
+	before = Time.get_ticks_usec()
+	Fights._known = null
+	Fights.best("duke")
+	print("    reading it %.1f ms" % ((Time.get_ticks_usec() - before) / 1000.0))
+	var whole := FileAccess.get_file_as_string(book)
+	check(whole.count("\n") == Fights.MOST, "a line for each")
+
+	var spoil := func(name: String, text: String):
+		var file := FileAccess.open(name, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		Fights._known = null
+	spoil.call(book + Fights.Ledger.HALF, whole.left(whole.length() / 2))
+	check(Fights.last(1)[0].grave == 302, "half a new one beside it is nothing")
+	spoil.call(book + Fights.Ledger.HALF, whole + JSON.stringify({"boss": "count", "result": "won", "seconds": 5.0}) + "\n")
+	check(Fights.last(1)[0].boss == "count", "a whole one knows more")
+	DirAccess.remove_absolute(book + Fights.Ledger.HALF)
+	spoil.call(book, '{"boss": "duke", "result": "won", "seconds": 7.5}\nnonsense {{{\n[1, 2]\n{"boss": "nobody", "result": "won"}\n{"boss": "morell", "result": "lost", "hits": 7, "tools": {"rake": "x"}, "relics": [3, "tooth"], "seconds": "long"}\n')
+	Fights.Ledger.open("")
+	check(Fights.last().size() == 2 and Fights.best("duke") == 7.5, "broken lines are passed over, the others still count")
+	check(Fights.last(1)[0].hits == {} and Fights.last(1)[0].tools == {} and Fights.last(1)[0].relics == ["tooth"] and Fights.last(1)[0].seconds == 0.0, "so is nonsense in a line")
+	Fights.add({"boss": "duke", "result": "lost"})
+	check(Fights.last().size() == 3 and "nonsense" in FileAccess.get_file_as_string(book + ".broken") and "nonsense" not in FileAccess.get_file_as_string(book), "and are put aside before anything is written")
+	wipe.call()
+	Fights.path = "user://no_such_folder/fights.jsonl"
+	Fights.add({"boss": "duke", "result": "won", "seconds": 9.0})
+	check(Fights.best("duke") == 9.0, "where nothing can be written it is still known until the game ends")
+	Fights.path = book
+	Fights.add({"boss": "duke", "result": "won", "seconds": 8.0})
+	Fights._known = null
+	check(Fights.last().size() == 2 and FileAccess.get_file_as_string(book).count("\n") == 2, "and goes in with the next one")
+	wipe.call()
+	Fights.path = ""
+
+
+## Half a second of a paused game.
+func _stand_still() -> void:
+	paused = true
+	for i in 30:
+		await process_frame
+	paused = false
+
+
 func _blame() -> void:
 	var ways := {
 		"grub": func(): player.hurt(500.0, dummy("grub", Vector2(300, 0)), "grub"),
@@ -2983,6 +3264,7 @@ func _blame() -> void:
 
 
 func _only_the_shovel() -> void:
+	world.progress.strata = 0  # whatever ran before may have left us with the Count
 	await fresh()
 	var target = dummy("beetle", Vector2(60, 0))
 	target.hp = 100000.0
@@ -3676,6 +3958,71 @@ func _name() -> void:
 	check(Ledger.name_or_not() == "the undertaker" and Ledger.asked, "no name is an answer too")
 	Ledger.open("")
 	DirAccess.remove_absolute(BOOK)
+	_damaged_books(BOOK)
+
+
+## Whatever happens to a book, what was in it is still somewhere, and a save that was cut short is not taken for one.
+func _damaged_books(book: String) -> void:
+	var put := func(file: String, text: String) -> void: FileAccess.open(file, FileAccess.WRITE).store_string(text)
+	var kept := '{"counts": {"deaths": 26}}'
+	for text: String in ["", kept.left(17), "[1, 2]"]:
+		put.call(book, text)
+		Ledger.open(book)
+		check(Ledger.count("deaths") == 0, "a damaged ledger is a fresh start")
+		Ledger.add("deaths")
+		Ledger.save_file()
+		check(FileAccess.file_exists(book + ".broken") and FileAccess.get_file_as_string(book + ".broken") == text, "but it is put aside before anything is written over it: '%s'" % text)
+		DirAccess.remove_absolute(book + ".broken")
+	Ledger.open(book)
+	check(Ledger.count("deaths") == 1 and not FileAccess.file_exists(book + ".new") and not FileAccess.file_exists(book + ".broken"), "a whole save leaves one file and nothing beside it")
+	put.call(book, kept)
+	put.call(book + ".new", kept.left(17))
+	Ledger.open(book)
+	check(Ledger.count("deaths") == 26, "half a save beside a whole book: the book counts")
+	Ledger.save_file()
+	Ledger.open(book)
+	check(Ledger.count("deaths") == 26 and not FileAccess.file_exists(book + ".new"), "and the next save goes through")
+	DirAccess.remove_absolute(book)
+	put.call(book + ".new", kept)
+	Ledger.open(book)
+	check(Ledger.count("deaths") == 26, "ended between the two: the new one is whole and counts")
+	put.call(book, kept.left(17))
+	put.call(book + ".new", kept)
+	Ledger.open(book)
+	check(Ledger.count("deaths") == 26, "a damaged book beside a whole new one: the new one counts")
+	# somebody else has the book open, a virus scanner for one
+	DirAccess.remove_absolute(book + ".new")
+	put.call(book, kept)
+	Ledger.open(book)
+	var hands := [FileAccess.open(book, FileAccess.READ)]
+	Ledger.add("deaths")
+	var begun := Time.get_ticks_msec()
+	Ledger.save_file()
+	var took := Time.get_ticks_msec() - begun
+	check(FileAccess.get_file_as_string(book) == kept and FileAccess.file_exists(book + ".new"), "while it is held the old book stays, and the new one waits beside it")
+	check(took < 250, "and the game does not stand still for it: %d ms" % took)
+	Ledger.open(book)
+	check(Ledger.count("deaths") == 27, "nothing is lost by it: %d" % Ledger.count("deaths"))
+	Ledger.add("deaths")
+	Ledger.patience = 500  # on a busy PC the other one may be late
+	var other := Thread.new()
+	other.start(func() -> void:
+		OS.delay_msec(60)
+		hands.clear())
+	Ledger.save_file()
+	other.wait_to_finish()
+	Ledger.patience = 5
+	check(not FileAccess.file_exists(book + ".new") and JSON.parse_string(FileAccess.get_file_as_string(book)).counts.deaths == 28, "let go in time, the swap goes through at the second try")
+	DirAccess.remove_absolute(book)
+	var shelves: RefCounted = Progress.new()
+	shelves.path = book
+	DirAccess.remove_absolute(book + ".new")
+	put.call(book + ".new", '{"shelves": 3, "seeds": 12}')
+	shelves.load_file()
+	check(shelves.seeds == 12, "the bench reads like that too")
+	Ledger.open("")
+	for file: String in [book, book + ".new", book + ".broken"]:
+		DirAccess.remove_absolute(file)
 
 
 ## Every tenth grave keeps what did it. Older books do not know, and say so.

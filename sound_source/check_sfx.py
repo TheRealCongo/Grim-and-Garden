@@ -1,5 +1,6 @@
 """python check_sfx.py files      measures every file named in sounds.json
-python check_sfx.py warnings   how alike the warnings are"""
+python check_sfx.py warnings   how alike the warnings are
+python check_sfx.py warnings hurt mold_holds   and how far these are from every warning, and from everything else"""
 import sys
 from sfx_core import *
 from check_tools import peak_hz, dbfs
@@ -10,7 +11,7 @@ J = json.load(open(os.path.join(OUT, "sounds.json"), encoding="utf8"))
 bad = {k: [] for k in ("peak above -1", "loudness off by more than 1.5", "DC", "clicks at the ends", "slow to speak (>60 ms)", "longer than its move +0.35 s", "thin on a small speaker (>5 dB lost)")}
 total = 0; peaks = []
 for n, v in J.items():
-    if WHAT != "files" or v["group"] == "music": continue
+    if WHAT != "files" or n not in BOOK: continue         # music and last words have checks of their own; prowl_ is step_ once more
     for f in v["takes"]:
         x = load(os.path.join(OUT, f)); m = x.mean(0) if v["loop"] else x[0]; total += 1
         pk = dbfs(np.abs(x).max()); peaks.append(pk)
@@ -61,3 +62,13 @@ print("\nWARNINGS: distance to the most similar other one, against how far the s
 for n in WARN:
     near = sorted((np.linalg.norm(face[n] - face[m]), m) for m in WARN if m != n)
     print(f"  {n:24s} own drift {own[n]:.2f}   nearest {near[0][1]:22s} {near[0][0]:.2f}   next {near[1][1]:22s} {near[1][0]:.2f}   {'TOO CLOSE' if near[0][0] < max(1.15, 1.5 * max(own[n], own[near[0][1]])) else ''}")
+
+if len(sys.argv) > 2:
+    every = {n: face[n] if n in face else portrait(load(os.path.join(OUT, v["takes"][0]))[0]) for n, v in J.items() if v["group"] not in ("music", "record", "speech") and not v["loop"]}
+    print("\nNOT WARNINGS: every take at both ends of its pitch range, against every warning, and against all other effects")
+    for n in sys.argv[2:]:
+        mine = [portrait(speed(load(os.path.join(OUT, f))[0], s)) for f in J[n]["takes"] for s in J[n]["pitch"]]
+        far = lambda names: sorted((min(np.linalg.norm(a - every[m]) for a in mine), m) for m in names if m != n)[:3]
+        drift = max(np.linalg.norm(a - mine[0]) for a in mine)
+        print(f"  {n:16s} own drift {drift:.2f}   warnings: " + ", ".join(f"{m} {d:.2f}" for d, m in far(WARN)) + "   others: " + ", ".join(f"{m} {d:.2f}" for d, m in far([m for m in every if m not in WARN]))
+              + ("   TOO CLOSE" if far(WARN)[0][0] < max(1.15, 1.5 * drift) else ""))
