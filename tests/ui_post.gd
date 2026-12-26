@@ -34,6 +34,7 @@ func _run() -> void:
 		await _news()
 	if words.size() < 4 or words[3] == "update":
 		await _update()
+		await _asks()
 	_sweep()
 	failures += errors.report()
 	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d POST CHECKS PASSED" % passed)
@@ -527,3 +528,60 @@ func _update() -> void:
 	check(focus() == title.planks.update, "back to the note")
 	title.queue_free()
 	await wait(0.1)
+
+
+## When the game asks GitHub: at every launch, once, and again after an answer that was none. Asks a server of its own.
+func _asks() -> void:
+	var before := [Updater.active, Updater.source, Updater.notes, Updater.heard]
+	var server := TCPServer.new()
+	server.listen(0, "127.0.0.1")
+	Updater.active = true
+	Updater.source = "http://127.0.0.1:%d/" % server.get_local_port()
+	Updater.notes = "user://test_updates.json"
+	Updater.heard = false
+	var release := func(tag: String) -> String:
+		return JSON.stringify([{"tag_name": tag, "assets": [{"name": "game.zip", "size": 5.0, "digest": "sha256:" + "a".repeat(64), "browser_download_url": Updater.home + "releases/download/x/game.zip"}]}])
+	var now := Updater.version().replace(" ", "-")
+	check(await _one_look(server, "200 OK", release.call(now)) == [true, ""], "a launch asks, and the same version is nothing new")
+	check(await _one_look(server, "200 OK", release.call("BETA-9.1")) == [false, ""], "back on the title it does not ask again")
+	Updater.heard = false
+	check(await _one_look(server, "200 OK", release.call("BETA-9.1")) == [true, "BETA 9.1"], "the next launch asks again at once, and finds the new one")
+	Updater.heard = false
+	check(await _one_look(server, "403 Forbidden", "{}") == [true, "BETA 9.1"], "turned away: what is known stays")
+	check(await _one_look(server, "200 OK", release.call("BETA-9.2")) == [true, "BETA 9.2"], "and that was no answer, so the next title asks again")
+	Updater.heard = false
+	check(await _one_look(server, "200 OK", release.call(now)) == [true, ""], "a version that was taken back is not offered any more")
+	DirAccess.remove_absolute(Updater.notes)
+	server.stop()
+	Updater.active = before[0]
+	Updater.source = before[1]
+	Updater.notes = before[2]
+	Updater.heard = before[3]
+
+
+## [whether it asked, the version it knows of then]
+func _one_look(server: TCPServer, code: String, body: String) -> Array:
+	var updater := Updater.new()
+	root.add_child(updater)
+	updater.look()
+	var early := not updater.found.is_empty()
+	var line: StreamPeerTCP = null
+	var until := Time.get_ticks_msec() + 1500
+	while line == null and Time.get_ticks_msec() < until:
+		await process_frame
+		if server.is_connection_available():
+			line = server.take_connection()
+	if line != null:
+		until = Time.get_ticks_msec() + 5000
+		while line.get_available_bytes() == 0 and Time.get_ticks_msec() < until:
+			await process_frame
+			line.poll()
+		line.get_data(line.get_available_bytes())
+		line.put_data(("HTTP/1.1 %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % [code, body.length(), body]).to_utf8_buffer())
+		while is_instance_valid(updater._ask) and Time.get_ticks_msec() < until:
+			await process_frame
+	var said := [line != null, str(updater.found.get("version", ""))]
+	if early and line != null:
+		said[1] = "offered before the answer was there"
+	updater.queue_free()
+	return said

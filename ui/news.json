@@ -1,6 +1,24 @@
 {
 	"issues": [
 		{
+			"version": "BETA 1.2.1",
+			"price": "Price: one stamp",
+			"headline": "Postman told to come every time",
+			"lead": "News of a new version used to wait up to a day. The postman has been woken.",
+			"picture": "x_room_shed",
+			"caption": "Last issue's shed. It is still a shed.",
+			"stories": [
+				{
+					"title": "Every launch, one look",
+					"text": "The game asks for a new version each time you start it. If there is one, a note hangs on the title. Nothing is fetched until you say yes."
+				},
+				{
+					"title": "Rest of the news overleaf",
+					"text": "The tool shed, the eight places and the abyss are on the next pages. If you come from BETA 1.1, read them. The rake is not a decoration."
+				}
+			]
+		},
+		{
 			"version": "BETA 1.2",
 			"price": "Price: one tetanus shot",
 			"headline": "Undertaker buys a rake",
@@ -223,6 +241,18 @@
 		}
 	],
 	"changes": [
+		{
+			"version": "BETA 1.2.1",
+			"sections": [
+				{
+					"title": "Updates",
+					"lines": [
+						"The game looks for a new version every time you launch it. Was: at most once in 24 hours, so a new version could go unnoticed for a day.",
+						"If the update page cannot be reached, the game tries again. Was: some failed tries counted as a look, and it stayed quiet for a day."
+					]
+				}
+			]
+		},
 		{
 			"version": "BETA 1.2",
 			"sections": [

@@ -1,10 +1,9 @@
 extends Node
-## Looks for a newer version on the game's GitHub page, at most once a day, and tells nobody anything about the player. Only when
+## Looks for a newer version on the game's GitHub page, every time the game is launched, and tells nobody anything about the player. Only when
 ## fetch() is called does it get one: download beside the game, check against the SHA-256 that GitHub names, unpack, swap the files
 ## and start the new game. Until the swap nothing of the old game is touched, and a swap that goes wrong is taken back.
 ## Knows nothing about the rest of the game. ui/update_card.gd shows what it is doing.
 
-const DAY := 86400.0
 const STALLED := 45.0  # seconds without a single byte
 const PATIENCE := 90.0  # seconds the new game may take to say that it is there
 const ROOM := 3.5  # times the size of the download has to be free on the disk
@@ -14,9 +13,11 @@ const PIECE := 1 << 20
 
 static var home := "https://github.com/TheRealCongo/Grim-and-Garden/"
 static var source := "https://api.github.com/repos/TheRealCongo/Grim-and-Garden/releases?per_page=10"
-static var notes := "user://updates.json"  # when we last asked, and what the answer was
+static var notes := "user://updates.json"  # what GitHub said the last time
 static var sign_file := "user://update_arrived"  # the new game leaves it for the old one
 static var active := OS.has_feature("template") and OS.get_name() == "Windows"  # never in the developers' version
+
+static var heard := false  # since this launch GitHub has answered; coming back to the title does not ask again
 
 var found := {}  # {version, url, size, digest} of a newer release
 var state := "idle"  # "loading", "checking", "unpacking", "swapping", "starting", "failed", "done"
@@ -92,33 +93,37 @@ func _init() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 
 
-## Asks GitHub, unless that has been done today.
+## Asks GitHub, once for each launch of the game.
 func look() -> void:
 	if not active:
 		return
-	var known: Variant = JSON.parse_string(FileAccess.get_file_as_string(notes)) if FileAccess.file_exists(notes) else null
-	if known is Dictionary:
-		if known.get("found") is Dictionary and _is_good(known.found) and is_newer(known.found.version, version()):
-			found = known.found
-		var ago: float = Time.get_unix_time_from_system() - float(known.get("asked", 0.0))
-		if ago >= 0.0 and ago < DAY:
-			return
+	if heard:
+		_recall()
+		return
 	_ask = HTTPRequest.new()
 	_ask.timeout = 15.0
 	_ask.body_size_limit = 1 << 21
 	_ask.request_completed.connect(_heard)
 	add_child(_ask)
-	_ask.request(source, ["User-Agent: grim-and-garden", "Accept: application/vnd.github+json"])
+	if _ask.request(source, ["User-Agent: grim-and-garden", "Accept: application/vnd.github+json"]) != OK:
+		_recall()
+
+
+## What GitHub said the last time. Not while a question is on its way: the note on the title would keep the old answer.
+func _recall() -> void:
+	var known: Variant = JSON.parse_string(FileAccess.get_file_as_string(notes)) if FileAccess.file_exists(notes) else null
+	if known is Dictionary and known.get("found") is Dictionary and _is_good(known.found) and is_newer(known.found.version, version()):
+		found = known.found
 
 
 func _heard(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_ask.queue_free()
-	if result != HTTPRequest.RESULT_SUCCESS:
-		return  # offline: nobody was asked, so the next start may try again
-	found = {}
 	var parser := JSON.new()
-	if code == 200 and parser.parse(body.get_string_from_utf8()) == OK and parser.data is Array:
-		found = _newest(parser.data)
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or parser.parse(body.get_string_from_utf8()) != OK or not parser.data is Array:
+		_recall()  # offline or turned away: that is no answer, so the last one holds and the next title asks again
+		return
+	heard = true
+	found = _newest(parser.data)
 	_remember()
 
 
@@ -146,7 +151,7 @@ static func _is_good(one: Dictionary) -> bool:
 func _remember() -> void:
 	var file := FileAccess.open(notes, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"asked": Time.get_unix_time_from_system(), "found": found}))
+		file.store_string(JSON.stringify({"found": found}))
 
 
 # ---------------------------------------------------------------- getting it
@@ -235,6 +240,7 @@ func _loaded(result: int, code: int, _headers: PackedStringArray, _body: PackedB
 		_fail("The download broke off.")
 	elif code != 200:
 		found.size = 0.0  # it has been taken down: ask again the next time
+		heard = false
 		DirAccess.remove_absolute(notes)
 		_fail("The new version is not there any more. (%d)" % code)
 	else:
