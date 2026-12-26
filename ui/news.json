@@ -13,6 +13,10 @@
 					"text": "The game asks for a new version each time you start it. If there is one, a note hangs on the title. Nothing is fetched until you say yes."
 				},
 				{
+					"title": "New sign on the door",
+					"text": "Two G's and an ampersand. The blue robot that stood in the taskbar has been let go. Nobody knows who hired it."
+				},
+				{
 					"title": "Rest of the news overleaf",
 					"text": "The tool shed, the eight places and the abyss are on the next pages. If you come from BETA 1.1, read them. The rake is not a decoration."
 				}
@@ -249,6 +253,12 @@
 					"lines": [
 						"The game looks for a new version every time you launch it. Was: at most once in 24 hours, so a new version could go unnoticed for a day.",
 						"If the update page cannot be reached, the game tries again. Was: some failed tries counted as a look, and it stayed quiet for a day."
+					]
+				},
+				{
+					"title": "Look",
+					"lines": [
+						"A new icon: G&G in purple and orange. Was: Gerald with his tea on the file, and the Godot engine's blue robot in the taskbar."
 					]
 				}
 			]
