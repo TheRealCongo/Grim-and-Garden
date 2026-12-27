@@ -3,6 +3,9 @@ extends SubViewport
 ## on where he is: so thirty turnips share theirs, and a cave has painted most of what it needs after a few seconds. This picture is
 ## never wiped; new cells are laid into it with their edges already done, and from then on they are as little work as a frame of a
 ## sheet from the disk. When it is full, whatever nobody has looked like for the longest time makes room.
+## What is in here exists nowhere else, and the graphics card may lose it while the player is in another window: whoever has lost his
+## cell would be invisible for good. So it all starts from nothing when the player comes back or goes on after a pause, and what is old
+## is painted once more.
 
 const SIZES := [Vector2i(4098, 4096), Vector2i(4098, 8192)]  # for small pictures and for large ones; no width of stage.gd: view.gdshader still has work to do with those
 const LARGE := 1.0  # pixels for one flat pixel from which on it is the large one
@@ -10,6 +13,7 @@ const ROUND := 32  # rooms are so many pixels, or twice as many, ...: then they 
 const ALONE := 1.4  # whoever is so much larger than usual has hardly anybody to share with: he paints over his own last cell
 const FORGET := 20  # frames for which nobody must have looked like that
 const TRIES := 60  # so often somebody finds no room, and it starts from nothing
+const LASTS := 5000  # milliseconds after which a cell is painted once more, in case it has been lost and nobody has told us
 var at_once := 10  # so many new cells for a frame; whoever has to wait is a pose behind until then
 
 ## What somebody looks like.
@@ -19,6 +23,7 @@ class Cell:
 	var box := Rect2()  # round his feet, see cell() in stage.gd
 	var source := Rect2()
 	var used := 0  # frame
+	var painted := 0  # milliseconds
 	var again := false  # whether anybody has looked like that again since the last search for a room
 	var there := true  # nobody else has got the room yet
 
@@ -41,6 +46,8 @@ var _short := 0
 var _looks := []
 var _wipe := true  # once, whenever nothing in here counts any more
 var _fresh := []  # [from in the stage, to in here]
+var _laid := true  # what was fresh last time is really in here now
+var _old := 1  # so many cells are painted once more in a frame
 var _canvas := RenderingServer.canvas_create()
 var _item := RenderingServer.canvas_item_create()
 var _paint := ShaderMaterial.new()
@@ -61,10 +68,14 @@ func _init() -> void:
 
 func _ready() -> void:
 	RenderingServer.viewport_attach_canvas(get_viewport_rid(), _canvas)
+	RenderingServer.frame_post_draw.connect(func(): _laid = true)
+	get_tree().root.size_changed.connect(empty)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_UNPAUSED, NOTIFICATION_ENTER_TREE]:
+		empty()
+	elif what == NOTIFICATION_PREDELETE:
 		RenderingServer.free_rid(_item)
 		RenderingServer.free_rid(_canvas)
 
@@ -72,7 +83,10 @@ func _notification(what: int) -> void:
 ## `looks`: what everybody's cell depends on, how large they are painted first.
 func begin(looks: Array) -> void:
 	_frame += 1
+	if not _laid and _fresh:  # the view was drawn twice for one picture, as when the window changes its size: those cells are empty
+		empty()
 	_fresh.clear()
+	_old = 1
 	if looks != _looks or _short > TRIES:
 		_looks = looks
 		empty()
@@ -113,6 +127,9 @@ func find(seen: Dictionary, key: Array, now: bool) -> Cell:
 	if cell != null:
 		who.cell = cell
 		cell.again = true
+		if _old > 0 and Time.get_ticks_msec() - cell.painted > LASTS:
+			_old -= 1
+			return null
 	else:
 		cell = who.cell
 		if now or who.next or cell == null or not cell.there or cell.key[0] != key[0] or cell.key[1] != key[1] or cell.key[2] != key[2]:
@@ -133,7 +150,13 @@ func find(seen: Dictionary, key: Array, now: bool) -> Cell:
 ## over his own last one: hardly anybody ever looks like that again.
 func take(seen: Dictionary, key: Array, from: Dictionary, gap: int) -> void:
 	var needs := Vector2i(from.source.size.ceil()) + Vector2i(gap, gap) * 2
-	var cell := Cell.new()
+	var cell: Cell = _cells.get(key)
+	if cell != null:  # once more
+		cell.used = _frame
+		cell.painted = Time.get_ticks_msec()
+		_fresh.append([Rect2(from.source.position - Vector2(gap, gap), needs), Rect2(cell.room.position, needs)])
+		return
+	cell = Cell.new()
 	var last: Cell = seen.who.cell
 	if key[2] > ALONE and last != null and last.there and last.used < _frame and last.room.size.x >= needs.x and last.room.size.y >= needs.y:
 		cell.room = last.room
@@ -149,6 +172,7 @@ func take(seen: Dictionary, key: Array, from: Dictionary, gap: int) -> void:
 	cell.box = from.box
 	cell.source = Rect2(cell.room.position + Vector2i(gap, gap), from.source.size)
 	cell.used = _frame
+	cell.painted = Time.get_ticks_msec()
 	_cells[key] = cell
 	_rooms.get_or_add(cell.room.size, []).append(cell)
 	_fresh.append([Rect2(from.source.position - Vector2(gap, gap), needs), Rect2(cell.room.position, needs)])
@@ -215,3 +239,4 @@ func finish(from: Texture2D, fine: float) -> void:
 		RenderingServer.viewport_set_clear_mode(get_viewport_rid(), RenderingServer.VIEWPORT_CLEAR_ONLY_NEXT_FRAME)
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS if _fresh or _wipe else SubViewport.UPDATE_DISABLED
 	_wipe = false
+	_laid = false
