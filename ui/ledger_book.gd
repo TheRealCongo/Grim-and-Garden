@@ -92,6 +92,7 @@ func _init() -> void:
 	_lay_out_things()
 	for boss: String in Ledger.BOSSES:
 		_records[boss] = Fights.tally(boss).merged({"best": Fights.best(boss), "usual": Fights.usual(boss)})
+		_records[boss].won = maxi(_records[boss].won, Ledger.count("beat_" + boss))  # some were buried before anybody wrote down their fights
 
 
 func _ready() -> void:
@@ -326,7 +327,7 @@ func _gentry(base: Transform2D) -> void:
 			Ink.write(self, "Still at large.", Vector2(138, y + 66), 20, QUIET)
 			continue
 		var best := Ledger.count("best_" + boss)
-		Ink.write(self, "buried %s, best %d:%02d" % ["once" if beaten == 1 else "%d times" % beaten, best / 60, best % 60], Vector2(138, y + 65), 20, RED)
+		Ink.write(self, "buried %s, quickest world %d:%02d" % ["once" if beaten == 1 else "%d times" % beaten, best / 60, best % 60], Vector2(138, y + 65), 20, RED)
 		var plain := Ledger.count("shovel_" + boss)
 		Ink.write(self, GENTRY[boss] if plain == 0 else "With only the shovel: %s" % ("once" if plain == 1 else "%d times" % plain), Vector2(138, y + 91), 20, QUIET)
 
@@ -421,18 +422,16 @@ func _records_page(base: Transform2D) -> void:
 		var boss: String = Content.STRATA[i].boss
 		var sum: Dictionary = _records[boss]
 		var fought: bool = sum.won + sum.lost + sum.left > 0
-		var before := Ledger.count("beat_" + boss) > 0  # maybe before there was this book
-		var met := fought or before
 		var y := 74.0 + i * 117.0
-		_portrait(boss, met, Rect2(0, y, 124, 116))
-		var title: String = Content.STRATA[i].boss_name.get_slice(",", 0) if met else "? ? ?"
-		Ink.write(self, title, Vector2(138, y + 38), Ink.fitting(title, WIDE - 138.0, 25, Ink.tall), Ink.INK if met else QUIET, Ink.tall)
+		_portrait(boss, fought, Rect2(0, y, 124, 116))
+		var title: String = Content.STRATA[i].boss_name.get_slice(",", 0) if fought else "? ? ?"
+		Ink.write(self, title, Vector2(138, y + 38), Ink.fitting(title, WIDE - 138.0, 25, Ink.tall), Ink.INK if fought else QUIET, Ink.tall)
 		if not fought:
-			Ink.write(self, "Not since this book was opened." if before else "No fight on the books.", Vector2(138, y + 66), 20, QUIET)
+			Ink.write(self, "No fight on the books.", Vector2(138, y + 66), 20, QUIET)
 			continue
 		var much := "won %d, lost %d" % [sum.won, sum.lost] + (", walked out %d" % sum.left if sum.left > 0 else "")
 		Ink.write(self, much, Vector2(138, y + 65), 20, RED)
-		Ink.write(self, "best fight %s, usually %s" % [clock(sum.best), clock(sum.usual)] if sum.won > 1 and sum.usual > 0.0 else "best fight %s" % clock(sum.best) if sum.won > 0 else "Not beaten since." if before else "Still standing.", Vector2(138, y + 91), 20, QUIET)
+		Ink.write(self, "best fight %s, usually %s" % [clock(sum.best), clock(sum.usual)] if sum.usual > sum.best else "best fight %s" % clock(sum.best) if sum.best > 0.0 else "Before anybody held a watch." if sum.won > 0 else "Still standing.", Vector2(138, y + 91), 20, QUIET)
 
 
 static func clock(seconds: float) -> String:

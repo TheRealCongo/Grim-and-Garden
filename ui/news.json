@@ -1,6 +1,32 @@
 {
 	"issues": [
 		{
+			"version": "BETA 1.3.1",
+			"price": "Price: one clean slate",
+			"headline": "Old growths queue up, demand turn",
+			"lead": "Mold and Roots were here first. They would like that noted.",
+			"picture": "killer_duke",
+			"caption": "The Duke. He says it was fewer.",
+			"stories": [
+				{
+					"title": "Everybody gets a turn",
+					"text": "Twenty-two growths, three on offer, and the new ones kept pushing in. From now on whoever has waited longest in this grave goes first."
+				},
+				{
+					"title": "Dukes recounted",
+					"text": "Two pages of the Ledger could not agree on how often you buried him. They have been locked in a drawer together and now say the same."
+				},
+				{
+					"title": "Forget everything",
+					"text": "Settings, Save: a button that wipes all you ever did. We ask twice. Gerald will pretend not to know you."
+				},
+				{
+					"title": "Every scrap is kept",
+					"text": "Should a save ever be damaged, all the pieces stay beside it. Somebody with glue may help."
+				}
+			]
+		},
+		{
 			"version": "BETA 1.3",
 			"price": "Price: a round sum",
 			"headline": "Graveyard fills out, blames compost",
@@ -301,6 +327,31 @@
 		}
 	],
 	"changes": [
+		{
+			"version": "BETA 1.3.1",
+			"sections": [
+				{
+					"title": "Growths",
+					"lines": [
+						"Of the growths on offer, those you have seen least in this grave come first, so the old and the new ones all get their turn. Was: any of them, so some never came."
+					]
+				},
+				{
+					"title": "Saves",
+					"lines": [
+						"Settings, Save: \"Wipe Player Data\" clears everything but your settings, to begin again or to be rid of a damaged save. It asks twice. Was: only by deleting files by hand.",
+						"If a save is ever damaged, every damaged piece of it is kept beside it, so it may still be mended. Was: only one piece, which could be the empty one, and the next damage wrote over it."
+					]
+				},
+				{
+					"title": "The Ledger",
+					"lines": [
+						"Both pages about the gentry count the same: how often you beat them, ever. Was: Fights with the Gentry left out whoever you beat before that page existed.",
+						"Gentry, Deceased now says what its time is: your quickest world, digging included. Was: \"best\", which looked like the time of a fight."
+					]
+				}
+			]
+		},
 		{
 			"version": "BETA 1.3",
 			"sections": [

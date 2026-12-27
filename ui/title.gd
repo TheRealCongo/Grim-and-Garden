@@ -183,6 +183,8 @@ func _choose(what: String) -> void:
 			screen = Book.new("Settings", {"settings": "Settings", "controls": "Controls", "close": "Back"}, "settings")
 			screen.may_restart = waiting == null
 			screen.updater = updater if waiting == null and Updater.active else null
+			if waiting == null:
+				screen.wipe = _wipe
 			screen.chose.connect(func(_answer): _close("settings"))
 			_show_screen()
 		"news":
@@ -207,6 +209,21 @@ func _choose(what: String) -> void:
 		"quit":
 			_forget_run()
 			get_tree().quit()
+
+
+## All he has is gone, and the title opens as it does for somebody new.
+func _wipe() -> bool:
+	if _leaving or not progress.wipe():
+		return false
+	_leaving = true
+	Ink.sound("wax_seal", 0.9)
+	var tree := get_tree()
+	var title: Control = load("res://ui/title.tscn").instantiate()
+	title.progress = progress
+	tree.root.add_child.call_deferred(title)
+	tree.set_deferred("current_scene", title)
+	queue_free()
+	return true
 
 
 func _show_screen() -> void:

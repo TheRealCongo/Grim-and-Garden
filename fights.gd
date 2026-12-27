@@ -110,9 +110,16 @@ static func add(entry: Dictionary) -> void:
 	var lines := _lines()
 	var whole := lines.filter(func(line): return line.begins_with("{") and line.ends_with("}"))  # to read every one of them would hold up the game
 	if whole.size() < lines.size():  # the others are not written again
-		DirAccess.copy_absolute(path, path + ".broken")
+		for file: String in [path, path + Ledger.HALF]:
+			Ledger.put_aside(file, path)
 	if Ledger.write(path, "\n".join((whole + _late).slice(-MOST)) + "\n"):
 		_late.clear()
+
+
+## Nothing is known any more but what the file says.
+static func forget() -> void:
+	_late.clear()
+	_known = null
 
 
 static func _all() -> Array:

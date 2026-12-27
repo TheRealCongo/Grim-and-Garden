@@ -4,6 +4,7 @@ extends RefCounted
 
 const Content := preload("res://content.gd")
 const Ledger := preload("res://ledger.gd")
+const Fights := preload("res://fights.gd")
 const Tools := preload("res://tools.gd")
 
 const FILE := "user://grim_and_garden.json"
@@ -94,6 +95,25 @@ func died() -> void:
 	_unread = false
 	if path != "":
 		_write(hardcore_path)
+
+
+## Everything he has ever dug up, on every difficulty, and the ledger and the fights with it. As on the first day after that. False, and nothing has
+## happened, if another program has its hands on any of it.
+func wipe() -> bool:
+	if path == "":
+		return false
+	var books := [_normal_path if difficulty == "hardcore" else path, hardcore_path, Ledger.path, Fights.path]
+	if not Ledger.put_away(books.filter(func(book): return book != "")):
+		return false
+	Ledger.open(Ledger.path)
+	Fights.forget()
+	seeds = 0
+	returned = 0
+	runs = 0
+	gerald_due = 0
+	_lose()
+	_unread = false
+	return true
 
 
 func _lose() -> void:

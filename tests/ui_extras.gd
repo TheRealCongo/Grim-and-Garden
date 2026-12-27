@@ -4,6 +4,7 @@ extends "res://tests/ui_shots.gd"
 ##   godot --path . --fixed-fps 60 --disable-vsync -s tests/ui_extras.gd [-- <picture folder> [parts, such as timelapse]]
 
 const Progress := preload("res://progress.gd")
+const Fights := preload("res://fights.gd")
 const Difficulty := preload("res://ui/difficulty.gd")
 const SeedCard := preload("res://ui/seed_card.gd")
 const Seeds := preload("res://seeds.gd")
@@ -48,7 +49,7 @@ func _run() -> void:
 	Ledger.open(MY_LEDGER)
 	Ledger.name_him("")  # or the title would ask first
 	_counts()
-	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "fights", "grown", "own_dig", "wardrobe", "bench", "bench_wall", "tanks", "shed", "shed_after", "tools", "difficulty", "enter_seed", "wares_below", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits", "letters"]):
+	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "fights", "grown", "own_dig", "wardrobe", "bench", "bench_wall", "tanks", "shed", "shed_after", "tools", "difficulty", "enter_seed", "wares_below", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "wipe", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits", "letters"]):
 		await call("_" + part)
 	for path: String in [MY_NORMAL, MY_HARDCORE, MY_LEDGER]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -923,7 +924,6 @@ func _ledger() -> void:
 
 ## The fights with the four: an empty book, one fight, and three hundred.
 func _fights() -> void:
-	const Fights := preload("res://fights.gd")
 	var before: String = Fights.path
 	Fights.path = "user://test_fights_%d.jsonl" % OS.get_process_id()
 	var dice := RandomNumberGenerator.new()
@@ -946,7 +946,7 @@ func _fights() -> void:
 		book.turn(book.FIGHTS)
 		await wait(0.6)
 		await picture("x_fights_%d" % many)
-		check(book._records.values().all(func(sum): return sum.won == 0 or sum.best > 0.0), "%d: whoever was beaten has a best time" % many)
+		check(Ledger.BOSSES.all(func(boss): return Fights.tally(boss).won == 0 or book._records[boss].best > 0.0), "%d: whoever was beaten has a best time" % many)
 		check(book.spread == book.FIGHTS and book.fights.size() == many, "%d fights in the book" % many)
 		var owner := focus()
 		await key(KEY_DOWN)
@@ -989,6 +989,7 @@ func _fights() -> void:
 	await wait(0.6)
 	await picture("x_fights_veteran")
 	check(veteran._records.duke.lost == 1 and veteran._records.count.lost == 0 and veteran.fights.is_empty(), "the totals outlive the diary")
+	check(Ledger.BOSSES.all(func(boss): return veteran._records[boss].won == Ledger.count("beat_" + boss)), "and both pages about the gentry count the same")
 	veteran.queue_free()
 	Ledger._counts = counted
 	Fights.path = "user://test_fights_%d.jsonl" % OS.get_process_id()
@@ -2075,6 +2076,73 @@ func _how_to() -> void:
 	Ledger._counts = kept
 
 
+## Wipe Player Data, with real keys and the mouse, from the title's settings.
+func _wipe() -> void:
+	var before: String = Fights.path
+	Fights.path = "user://test_wipe_ui_%d.jsonl" % OS.get_process_id()
+	Fights.add({"boss": "duke", "result": "won", "seconds": 70.5})
+	Ledger.name_him("Ida")
+	var progress := new_progress()
+	var title := _open_title(progress)
+	await wait(1.0)
+	await click(middle(title.planks.settings))
+	await click(middle(title.screen.tabs.save))
+	await wait(0.2)
+	await picture("x_wipe_page")
+	var button: Control = title.screen.lines.save[0]
+	await click(middle(button))
+	var card: Control = title.screen.get_child(-1)
+	check(card is Book.WipeCard and focus() == card.no, "it asks first, and stands on No")
+	await wait(0.2)
+	await picture("x_wipe_once")
+	await key(KEY_ESCAPE)
+	check(title.screen is Book and focus() == button and progress.seeds > 0, "Escape changes nothing")
+	await click(middle(button))
+	card = title.screen.get_child(-1)
+	var at := middle(card.yes)
+	await click(at)
+	check(card.asked == 2 and focus() == card.no and progress.seeds > 0, "it asks twice, and stands on No again")
+	await wait(0.2)
+	await picture("x_wipe_twice")
+	await click(at)
+	check(not is_instance_valid(card) or card.is_queued_for_deletion(), "a second click on the same spot is a No")
+	check(progress.seeds > 0 and FileAccess.file_exists(MY_NORMAL), "and nothing is gone")
+	await click(middle(button))
+	card = title.screen.get_child(-1)
+	var hands := [FileAccess.open(MY_HARDCORE, FileAccess.READ)]
+	await click(middle(card.yes))
+	await click(middle(card.yes))
+	check(card.failed and progress.seeds > 0 and Ledger.called == "Ida", "another program holds it: it says so, and nothing is gone")
+	await wait(0.2)
+	await picture("x_wipe_held")
+	hands.clear()
+	await click(middle(card.yes))
+	await wait(1.4)
+	check(not is_instance_valid(title) and current_scene != null and current_scene.progress == progress, "wiped, the title opens anew")
+	check(progress.seeds == 0 and progress.keys.is_empty() and Ledger.count("deaths") == 0 and Ledger.called == "" and Fights.last().is_empty(), "with nothing in it")
+	check(current_scene.get_children().any(func(child): return child.is_in_group("over")), "and it asks for a name, as on the first day")
+	await picture("x_wipe_after")
+	current_scene.queue_free()
+	await wait(0.1)
+	# where there is a run to lose it only says where to go
+	var book := Book.new("Settings", {"settings": "Settings", "controls": "Controls", "close": "Back"}, "settings")
+	await show_alone(book)
+	await click(middle(book.tabs.save))
+	await click(middle(book.lines.save[0]))
+	check(not book.get_child(-1).is_in_group("over") and "title" in book._said, "in a run nothing can be wiped: " + book._said)
+	await wait(0.2)
+	await picture("x_wipe_in_a_run")
+	book.queue_free()
+	for file: String in [MY_NORMAL, MY_HARDCORE, MY_LEDGER, Fights.path]:
+		for end: String in ["", ".new", ".wiped", ".wiped.new"]:
+			DirAccess.remove_absolute(file + end)
+	Fights.path = before
+	Fights.forget()
+	Ledger.open(MY_LEDGER)
+	Ledger.name_him("")
+	_counts()
+
+
 ## Every page of the settings, with real keys, mouse and pad: what they say is what the engine does.
 func _settings() -> void:
 	var file := "user://test_extras_settings_%d.json" % OS.get_process_id()
@@ -2088,7 +2156,7 @@ func _settings() -> void:
 		await wait(0.2)
 		await picture("x_settings_" + tab)
 		var here: Array = book.lines[tab].filter(func(line): return line.visible)
-		check(here.size() >= 4 and here.all(func(line): return line.position.y + line.size.y <= 594.0 and line.position.x + line.size.x <= 1144.0), "%s fits on its page" % tab)
+		check(here.size() >= (1 if tab == "save" else 4) and here.all(func(line): return line.position.y + line.size.y <= 594.0 and line.position.x + line.size.x <= 1144.0), "%s fits on its page" % tab)
 		check(book.lines.values().all(func(some): return some == book.lines[tab] or some.all(func(line): return not line.visible)), "and nothing else is on it")
 	# everything can be reached with the keys alone, and turned
 	await click(middle(book.tabs.playing))

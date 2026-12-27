@@ -100,6 +100,7 @@ var pack := {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
 var choices := []  # what could grow on you now; everything waits until you `grow` one of them
 var refusals := 0  # Fussy Appetite: how often he may still send all three back in this grave
 var _refused: Array[String] = []  # the ones he has sent back from this offer
+var _shown := {}  # growth -> how often it has been on offer in this grave
 var _tastes := []  # the families of this offer, the one he composted most of first
 var crust := 0.0  # what has set on him at full health: blows wear it down before they reach him
 var flask := 0  # full jars in the Hip Flask
@@ -1133,7 +1134,8 @@ func _sprout() -> void:
 	_offer(world.dice("growth %d" % offers))
 
 
-## What he has sent back comes last: only where nothing else is left. The next tier of something he has comes first.
+## What he has sent back comes last: only where nothing else is left. The next tier of something he has comes first. Of the others in a family
+## it is one of those he has been shown least, so that all of them get their turn before one comes again.
 func _offer(dice: RandomNumberGenerator) -> void:
 	for again: bool in [false, true]:
 		var left := _tastes.map(func(family): return Content.MUTATIONS.keys().filter(func(id): return Content.MUTATIONS[id].family == family and tier(id) < TIERS and (id != "mold" or mold_used < next_tier(id)) and (id in _refused) == again))
@@ -1147,7 +1149,12 @@ func _offer(dice: RandomNumberGenerator) -> void:
 				break
 		for from: int in deal:
 			if choices.size() < CHOICES and not left[from].is_empty():
-				choices.append(left[from].pop_at(dice.randi() % left[from].size()))
+				var least: int = left[from].map(func(id): return _shown.get(id, 0)).min()
+				var due: Array = left[from].filter(func(id): return _shown.get(id, 0) == least)
+				choices.append(due[dice.randi() % due.size()])
+				left[from].erase(choices[-1])
+	for id in choices:
+		_shown[id] = _shown.get(id, 0) + 1
 
 
 ## Fussy Appetite: none of these, three others please. False when there is nothing to send back, or he has done it often enough.

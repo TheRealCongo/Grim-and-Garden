@@ -162,10 +162,14 @@ static func write(to: String, text: String) -> bool:
 
 ## The new book takes the place of the old one. On Windows the old one goes first, and may be gone even if this comes to nothing.
 static func _put_in_place(to: String) -> bool:
+	return _move(to + HALF, to)
+
+
+static func _move(from: String, to: String) -> bool:
 	for i in patience:  # a virus scanner may have its hands on it. Short, for it is in the middle of the game
 		if i > 0:
 			OS.delay_msec(10)
-		if DirAccess.rename_absolute(to + HALF, to) == OK:
+		if DirAccess.rename_absolute(from, to) == OK:
 			return true
 	return false
 
@@ -202,8 +206,49 @@ static func read(from: String) -> Variant:
 		var saved = JSON.parse_string(page.get_as_text())
 		if saved is Dictionary:
 			return saved
-	DirAccess.copy_absolute(from if FileAccess.file_exists(from) else from + HALF, from + ".broken")
+	for file: String in [from, from + HALF]:
+		put_aside(file, from)
 	return null
+
+
+## A copy of a damaged book beside the good one, for whoever wants to mend it: .broken, then .broken2 and so on, so none takes the place of another.
+## An empty one has nothing to keep, and the same one is not kept twice. Nine are enough: after that the last gives way.
+static func put_aside(file: String, book: String) -> void:
+	var text := FileAccess.get_file_as_bytes(file) if FileAccess.file_exists(file) else PackedByteArray()
+	if text.is_empty():
+		return
+	var to := ""
+	for i in range(1, 10):
+		to = book + ".broken" + (str(i) if i > 1 else "")
+		if not FileAccess.file_exists(to):
+			break
+		if FileAccess.get_file_as_bytes(to) == text:
+			return
+	DirAccess.copy_absolute(file, to)
+
+
+## Takes these books away, all of them or none: false if another program has its hands on one. They stay beside where they were with .wiped behind
+## their names, for whoever is sorry and knows of it. Only the last time is kept.
+static func put_away(books: Array) -> bool:
+	if not books.all(is_free):
+		return false
+	var ways := []
+	for book: String in books:
+		for end: String in ["", HALF]:
+			ways.append([book + end, book + ".wiped" + end])
+	var moved := []
+	for way: Array in ways:
+		if not FileAccess.file_exists(way[0]):
+			continue
+		if not _move(way[0], way[1]):
+			for back: Array in moved:
+				_move(back[1], back[0])
+			return false
+		moved.append(way)
+	for way: Array in ways:  # what is left of the time before does not belong to these
+		if way not in moved and FileAccess.file_exists(way[1]):
+			DirAccess.remove_absolute(way[1])
+	return true
 
 
 static func version() -> String:

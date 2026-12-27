@@ -34,7 +34,7 @@ func _run() -> void:
 	world.hide()
 	await physics_frame
 	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
-			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _sick, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _saved_and_rescued, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _diary, _name, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer,
+			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _sick, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _saved_and_rescued, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _diary, _name, _wipe, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer,
 			_lures, _growths_13, _relics_13, _wares_13, _offers_13, _pairs_13, _seeds, _two_tanks]:
 		var asked := OS.get_cmdline_user_args()
 		if asked.is_empty() or group.get_method() in asked:
@@ -1425,6 +1425,7 @@ func _pairs() -> void:
 
 ## Shelves from 1.0 and 1.1 are changed for today's once, and nobody loses by it.
 func _old_shelves() -> void:
+	await fresh()
 	var write := func(file: String, what: Variant) -> void:
 		FileAccess.open(file, FileAccess.WRITE).store_string(what if what is String else JSON.stringify(what))
 	var read := func(hard := false) -> RefCounted:
@@ -1480,7 +1481,8 @@ func _old_shelves() -> void:
 		all = read.call()
 		check(all.seeds == 0 and all.bought.is_empty(), "a broken file is a fresh start")
 		all.save_file()
-		check(FileAccess.get_file_as_string(OLD_FILE + ".broken") == text, "but it is put aside before anything is written over it")
+		check(FileAccess.file_exists(OLD_FILE + ".broken") == (text != "") and FileAccess.get_file_as_string(OLD_FILE + ".broken") == text, "but it is put aside before anything is written over it")
+		DirAccess.remove_absolute(OLD_FILE + ".broken")
 	for file: String in [OLD_FILE, OLD_HARD, OLD_FILE + ".broken"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
@@ -1773,9 +1775,9 @@ func _sick() -> void:
 
 
 func _tiers() -> void:
+	await fresh()
 	for id: String in Content.MUTATIONS:
 		check(Content.MUTATIONS[id].more.size() == player.TIERS - 1, id + " says what every tier does")
-	await fresh()
 	var said := [player.spray_reach(), player.shovel_time(), player.gas_reach(), player.max_hp(), player.power()]
 	for times in 3:
 		for id in ["sap", "claw", "comfy_rot"]:
@@ -3972,10 +3974,30 @@ func _damaged_books(book: String) -> void:
 		check(Ledger.count("deaths") == 0, "a damaged ledger is a fresh start")
 		Ledger.add("deaths")
 		Ledger.save_file()
-		check(FileAccess.file_exists(book + ".broken") and FileAccess.get_file_as_string(book + ".broken") == text, "but it is put aside before anything is written over it: '%s'" % text)
+		check(FileAccess.file_exists(book + ".broken") == (text != "") and FileAccess.get_file_as_string(book + ".broken") == text, "but it is put aside before anything is written over it, unless it is empty: '%s'" % text)
 		DirAccess.remove_absolute(book + ".broken")
 	Ledger.open(book)
 	check(Ledger.count("deaths") == 1 and not FileAccess.file_exists(book + ".new") and not FileAccess.file_exists(book + ".broken"), "a whole save leaves one file and nothing beside it")
+	var asides := func() -> Array:
+		return range(1, 11).map(func(i): return book + ".broken" + (str(i) if i > 1 else "")).filter(FileAccess.file_exists).map(FileAccess.get_file_as_string)
+	put.call(book, "")
+	put.call(book + ".new", kept.left(17))
+	Ledger.open(book)
+	Ledger.save_file()
+	check(asides.call() == [kept.left(17)], "an empty book beside half a new one: the half is kept, not the nothing: %s" % [asides.call()])
+	put.call(book, kept.left(12))
+	put.call(book + ".new", kept.left(15))
+	Ledger.open(book)
+	Ledger.open(book)
+	Ledger.save_file()
+	check(asides.call() == [kept.left(17), kept.left(12), kept.left(15)], "damaged a second time: both halves go beside the first, each once: %s" % [asides.call()])
+	for i in 9:
+		put.call(book, "[%d]" % i)
+		Ledger.open(book)
+	check(asides.call().size() == 9 and asides.call()[0] == kept.left(17) and asides.call()[8] == "[8]", "nine at most, the first ones stay and the last gives way: %s" % [asides.call()])
+	for i in range(1, 11):
+		DirAccess.remove_absolute(book + ".broken" + (str(i) if i > 1 else ""))
+	DirAccess.remove_absolute(book + ".new")
 	put.call(book, kept)
 	put.call(book + ".new", kept.left(17))
 	Ledger.open(book)
@@ -4024,6 +4046,69 @@ func _damaged_books(book: String) -> void:
 	Ledger.open("")
 	for file: String in [book, book + ".new", book + ".broken"]:
 		DirAccess.remove_absolute(file)
+
+
+## Wipe Player Data: everything of his, on every difficulty, or nothing at all if somebody else holds one of the books.
+func _wipe() -> void:
+	var books: Array[String] = ["user://test_wipe.json", "user://test_wipe_hard.json", "user://test_wipe_ledger.json", "user://test_wipe_fights.jsonl"]
+	var other := "user://test_wipe_settings.json"  # a constant of a function is not known in its lambdas
+	var sweep := func() -> void:
+		for book: String in books + ([other] as Array[String]):
+			for end: String in ["", ".new", ".wiped", ".wiped.new"]:
+				DirAccess.remove_absolute(book + end)
+	var full := ['{"shelves": 3, "seeds": 41, "runs": 7, "strata": 1, "keys": ["duke"], "bought": {"coat": 2}, "tools": {"rake": 1}}', '{"shelves": 3, "seeds": 9, "bought": {"blade": 1}}',
+		'{"counts": {"deaths": 26, "beat_duke": 3}, "name": "Ida", "asked": true, "wearing": {"hat": "duke_crown"}, "difficulty": "hard"}', '{"boss": "duke", "result": "won", "seconds": 70.5, "difficulty": "hard"}\n']
+	var fill := func(texts: Array) -> void:
+		for i in books.size():
+			FileAccess.open(books[i], FileAccess.WRITE).store_string(texts[i])
+		FileAccess.open(other, FileAccess.WRITE).store_string("{}")
+	var begin := func(difficulty: String) -> RefCounted:
+		Ledger.open(books[2])
+		Fights.path = books[3]
+		Fights.forget()
+		var shelves: RefCounted = Progress.new()
+		shelves.path = books[0]
+		shelves.hardcore_path = books[1]
+		shelves.load_file()
+		shelves.choose(difficulty)
+		return shelves
+	var there := func(end := "") -> Array: return books.map(func(book): return FileAccess.get_file_as_string(book + end) if FileAccess.file_exists(book + end) else "")
+	for difficulty: String in ["hard", "hardcore"]:
+		sweep.call()
+		fill.call(full)
+		var shelves: RefCounted = begin.call(difficulty)
+		check(shelves.seeds == (9 if difficulty == "hardcore" else 41) and Ledger.called == "Ida" and Fights.last().size() == 1, "%s: he has something to lose" % difficulty)
+		var hands := [FileAccess.open(books[3], FileAccess.READ)]
+		check(not shelves.wipe() and there.call() == full and there.call(".wiped") == ["", "", "", ""], "while another program holds the last of the four, nothing is wiped: %s" % [there.call()])
+		check(shelves.seeds > 0 and Ledger.called == "Ida" and Ledger.count("deaths") == 26, "and he still has it all")
+		hands.clear()
+		check(shelves.wipe() and there.call() == ["", "", "", ""] and there.call(".wiped") == full, "let go, all four are put away: %s" % [there.call(".wiped")])
+		check(shelves.seeds == 0 and shelves.runs == 0 and shelves.keys.is_empty() and shelves.bought.is_empty() and shelves.tools.is_empty() and shelves.open_strata() == 1, "the shelves are bare")
+		check(Ledger.count("deaths") == 0 and Ledger.wearing.is_empty() and Ledger.difficulty == "medium" and not Ledger.asked and Fights.last().is_empty(), "the ledger too, and he is asked for a name again")
+		check(FileAccess.file_exists(other), "the settings are not his to lose")
+		shelves.choose("medium")
+		shelves.seeds = 3
+		shelves.save_file()
+		Ledger.save_file()
+		shelves = begin.call("medium")
+		check(shelves.seeds == 3 and shelves.path == books[0] and shelves.level("coat") == 0, "and what he digs up next is kept")
+		shelves.choose("hardcore")
+		check(shelves.seeds == 0 and shelves.bought.is_empty(), "on Hardcore he begins again as well")
+	# again, and with half a save beside a damaged one
+	FileAccess.open(books[0], FileAccess.WRITE).store_string("{\"seeds\": 4")
+	FileAccess.open(books[0] + ".new", FileAccess.WRITE).store_string("{\"se")
+	var damaged: RefCounted = begin.call("medium")
+	check(damaged.wipe() and FileAccess.get_file_as_string(books[0] + ".wiped") == "{\"seeds\": 4" and FileAccess.get_file_as_string(books[0] + ".wiped.new") == "{\"se" and not Ledger.is_there(books[0]), "a damaged save goes too, with whatever lies beside it")
+	check(not FileAccess.file_exists(books[1] + ".wiped") and not FileAccess.file_exists(books[3] + ".wiped"), "and nothing of the time before is left among it")
+	var nowhere: RefCounted = Progress.new()
+	nowhere.path = ""
+	check(not nowhere.wipe(), "without a file there is nothing to wipe")
+	Ledger.open("")
+	Fights.path = ""
+	Fights.forget()
+	sweep.call()
+	for i in range(1, 10):
+		DirAccess.remove_absolute(books[0] + ".broken" + (str(i) if i > 1 else ""))
 
 
 ## Every tenth grave keeps what did it. Older books do not know, and say so.
@@ -5647,6 +5732,21 @@ func _offers_13() -> void:
 		player._sprout()
 		check(not player.choices.any(player.grew), "and none when all of it is grown out or used up")
 		player.choices.clear()
+
+	# --- every growth gets its turn before one comes again
+	await fresh()
+	var met := []
+	for i in 12:  # 36 cards for 22 growths
+		player.composted = {"rotten": float(i % 3 == 0), "bloom": float(i % 3 == 1), "burrow": float(i % 3 == 2)}
+		player._sprout()
+		met.append_array(player.choices)
+		player.choices.clear()
+	check(all.all(func(id): return id in met), "after 12 offers every growth has been on one: missing %s" % [all.filter(func(id): return id not in met)])
+	for name_of: String in ["rotten", "bloom", "burrow"]:
+		var times: Array = all.filter(func(id): return family.call(id) == name_of).map(func(id): return met.count(id))
+		check(times.max() - times.min() <= 1, "%s: none has come twice more than another: %s" % [name_of, times])
+	await fresh()
+	check(player._shown.is_empty(), "a new grave begins afresh")
 
 	# --- the same for whoever digs the same
 	var offers := []

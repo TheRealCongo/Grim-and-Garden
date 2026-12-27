@@ -14,6 +14,7 @@ const Tag := preload("res://ui/tag.gd")
 const Cell := preload("res://ui/cell.gd")
 const Settings := preload("res://ui/settings.gd")
 const NameCard := preload("res://ui/name_card.gd")
+const WipeCard := preload("res://ui/wipe_card.gd")
 const Ledger := preload("res://ledger.gd")
 const Keys := preload("res://keys.gd")
 const Content := preload("res://content.gd")
@@ -24,7 +25,7 @@ const WIDE := 556.0
 const MIDDLE := 862.0
 const MOVES := {"up": "Walk up", "down": "Walk down", "left": "Walk left", "right": "Walk right", "walk": "Walk", "aim": "Aim", "shovel": "Shovel", "dash": "Dash", "scoop": "Scoop mulch",
 	"spray": "Spray tea", "play_dead": "Play dead", "use": "Take, open", "throw": "Throw a gourd", "drink": "Drink from the flask", "turn": "Turn the view", "turn_back": "Turn it back", "pause": "Pause"}
-const TABS := {"settings": {"picture": "Picture", "screen": "Screen", "sound": "Sound", "playing": "Playing"}, "controls": {"keys": "Keyboard and mouse", "pad": "Controller"}}
+const TABS := {"settings": {"picture": "Picture", "screen": "Screen", "sound": "Sound", "playing": "Playing", "save": "Save"}, "controls": {"keys": "Keyboard and mouse", "pad": "Controller"}}
 const TOP := 224.0  # where the first line of a page stands
 const STEP := 50.0
 const CLOSE := 45.0  # where there are eight of them
@@ -45,6 +46,7 @@ var tabs := {}  # tab -> its label
 var lines := {}  # tab -> what stands on it
 var open_tab := {"settings": "picture", "controls": "keys"}  # page -> its tab
 var may_restart := false  # there is no run to lose
+var wipe := Callable()  # clears out the save and says whether it could; none where there is a run to lose
 var again: Control  # the button for it
 var updater: Node  # to ask for a newer version, or null where nobody could fetch one: in a run and in the developers' version
 var ask_now: Control  # the button for it
@@ -70,7 +72,7 @@ func _init(heading: String, choices: Dictionary, first_page: String, whose: Node
 	for of: String in TABS:
 		var wide: float = 540.0 / TABS[of].size()
 		for tab: String in TABS[of]:
-			tabs[tab] = Tag.new(TABS[of][tab], Rect2(592 + (wide + 1.0) * lines.size() if of == "settings" else 592 + (wide + 1.0) * (lines.size() - 4), 168, wide - 6.0, 38), [-0.012, 0.01, -0.006, 0.014][lines.size() % 4])
+			tabs[tab] = Tag.new(TABS[of][tab], Rect2(592 + (wide + 1.0) * lines.size() if of == "settings" else 592 + (wide + 1.0) * (lines.size() - TABS.settings.size()), 168, wide - 6.0, 38), [-0.012, 0.01, -0.006, 0.014][lines.size() % 4])
 			tabs[tab].pressed.connect(show_tab.bind(tab))
 			add_child(tabs[tab])
 			lines[tab] = []
@@ -218,6 +220,17 @@ func _fill_settings() -> void:
 	ask_now.ready.connect(func():  # two in one line: up and down keep to the left one
 		for way: Array in [[called, SIDE_BOTTOM, tick], [tick, SIDE_RIGHT, ask_now], [ask_now, SIDE_LEFT, tick], [ask_now, SIDE_TOP, called], [ask_now, SIDE_BOTTOM, ask_now]]:
 			way[0].set_focus_neighbor(way[1], way[0].get_path_to(way[2])), CONNECT_DEFERRED)
+	var clear := Plank.new("Wipe Player Data", Rect2(737, 470, 250, 56), -0.012)
+	clear.finger = Ink.INK
+	clear.pressed.connect(_ask_to_wipe)
+	_put("save", clear)
+
+
+func _ask_to_wipe() -> void:
+	if wipe.is_valid():
+		Ink.lay_over(self, WipeCard.new(wipe))
+	else:
+		_said = "Only from the title, and only while no grave waits for you."
 
 
 static func _monitor(number: int) -> String:
@@ -359,6 +372,9 @@ func _draw_tabs() -> void:
 		"playing":
 			if _looking:
 				word = {"asking": "Asking GitHub...", "newest": "You have the newest: %s." % Ledger.version(), "newer": "%s is out. Go back to the title to fetch it." % updater.found.get("version", ""), "unreached": "Could not reach GitHub. Try again later."}.get(updater.answer, "")
+		"save":
+			Ink.write_column(self, "Everything you dig up is kept on this PC: seeds, keys, the bench, the shed, the wardrobe and the Ledger.", Vector2(MIDDLE, 268), 500, 23)
+			Ink.write_column(self, "Wipe it to begin again from the very first grave, or to be rid of a save that is damaged.", Vector2(MIDDLE, 376), 500, 23)
 		"keys":
 			word = word if word != "" else "Esc always pauses. Arrows and Enter always work here."
 		"pad":
