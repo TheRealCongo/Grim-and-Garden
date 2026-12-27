@@ -3,7 +3,7 @@
     python tests/runs.py <kind>:<bench>:<runs>[:<first seed>],... [name=value ...]     ("show" behind it only prints.)
     python tests/runs.py typical:200:24,random:200:24 step=30           with other numbers of strength.gd; value is JSON
 
-kind: typical, random or weak, or somebody who goes for one build on purpose: claw, poison, spray, corpse; "planned" stands for all four, each with so many runs. bench: seeds spent at the potting bench before the first run; all of it costs 602. Medium, Shovel and Sprayer unless it says typical+rake1 (that tool, one of its steps bought).
+kind: typical, random or weak, or somebody who goes for one build on purpose: claw, poison, spray, corpse; "planned" stands for all four, each with so many runs. bench: seeds spent at the potting bench before the first run; all of it costs 602. Medium, Shovel and Sprayer unless it says typical+rake1 (that tool, one of its steps bought) or spray+brew5+tank2 (these wares on top of the bench).
 It goes on where it stopped: every run is kept in runs_results.jsonl beside it, under a name made of its numbers. AFTER A CHANGE ANYWHERE BUT IN strength.gd
 DELETE THAT FILE FIRST. SLOTS=2 at a time, never more than MOST_GODOTS=3 on this machine, and nothing starts while somebody plays (hd.sh sees to that).
 A bot is no person: believe the comparisons."""

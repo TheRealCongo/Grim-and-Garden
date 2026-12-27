@@ -6,9 +6,9 @@ extends Node2D
 
 const Ink := preload("res://ui/ink.gd")
 
-const ROW := Vector2(370, 29)  # the first tuft: right of the health bar, on its height. The bar is always as long as this
-const APART := 31.0  # with a gap, or they are a caterpillar
-const SIZE := 0.84
+const ROW := Vector2(654, 645)  # the first tuft: right of the health, on its height. The coffin is always as long as this
+const APART := 29.0  # with a gap, or they are a caterpillar
+const SIZE := 0.8
 const TIME := 0.75
 const CRUMBS := 15
 

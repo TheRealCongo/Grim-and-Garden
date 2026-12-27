@@ -9,14 +9,24 @@ const MUTATIONS := {
 	"festering": {"family": "rotten", "place": "shovel", "name": "Festering Shovel", "text": "your shovel poisons: 45% of the hit again, and 8 damage a second for 3 s. The poisoned hit 10% softer", "more": ["your shovel poisons: 80% of the hit again, and 14 damage a second for 3 s. The poisoned hit 20% softer", "your shovel poisons: 115% of the hit again, and 20 damage a second for 6 s. The poisoned hit 30% softer"]},
 	"comfy_rot": {"family": "rotten", "place": "belly", "name": "Comfortable Rot", "text": "a full jar never slows you. Its stink hurts vermin near you from 100 mulch up: 9 damage a second", "more": ["a full jar never slows you. Its stink hurts vermin from 100 mulch up: 16 a second, 29% further than tier 1", "a full jar never slows you. Its stink hurts vermin from 100 mulch up: 27 a second, 64% further than tier 1"]},
 	"mold": {"family": "rotten", "place": "belly", "name": "Stubborn Mold", "text": "a hit that would kill you leaves you with 35 health instead. Works once a run", "more": ["a hit that would kill you leaves you with 35 health instead. Works twice a run", "a hit that would kill you leaves you with 56 health instead. Works three times a run"]},
+	"boiling": {"family": "rotten", "place": "back", "name": "Boiling Over", "text": "with an overfull jar your swings also throw a hot gob for 25 damage. It costs no mulch", "more": ["with an overfull jar your swings throw a hot gob: 25 damage, and a puddle that does 15 a second for 3 s", "overfull, your swings throw gobs for 25 that leave puddles. Keep swinging: every 3rd is a wave of 60 damage"]},
+	"puncture": {"family": "rotten", "place": "belly", "name": "Slow Puncture", "text": "with an overfull jar a hit takes only 50% of the health", "more": ["with an overfull jar a hit takes only 50% of the health, and the wind blows vermin away from you", "overfull, a hit takes only 50%, blows vermin away, and throws you out of danger like a free dash"]},
+	"lullaby": {"family": "rotten", "place": "head", "name": "Lullaby Caps", "text": "vermin that stand 3 s beside you while you play dead fall asleep for 3 s. A hit wakes them", "more": ["vermin that stand 2 s beside you while you play dead fall asleep for 3 s. A hit wakes them", "vermin beside you fall asleep after 2 s while you play dead. Their snoring puts others to sleep too"]},
 	"thorns": {"family": "bloom", "place": "shoulders", "name": "Thorns", "text": "vermin that hit you take 22 damage, and so do those that touch you while you play dead", "more": ["vermin that hit you take 44 damage, and so do those that touch you while you play dead", "vermin that hit you take 66 damage, and so do those that touch you while you play dead"]},
 	"pumpkin": {"family": "bloom", "place": "shoulders", "name": "Pumpkin Wake", "text": "getting up from playing dead sets off a blast: 60 damage to vermin near you", "more": ["getting up from playing dead sets off a blast: 100 damage to vermin, 25% wider than tier 1", "getting up from playing dead sets off a blast: 150 damage to vermin, 50% wider than tier 1"]},
 	"roots": {"family": "bloom", "place": "feet", "name": "Deep Roots", "text": "playing dead heals you 50% more for the same mulch", "more": ["playing dead heals you 80% more for the same mulch", "playing dead heals you 120% more for the same mulch"]},
-	"sap": {"family": "bloom", "place": "spray", "name": "Pressurised Sap", "text": "your spray reaches 35% further, does 60% more damage and uses 30% less mulch", "more": ["your spray reaches 50% further, does 100% more damage and uses 50% less mulch", "your spray reaches 65% further, does 150% more damage and uses 65% less mulch"]},
+	"sap": {"family": "bloom", "place": "spray", "name": "Pressurised Sap", "text": "your spray reaches 35% further and does 60% more damage, and your tea lasts 1.4 times as long", "more": ["your spray reaches 50% further and does 100% more damage, and your tea lasts twice as long", "your spray reaches 65% further and does 150% more damage, and your tea lasts 2.9 times as long"]},
+	"snapdragons": {"family": "bloom", "place": "coat", "name": "Snapdragons", "text": "while you play dead, a flower bites the nearest vermin every second for 18 damage", "more": ["while you play dead, two flowers bite the nearest vermin every second for 18 damage each", "while you play dead, two flowers bite every second for 18 damage each and hold on for 0.6 s"]},
+	"volunteers": {"family": "bloom", "place": "back", "name": "Volunteers", "text": "for every 25 mulch you compost a small turnip fights for you for 10 s. One at a time", "more": ["for every 25 mulch you compost a small turnip fights for you for 10 s. Up to 3 at a time", "for every 25 mulch a turnip fights for you for 10 s, up to 3. While you play dead they wait, and lose no time"]},
+	"nightshade": {"family": "bloom", "place": "head", "name": "Nightshade", "text": "vermin notice you only from half as far, until 3 s after you last swung, sprayed or dashed", "more": ["quiet, you are noticed from half as far. Whoever has not seen you takes double shovel damage", "as tier 2: half as far, double damage to whoever has not seen you. If that kills, you stay unnoticed"]},
+	"unmade_bed": {"family": "bloom", "place": "feet", "name": "Unmade Bed", "text": "play dead for 2 s, and a flower bed stays there. It holds vermin for 1 s, and mulch heals you 40% more in it", "more": ["playing dead for 2 s leaves a flower bed, up to 2. They hold vermin for 1 s, and mulch heals you 40% more in them", "playing dead for 2 s leaves a bed, up to 2. They hold vermin for 1 s. In them you look dead at once and heal 40% more"]},
 	"paws": {"family": "burrow", "place": "spray", "name": "Mole Paws", "text": "you can dash again sooner: after 0.48 s instead of 0.8", "more": ["you can dash again sooner: after 0.4 s instead of 0.8", "you can dash again sooner: after 0.26 s instead of 0.8"]},
 	"tunnel": {"family": "burrow", "place": "head", "name": "Tunnel Dash", "text": "dashing through vermin does 28 damage", "more": ["dashing through vermin does 50 damage", "dashing through vermin does 84 damage, slows them and stops their attack (not bosses or mini-bosses)"]},
 	"claw": {"family": "burrow", "place": "shovel", "name": "Second Claw", "text": "you swing 39% faster", "more": ["you swing 67% faster", "you swing 100% faster"]},
 	"worm": {"family": "burrow", "place": "head", "name": "Worm Sense", "text": "cracked walls hide secrets: now they glow, and show on your map", "more": ["cracked walls glow. Your map shows them, and mulch and moles too", "cracked walls glow, your map shows them, mulch and moles, and worms bring you mulch while you play dead"]},
+	"good_arm": {"family": "burrow", "place": "shovel", "name": "Good Arm", "text": "your shovel hits 30% harder. Hit vermin as they rush at you, and they fly where you aim: 40 damage to all they hit", "more": ["your shovel hits 55% harder. Vermin hit as they rush fly where you aim, 40 damage to all they hit, and bounce once", "your shovel hits 80% harder. Vermin hit as they rush fly where you aim, 40 damage to all they hit, and come back"]},
+	"undertow": {"family": "burrow", "place": "coat", "name": "Undertow", "text": "your dash drags small vermin beside its path along to where you stop", "more": ["your dash drags vermin of any size along to where you stop, from further away. Not mini-bosses", "your dash drags vermin of any size along, from further away, and they lie stunned for 1 s"]},
+	"hedgehog": {"family": "burrow", "place": "back", "name": "Hedgehog's Grudge", "text": "every hit you take grows a quill, 5 at most. Your next dash throws them: 20 damage each", "more": ["every hit you take grows a quill, 8 at most. Your next dash throws them: 20 damage each", "every hit you take grows a quill, up to 8, for 20 damage each. They stay stuck: dash past to do 20 each again"]},
 }
 
 const PLACES := {"head": "On the head", "shoulders": "On the shoulders", "back": "On the back", "belly": "On the belly", "shovel": "On the shovel hand", "spray": "On the spray hand", "coat": "On the coat", "feet": "On the feet"}
@@ -24,7 +34,7 @@ const PLACES := {"head": "On the head", "shoulders": "On the shoulders", "back":
 const RELICS := {
 	"nail": {"name": "Coffin Nail", "text": "+25% shovel damage"},
 	"spats": {"name": "Spat Boots", "text": "after each dash you run 50% faster for 1.5 s"},
-	"pack": {"name": "Deep Pockets", "text": "your jar holds 40 more mulch and never slows you. Play dead, and the top 40 turn into health at once"},
+	"pack": {"name": "Deep Pockets", "text": "your jar holds 40 more mulch and never slows you. Play dead: the top 40 become health and tea at once"},
 	"locket": {"name": "Mourner's Locket", "text": "a kill heals 2 health. Kill again within 3 s and it heals 4, then 6, up to 10"},
 	"pallor": {"name": "Pallor Powder", "text": "vermin take you for dead in half the time. The first hit while you play dead does not give you away"},
 	"gloves": {"name": "Digger's Gloves", "text": "you scoop mulch from 80% further away, and scooping no longer slows you"},
@@ -36,6 +46,11 @@ const RELICS := {
 	"weeds": {"name": "Widow's Weeds", "text": "vermin sprayed for half a second take 60% more shovel damage"},
 	"gourd": {"name": "Gourd Grenade", "text": "every 7 s you can throw a gourd (Q, or Y on a pad): 65 damage and a stun. It knocks the General's cap off"},
 	"dandelion": {"name": "The Golden Dandelion", "text": "once a run, death turns you into a seed. Fly to the glowing soil within 10 s and you live again"},
+	"bell": {"name": "Safety Bell", "text": "play dead: a bell rings where you last dashed off. Nearby vermin go there for 3 s, blind ones too"},
+	"letters": {"name": "Return to Sender", "text": "each thorn, spore or shell you send back flies back as three, and every one hits as hard as the first"},
+	"wheel": {"name": "Hearse Wheel", "text": "dash over mulch and it is in your jar. If that was 5 or more, you can dash again at once"},
+	"spare_coat": {"name": "Spare Coat", "text": "get up after you looked dead, and your coat stays lying. Vermin that see it stare at it for 3 s"},
+	"front": {"name": "Starched Front", "text": "dash through a flying thorn, spore or shell, and it flies back at whoever sent it, as hard as if batted"},
 }
 
 ## Growths and relics that do something extra together. A growth joins in from its second tier.
@@ -45,12 +60,22 @@ const SYNERGIES := {
 	"fungal_cap": {"needs": ["spore_burst", "pumpkin"], "name": "Fungal Cap", "text": "getting up from playing dead leaves a cloud that does 80 damage a second to vermin"},
 	"moles": {"needs": ["gourd", "roots", "tunnel"], "name": "Skeleton Crew", "text": "each gourd you throw wakes two bone moles that fight for you"},
 	"splinter": {"needs": ["truffle", "spore_burst"], "name": "Splinter Truffles", "text": "the truffles you leave burst wider, into a cloud that does 80 damage a second to vermin"},
+	"appointment": {"needs": ["bell", ["snapdragons", "lullaby"]], "name": "By Appointment", "text": "while the bell rings, your flowers bite and your caps put to sleep over there too"},
+	"empty_coat": {"needs": ["spare_coat", "pumpkin"], "name": "The Empty Coat", "text": "the coat you leave behind bursts after 3 s, as hard as you do when you get up"},
+	"carried": {"needs": [["front", "wheel"], ["paws", "undertow"]], "name": "Carried Along", "text": "shots and small vermin you dash through circle you. Swing, and they all fly where you aim: 40 damage"},
+	"help_wanted": {"needs": ["button", "volunteers"], "name": "Help Wanted", "text": "a small turnip climbs out of every pot you smash and fights for you for 10 s. Up to 3 at a time"},
+	"funeral": {"needs": ["dandelion", ["mold", "snapdragons"]], "name": "The Second Funeral", "text": "while you drift about as a seed, your body gets up and fights: 25 damage twice a second"},
+	"convincing": {"needs": [["pallor", "crust"], "mold"], "name": "Convincing", "text": "when Stubborn Mold saves you, vermin take you for dead for 3 s, even standing up. Not bosses"},
+	"haunting": {"needs": [["pallor", "scythe", "fall"], "unmade_bed"], "name": "The Haunting", "text": "vermin that see you get up from the dead run away for 3 s. Not bosses"},
+	"wrong_side": {"needs": ["salts", ["lullaby", "unmade_bed"]], "name": "Wrong Side of the Bed", "text": "when you get up, vermin asleep or caught beside you wake and hit each other for 4 s: 25 damage a blow"},
+	"small_jar": {"needs": [["pack", "glutton"], ["comfy_rot", "boiling", "puncture"]], "name": "The Small Jar", "text": "half a jar counts as overfull for you, and an overfull jar does not slow you"},
+	"nailed": {"needs": ["nail", "good_arm"], "name": "Nailed It", "text": "vermin you throw against a wall stay nailed to it for 4 s"},
 }
 
 const CURSED := {
 	"tooth": {"name": "The Red Tooth", "text": "+60% shovel damage, but 35 less maximum health"},
 	"hourglass": {"name": "The Empty Hourglass", "text": "vermin do everything 25% slower. You walk and swing 10% slower"},
-	"glutton": {"name": "The Glutton's Spoon", "text": "each mulch counts as two but heals half. Growths come twice as fast, and playing dead takes twice as long"},
+	"glutton": {"name": "The Glutton's Spoon", "text": "mulch counts double but heals and brews half. Growths come twice as fast, composting takes twice as long"},
 	"candle": {"name": "The Black Candle", "text": "half a second of spray sets vermin alight: 30 damage a second. One neighbour burns too. You see less"},
 }
 

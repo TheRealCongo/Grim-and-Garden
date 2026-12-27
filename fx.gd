@@ -10,6 +10,7 @@ const TICK := 1.0 / 60.0
 const METAL := Color(0.94, 0.80, 0.60)
 const SOIL := Color(0.52, 0.37, 0.32)
 const DUST := Color(0.86, 0.78, 0.70)
+const TEA := Color("9adcff")  # compost tea: whatever he sprays has this one colour. Bluer than in the right tank (96d6d4), for the lamplight is yellow
 const SPARK := Color(1.0, 0.95, 0.80)
 const DEEP := 84.0  # how far in from its edge the stroke reaches
 const STEPS := 48  # pieces it is made of: enough for a cut that goes all the way round
@@ -72,7 +73,6 @@ var _cooldown := INF
 var _began := -1.0  # when the spray did; -1: he does not spray
 var _beside := 0.0  # how far beside him the stream starts, in pixels of the screen
 var _side := 1.0  # which side of his hat the stream passes: where the hose is, unless he aims to the left of it
-var _mix := {"rotten": 1.0, "bloom": 0.0, "burrow": 0.0}
 var _owed := 0.0
 
 
@@ -270,21 +270,7 @@ func _throw_soil(player: Node2D) -> void:
 		_bursts.append([view.clock + 0.06 + i * 0.03, PUFFS, 0.055, player.position + last * (100.0 - i * 26.0) * far, 3.0, 34.0 - i * 10.0, DUST, 0.0, false, false])
 
 
-## What is in the jar, as a colour: every drop is of one kind of mulch, as many of each as there is of it.
-func _mulch() -> Color:
-	var dice := _dice.randf()
-	for family: String in _mix:
-		dice -= _mix[family]
-		if dice <= 0.0:
-			return Content.FAMILY_COLORS[family].lightened(0.10)
-	return Content.FAMILY_COLORS.rotten
-
-
 func _squirt(player: Node2D, targets: Array[Node2D], delta: float) -> void:
-	var total: float = player.pack_total()
-	if total > 0.0:
-		for family: String in _mix:
-			_mix[family] = player.pack[family] / total
 	var early := 0
 	if _began < 0.0:
 		_began = view.clock
@@ -331,7 +317,7 @@ func _emit(player: Node2D, targets: Array[Node2D], ago: float) -> void:
 		lands = "body"
 		behind = view._depth(to) < view._depth(target.position) - radius * 0.6 or _is_barred(targets, target, from, to)
 	var thing := _throw(_some(DROPS), from, to, HAND, 5.0 + gap * _dice.randf_range(0.03, 0.17), FLIGHT * (0.55 + 0.45 * gap / 200.0),
-		lerpf(16.0 if ago == 0.0 else 24.0, 46.0, pow(_dice.randf(), 1.8)), _mulch(), 0.0, lands)
+		lerpf(16.0 if ago == 0.0 else 24.0, 46.0, pow(_dice.randf(), 1.8)), TEA.darkened(0.14 * _dice.randf()), 0.0, lands)
 	thing.born -= ago
 	thing.low = low
 	thing.behind = behind
@@ -467,7 +453,7 @@ func draw_ground() -> void:
 	view.draw_set_transform_matrix(laid)
 	var player: Node2D = view.world.player
 	if player.spraying:
-		view.draw_colored_polygon(spray_area(player), Color(_main_color(), 0.22))
+		view.draw_colored_polygon(spray_area(player), Color(TEA, 0.22))
 	elif player.breathing:
 		view.draw_colored_polygon(spray_area(player), Color(DUST, 0.16))
 	if player.risen_left > 0.0 and not player.lying:  # the next cut goes all the way round: so far
@@ -484,14 +470,6 @@ func draw_ground() -> void:
 		RenderingServer.canvas_item_add_triangle_array(view.get_canvas_item(), _order, stroke_strip(at, age), PackedColorArray([METAL]), _places, PackedInt32Array(), PackedFloat32Array(), STROKE.get_rid())
 		if _stroke[5]:
 			_draw_tines(at, age)
-
-
-func _main_color() -> Color:
-	var most := "rotten"
-	for family: String in _mix:
-		if _mix[family] > _mix[most]:
-			most = family
-	return Content.FAMILY_COLORS[most].lightened(0.1)
 
 
 ## Where the spray hurts, as it is shown.
@@ -596,7 +574,7 @@ func _draw_spurt(player: Node2D) -> void:
 	var long := lerpf(118.0, 46.0, smoothstep(0.05, 0.16, view.clock - _began)) * lerpf(0.55, 1.0, way.length() / 1.414)
 	var frame := int(view.clock * 20.0)
 	var at: Vector2 = view.iso(view._shown(player) + player.aim * 19.0) + Vector2(_beside, -HAND)
-	_put(SPURTS[frame % 2], Transform2D(way.angle(), Vector2(long, long * (1.0 if frame % 4 < 2 else -1.0)), 0.0, at + way.normalized() * long * 0.5), _main_color())
+	_put(SPURTS[frame % 2], Transform2D(way.angle(), Vector2(long, long * (1.0 if frame % 4 < 2 else -1.0)), 0.0, at + way.normalized() * long * 0.5), TEA)
 
 
 ## Whoever has died goes up in a few small puffs, behind what is left of them.

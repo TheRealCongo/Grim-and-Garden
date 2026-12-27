@@ -46,14 +46,14 @@ const TOOLS := {
 			{"id": "to_the_jar", "name": "Straight to the Jar", "seeds": 30, "text": "Crumbs need no scooping"}]},
 
 	"sprayer": {"place": "back", "name": "the Sprayer", "verb": "spray", "seeds": 0,
-		"text": "Turns mulch into misery. Burns vermin and slows them down.",
-		"good": "Whatever is large and does not move much", "bad": "An empty jar",
-		"damage": 45.0, "cost": 30.0, "reach": 200.0, "arc": 44.0, "settle": 1.0,  # damage and mulch a second
+		"text": "Turns compost tea into misery. Burns vermin and slows them down.",
+		"good": "Whatever is large and does not move much", "bad": "An empty tank",
+		"damage": 45.0, "cost": 1.0, "reach": 200.0, "arc": 44.0, "settle": 1.0,  # damage a second, and how many seconds of tea that takes
 		"steps": [
-			{"id": "cold_mulch", "name": "Cold Mulch", "seeds": 15, "text": "A second of it interrupts whatever vermin were about to do. Not bosses"},
+			{"id": "cold_mulch", "name": "Cold Tea", "seeds": 15, "text": "A second of it interrupts whatever vermin were about to do. Not bosses"},
 			{"id": "fine_rose", "name": "Fine Rose", "seeds": 30, "text": "Sprays twice as wide and a fifth shorter", "gives": {"arc": 88.0, "reach": 160.0}}]},
 	"wheezer": {"place": "back", "name": "Old Wheezer", "verb": "breathe in", "seeds": 30, "deed": {"count": "scooped", "need": 1500, "text": "Scoop up 1500 mulch"},
-		"text": "Hold it: mulch, thorns, spores and small vermin fly into the horn. Let go, and the last thing comes back out. Costs no mulch.",
+		"text": "Hold it: mulch, thorns, spores and small vermin fly into the horn. Let go, and the last thing comes back out. Needs no compost tea.",
 		"good": "Whoever shoots, and small vermin that are half dead", "bad": "Whoever throws nothing. And it wheezes: you take twice as long to look dead",
 		"damage": 42.0, "cost": 0.0, "reach": 240.0, "arc": 40.0, "settle": 2.0,  # damage of what comes out
 		"walk": 0.7, "shots": 1, "pull": 420.0, "pull_vermin": 90.0, "small": 20.0,  # how fast mulch and vermin up to this size come

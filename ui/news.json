@@ -1,6 +1,36 @@
 {
 	"issues": [
 		{
+			"version": "BETA 1.3",
+			"price": "Price: a round sum",
+			"headline": "Graveyard fills out, blames compost",
+			"lead": "Everybody used to be flat. Several have now seen their own backs and wish to complain.",
+			"picture": "news_round",
+			"caption": "One man, three sides. All of them tired.",
+			"stories": [
+				{
+					"title": "They turn, too",
+					"text": "You, the vermin, the landlords, every hat and every growth: modelled all the way round. Round things pack better, it seems. The download is a third of what it was."
+				},
+				{
+					"title": "Tea is served",
+					"text": "The sprayer has a tank of its own, and compost tea in it. Lie down and it brews itself. The bench now sells a teapot, a crust, a flask and a fall for the stage. No milk, no refunds."
+				},
+				{
+					"title": "Ten more things to catch",
+					"text": "There are 22 growths now. Flowers that bite, caps that snore, a turnip that volunteers. The coat can catch something as well. A doctor was asked and left."
+				},
+				{
+					"title": "Relics seek company",
+					"text": "Five new relics: a bell, a wheel, a coat, a shirt front, a letter. Ten new pairs do more together than apart. We have seen worse marriages."
+				},
+				{
+					"title": "Same hole for everyone",
+					"text": "Type a seed and dig the same worlds as whoever types it too. Now you can argue about one corner. The Count wants to be beaten first."
+				}
+			]
+		},
+		{
 			"version": "BETA 1.2.2",
 			"price": "Price: one tuft, slightly used",
 			"headline": "Mold keeps man alive, asks for thanks",
@@ -271,6 +301,119 @@
 		}
 	],
 	"changes": [
+		{
+			"version": "BETA 1.3",
+			"sections": [
+				{
+					"title": "Two tanks",
+					"lines": [
+						"The Sprayer sprays compost tea out of a tank of its own. Was: the mulch in your jar, 30 a second.",
+						"Play dead, and mulch becomes health, growth and tea, at full health too: 100 mulch make 1.6 seconds of spray. Was: health and growth.",
+						"The tank holds 4 seconds, with a mark at each second, and a grave starts with it half full. Was: no spray without mulch in the jar.",
+						"Overfull: only lying down helps, or The Cough. Was: spraying helped too.",
+						"Pressurised Sap: your tea lasts 1.4, 2, then 2.9 times as long. Was: 30, 50, then 65% less mulch for the same spray.",
+						"Deep Pockets: play dead, and the top 40 mulch become health and tea at once. Was: health.",
+						"The Glutton's Spoon: each mulch makes half the health and half the tea. Was: half the health.",
+						"Cold Tea: a second of spray interrupts vermin. Was: called Cold Mulch.",
+						"Old Wheezer needs no tea. His horn stands in the belt at the bottom, with what is stuck in it. Was: you saw that only beside him."
+					]
+				},
+				{
+					"title": "New growths",
+					"lines": [
+						"Ten new growths, 22 in all. Was: 12.",
+						"The coat can grow something too: eight places, 24 tiers in all. Was: seven places, 21 tiers.",
+						"Boiling Over (Rot, back): with an overfull jar each swing also throws a gob for 25 damage. Later gobs leave puddles, and every third swing is a wave for 60.",
+						"Slow Puncture (Rot, belly): with an overfull jar a hit takes only half. Later it also blows vermin away, then throws you out of danger.",
+						"Lullaby Caps (Rot, head): vermin that stand beside you for 3 s while you play dead fall asleep for 3 s. Later after only 2 s.",
+						"Snapdragons (Bloom, coat): while you play dead, a flower bites the nearest vermin every second for 18 damage. Later two flowers.",
+						"Volunteers (Bloom, back): for every 25 mulch you compost, a small turnip fights for you for 10 s. Later up to three at a time.",
+						"Nightshade (Bloom, head): 3 s after your last swing, spray or dash, vermin notice you only from half as far. Later the unaware take double shovel damage.",
+						"Unmade Bed (Bloom, feet): play dead for 2 s, and a flower bed stays there. It holds vermin for 1 s, and mulch heals you 40% more in it. Later two.",
+						"Good Arm (Burrow, shovel hand): your shovel hits 30% harder, later 55%, then 80%. Hit vermin as they rush at you, and they fly where you aim: 40 damage to all they hit.",
+						"Undertow (Burrow, coat): your dash drags small vermin along to where you stop. Later large ones too.",
+						"Hedgehog's Grudge (Burrow, back): every hit you take grows a quill, up to 5, later 8. Your next dash throws them for 20 damage each."
+					]
+				},
+				{
+					"title": "New relics",
+					"lines": [
+						"Five new relics, 19 in all, not counting the four cursed ones. Was: 14.",
+						"Safety Bell: play dead, and a bell rings where your last dash began. Vermin near it or you go there for 3 s, blind ones too. Not bosses.",
+						"Return to Sender: each thorn, spore or shell you send back flies as three, and every one hits as hard as the first.",
+						"Hearse Wheel: dash over mulch and it is in your jar, up to just short of full, so a dash never slows you. After 5 or more you can dash again at once.",
+						"Spare Coat: get up after you looked dead, and your coat stays there. For 3 s, vermin that see it stare at it. Not bosses.",
+						"Starched Front: dash through a flying thorn, spore or shell, and it flies back as hard as if batted."
+					]
+				},
+				{
+					"title": "New pairs",
+					"lines": [
+						"Ten new pairs, 15 in all. Was: five. Where one names several things, any one will do. A growth counts from tier 2.",
+						"By Appointment: your flowers and caps work at the bell too. Needs Safety Bell, with Snapdragons or Lullaby Caps.",
+						"The Empty Coat: the coat you leave behind bursts after 3 s. Needs Spare Coat and Pumpkin Wake.",
+						"Carried Along: shots and small vermin you dash through circle you. Swing, and they fly where you aim: 40 damage. Needs Starched Front or Hearse Wheel, with Mole Paws or Undertow.",
+						"Help Wanted: a small turnip climbs out of every pot you smash. Needs Lucky Button and Volunteers.",
+						"The Second Funeral: while you drift as a seed, your body fights on. Needs Golden Dandelion, with Stubborn Mold or Snapdragons.",
+						"Convincing: when the mold saves you, vermin take you for dead for 3 s. Needs Pallor Powder or Crust, with Stubborn Mold.",
+						"The Haunting: vermin that see you get up run away for 3 s. Needs Pallor Powder, the Scythe or The Stage Fall, with Unmade Bed.",
+						"Wrong Side of the Bed: get up, and vermin asleep or caught beside you hit each other for 4 s. Needs Smelling Salts, with Lullaby Caps or Unmade Bed.",
+						"The Small Jar: half a jar counts as overfull. Needs Deep Pockets or Glutton's Spoon, with Comfortable Rot, Boiling Over or Slow Puncture.",
+						"Nailed It: vermin you throw against a wall stay there for 4 s. Needs Coffin Nail and Good Arm."
+					]
+				},
+				{
+					"title": "New wares on the Potting Bench",
+					"lines": [
+						"Fourteen wares on four shelves, and the wall slides: mouse wheel, the bar beside it, keys or controller. Was: eight wares on two shelves.",
+						"Crust (20, 30 and 40 seeds): composting at full health builds a crust of up to 15, 25, then 35. Blows hit the crust first and take half their damage from it: 10 damage, 5 crust. 20 mulch make 5 crust, and it grows back the same way. No help against slow damage, like spore clouds. Was: at full health it only fed your growths.",
+						"Hip Flask (20, 30 and 40 seeds): keeps 1, 2, then 3 healing jars, into the next world too. A jar goes in while you miss less than 35 health. C, or B on a controller, drinks one: 35 health. Was: every jar was drunk on the spot.",
+						"The Stage Fall (35 seeds): play dead in the last 0.25 s before a blow. It hurts half as much, and you look dead at once. Was: the full blow, and lying still all over again.",
+						"Fussy Appetite (15 and 35 seeds): once, then twice a grave, swap the three growths on offer for three others. Was: you could only leave all three, with nothing for it.",
+						"Let It Steep (10 to 30 seeds): 100 mulch make 2.1, 2.6, 3, 3.5, then 4 seconds of tea, not 1.6.",
+						"Bigger Tank (15 and 25 seeds): the tank holds 5, then 6 seconds of tea, not 4."
+					]
+				},
+				{
+					"title": "Menus",
+					"lines": [
+						"Enter Seed: type up to 12 letters and digits, and you dig the same worlds as everybody who types them, whatever you own. Opens once you have beaten the Count. Was: every grave was random.",
+						"The pause screen and the newspaper after a grave show its seed, except for the Daily Grave. Was: nowhere.",
+						"\"Time below\" on the newspaper after a grave counts all the worlds of it. Was: only the last one, except for the Daily Grave.",
+						"New in the Ledger: two pages with every growth and relic, what each tier does, the pairs a relic belongs to and how often you had it, counted from this update on. Was: only the cards told you.",
+						"What you carry, on the pause screen, stands in blocks with their names on the left. Was: headings above each row.",
+						"Tanks, health, mold, growths and relics stand in one belt at the bottom of the screen, as pictures. Strokes under a growth count its tiers; its name is on the pause screen. The number in the bud is how often the root has been full in this run. Was: a corner at the upper left, with a list of names below it.",
+						"A boss's name and health are at the top. Was: at the bottom.",
+						"A crust glows blue round your health. It cracks as blows wear it down, and shatters when it is used up.",
+						"Below 30% health, red creeps in from the edges of the screen. Less shaking in the settings makes it fainter. Was: only your heart beat faster."
+					]
+				},
+				{
+					"title": "Sound",
+					"lines": [
+						"The ten new growths and five new relics have sounds of their own.",
+						"The band plays on recorded instruments now: fiddle, basses, horn, tuba, piano, drum and xylophone. The tunes are the same, and as loud as before. Was: every instrument synthetic. The saw, the banjo and the bones still are."
+					]
+				},
+				{
+					"title": "Fixed",
+					"lines": [
+						"If another program holds your save files while the game starts, nothing is for sale until the game has read them, and a setting you change stays changed. Was: what you bought was lost with its seeds, and the first setting jumped back.",
+						"If another program holds the new copy of your Ledger or seeds while the game saves, the next save leaves the only good copy alone. Was: if the game ended right then, both could be lost."
+					]
+				},
+				{
+					"title": "Changed",
+					"lines": [
+						"One of the three growths on offer is always the next tier of something you already have, as long as anything on you can still grow. Was: a next tier came up only by chance.",
+						"Everybody you meet, you, and all you wear and grow are 3D models. They turn smoothly, and the light always comes from the same side. Was: drawings that faced eight ways.",
+						"The download is about 320 MB. Was: 1,045 MB.",
+						"On an old built-in graphics chip a boss fight runs at about 55 pictures a second on Medium and 90 on Low. Was: about 100 and 150.",
+						"The letters come with the game and look the same on every PC. Was: borrowed from your PC, and different ones without Microsoft Office."
+					]
+				}
+			]
+		},
 		{
 			"version": "BETA 1.2.2",
 			"sections": [

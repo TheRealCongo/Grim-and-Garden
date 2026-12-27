@@ -5,10 +5,11 @@ extends RefCounted
 
 const DEFAULTS := {
 	"keys": {"up": "W", "down": "S", "left": "A", "right": "D", "shovel": "mouse 1", "spray": "mouse 2", "dash": "Space", "scoop": "E", "play_dead": "Shift",
-		"use": "F", "throw": "Q", "turn": "Ctrl", "turn_back": "Alt", "pause": "P"},
+		"use": "F", "throw": "Q", "drink": "C", "turn": "Ctrl", "turn_back": "Alt", "pause": "P"},
 	"pad": {"walk": "left stick", "aim": "right stick", "shovel": "axis 5", "spray": "pad 10", "dash": "pad 0", "scoop": "pad 9", "play_dead": "axis 4",
-		"use": "pad 2", "throw": "pad 3", "turn": "pad 14", "turn_back": "pad 13", "pause": "pad 6"},
+		"use": "pad 2", "throw": "pad 3", "drink": "pad 1", "turn": "pad 14", "turn_back": "pad 13", "pause": "pad 6"},
 }
+const LATER := ["drink"]  # files from before 1.3 know nothing of it
 ## Work too, unless they were given to something else.
 const SPARE := {"up": ["Up"], "down": ["Down"], "left": ["Left"], "right": ["Right"]}
 ## Nobody can change these.
@@ -95,6 +96,9 @@ static func take(saved: Variant) -> void:
 		for action: String in DEFAULTS[side]:
 			var code := str(saved[side].get(action, DEFAULTS[side][action]))
 			wanted[action] = code if STICKS.has(action) and code in ["left stick", "right stick"] or not STICKS.has(action) and _event(code) != null and is_pad(code) == (side == "pad") else ""
+		for action: String in LATER:  # its button may have another job by now: then it gets one that nobody has
+			if not saved[side].has(action) and wanted.values().count(wanted[action]) > 1:
+				wanted[action] = DEFAULTS[side].values().filter(func(code): return code not in wanted.values())[0]
 		if "" not in wanted.values() and wanted.values().all(func(code): return wanted.values().count(code) == 1):
 			chosen[side] = wanted
 	apply()

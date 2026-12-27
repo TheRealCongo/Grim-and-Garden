@@ -319,7 +319,7 @@ func _process(delta: float) -> void:
 		_tell()
 	if waiting == null and clock > 0.7 and not updater.is_busy():  # the grave is got ready while you look around
 		View.fetch(_strata(), [WORLD])
-		if not _leaving:
+		if not _daily:  # also on the way down: a seed may have been typed while another land was being dug
 			World.prepare(_strata())
 	for leaf in _falling:
 		leaf.at += Vector2(sin(clock * 0.9 + leaf.phase) * 26.0 - 12.0, leaf.fall) * delta

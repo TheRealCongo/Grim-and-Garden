@@ -84,9 +84,48 @@ def eyep(o):
     for k in range(8):
         a=k*.785+.35; c,s=math.cos(a),math.sin(a); G.append(rootline([(c*.92,s*.92,-.02),(math.cos(a+.10)*.80,math.sin(a+.10)*.80,.09),(math.cos(a+.02)*.68,math.sin(a+.02)*.68,.22),(math.cos(a+.22)*.56,math.sin(a+.22)*.56,.27),(math.cos(a+.45)*.50,math.sin(a+.45)*.50,.24)],.060,k,"rootb",.012)); G.append(rootline([(math.cos(a+.10)*.80,math.sin(a+.10)*.80,.09),(math.cos(a-.12)*.72,math.sin(a-.12)*.72,.17),(math.cos(a-.28)*.62,math.sin(a-.28)*.62,.225)],.028,k+9,"rootb"))
     return G+[moss((.66*math.cos(a),.66*math.sin(a),.17),.10,k,n=9,up=(math.cos(a)*.6,math.sin(a)*.6,1)) for k,a in enumerate((-.1,-1.25,2.0,3.9))]
-RL={"nail":nail,"spats":spats,"pack":pack,"locket":locket,"pallor":pallor,"gloves":gloves,"salts":salts,"jar_lid":jarlid,"button":button,"wick":wick,"tooth":tooth,"hourglass":hourglass,"glutton":glutton,"candle":candle,"truffle":rtruf,"weeds":weeds,"dandelion":rdand}
+def bell():          # over a grave, for whoever is buried too soon
+    b=lathe([(.0,.23),(.030,.23),(.050,.205),(.074,.15),(.088,.08),(.118,.025),(.150,.0),(.146,-.016),(.118,-.012),(.0,-.004)],"brass",28,.012,2,2); m=M((.02,.085,.215),(14,-6,0))
+    g=[tube([(0,-.165,.0),(-.004,-.170,.20),(.004,-.160,.42),(.0,-.105,.545),(.0,.0,.590),(.0,.075,.560),(.01,.090,.500),(.012,.075,.470)],[.027,.024,.023,.022,.021,.020,.017,.010],"steel",8,4,1.,wobble=.12), b.x(m=m), tube([(0,0,.235),(0,.022,.262),(0,.0,.288),(0,-.022,.262)],.0095,"brass",7,2,.8,closed=True).x(m=m), ball(.036,"steel",11,8,.05,2,.9).x(m=m@M((.0,.02,-.034))), lathe([(.122,.018),(.128,.024),(.120,.036)],"gold",28,0,ink=.5).x(m=m)]
+    g+=[tube([(.03,.12,.17),(.05,.150,.10),(.07,.115,.045),(.09,.040,.03),(.10,-.03,.05),(.085,-.07,.02)],.0115,"rope",7,5,.8)]+[ball((.095,.130,.052),"soilp",14,8,.16,3,.9).x((0,-.150,.012)),ball((.045,.055,.032),"soilp",10,7,.18,5,.9).x((.085,-.06,.010))]
+    return g+[leaf(.10,.022,"mgreen",-.3,.2,.008,nu=7,nv=4,ink=.7).x((.04,-.20+.05*k,.03),(0,-50-12*k,-30+40*k)) for k in range(3)]
+def letters():          # one goes out, three come back
+    def one(k):
+        g=[box((.018,.40,.265),"paper",.008,.004,k),sheet(lambda U,V:(.014+.014*(1-U)*0+.012*U,(V-.5)*.392*(1-U*.98),.128-U*.150),"paper",9,9,.008,.9)]+[box((.021,.40,.017),"black",.004,ink=0).x((0,0,s*.124)) for s in (1,-1)]+[box((.021,.017,.265),"black",.004,ink=0).x((0,s*.192,0)) for s in (1,-1)]
+        return g+[ball((.017,.040,.037),"rtooth",14,9,.10,k).x((.028,.0,-.030)),ball((.010,.021,.019),"jam",10,7,.0,ink=.4).x((.041,0,-.030)),stroke([(.012,-.17,-.10),(.014,-.06,-.012)],.0045,1),stroke([(.012,.17,-.10),(.014,.06,-.012)],.0045,1)]
+    g=[gsum(one(3)).x((-.075,-.115,.225),(24,0,0)),gsum(one(2)).x((-.035,.105,.235),(-20,0,0)),gsum(one(1)).x((.015,.0,.165),(3,-8,0))]
+    return g
+def hwheel():
+    R=.215; g=[tube([(0,R*math.cos(a),R*math.sin(a)) for a in np.linspace(0,2*math.pi,29)[:-1]],.027,"wheelw",9,1,1.,closed=True,wobble=.10),tube([(0,(R+.026)*math.cos(a),(R+.026)*math.sin(a)) for a in np.linspace(0,2*math.pi,29)[:-1]],.016,"steel",8,1,.8,closed=True)]
+    for k in range(9):
+        a=k*2*math.pi/9+.2; c,s=math.cos(a),math.sin(a)
+        if k==6: g.append(tube([(0,.04*c,.04*s),(.004,.125*c,.125*s),(.014,.150*c+.010,.150*s)],[.016,.021,.006],"wheelw",8,3,.9)); continue          # one is broken
+        g.append(tube([(0,.04*c,.04*s),(0,.12*c,.12*s),(0,R*c,R*s)],[.015,.022,.014],"wheelw",8,3,.9))
+    g+=[lathe([(0,-.05),(.050,-.05),(.062,-.02),(.062,.02),(.048,.05),(.030,.075),(0,.08)],"brass",18,.02).x(m=M((0,0,0),(0,90,0)))]
+    G=gsum(g).x((.0,.0,.245),(0,-10,16)); mud=[ball((.07,.10,.040),"soilp",13,8,.18,3,.9).x((.02,-.05,.012)),ball((.055,.07,.032),"mgreen2",11,7,.18,6,.8).x((.05,.075,.010))]
+    return [G]+mud+[tube([(.055,.120,.395),(.070,.135,.300),(.060,.120,.215)],[.022,.030,.040],"veil",8,4,.9,flat=.5),tube([(.055,.135,.395),(.075,.185,.310),(.070,.200,.235)],[.022,.028,.036],"veil",8,4,.9,flat=.5),ball((.030,.045,.043),"rosed",13,9,.14,5).x((.066,.125,.400))]
+def scoat():
+    def side(s):
+        def fn(U,V):          # one half of it, from the middle seam to the shoulder and down to the tails
+            w=np.interp(U,[0,.12,.45,.62,1],[.125,.160,.112,.132,.190]); y=s*V*w; z=.525-U*.505-.055*V*(1-U)**2*1.5+.05*V*V*(U>.98); return .055*np.cos(V*1.45)*(1-.3*U)+.012*np.sin(V*11+s)*U,y,z-.028*np.sin(V*9+s)*U**3+.10*(1-V)**2*U**6
+        return sheet(fn,"ccloth" if s>0 else "clin",15,9,.014,1.,back="clin" if s>0 else "ccloth")
+    g=[side(s) for s in (1,-1)]
+    for s in (1,-1):
+        g+=[tube([(.0,s*.125,.490),(.012,s*.190,.415),(.022,s*.215,.300),(.03,s*.222,.205)],[.040,.050,.045,.044],"ccloth",12,4,1.,flat=.8),lathe([(.044,0),(.056,.004),(.058,.036),(.048,.044)],"cband",14,.03,ink=.9).x((.030,s*.223,.168),(s*4,0,0))]
+        g+=[sheet(lambda U,V,s=s:(.066-.02*V-.010*U,s*(.012+V*.085*np.sin(U*2.6+.35)),.532-U*.215),"cband",9,5,.014,.9)]+[ball((.010,.016,.016),"brass",8,6,0,ink=.7).x((.062,s*.048,z)) for z in (.285,.235,.185)]
+    g+=[tube([(0,-.150,.488),(0,-.07,.538),(0,0,.552),(0,.07,.538),(0,.150,.488)],[.013,.016,.017,.016,.013],"wood2",8,4,.9),tube([(0,0,.552),(0,.0,.600),(0,.028,.632),(0,.050,.605),(0,.036,.582)],.0085,"steel",7,5,.8)]
+    return g+[box((.012,.070,.062),"band2",.006,ink=.8).x((.050,-.085,.150),(8,0,0))]+[stroke([(.062,-.115+.02*k,.190),(.064,-.110+.02*k,.173)],.004,1) for k in range(4)]+[box((.014,.055,.020),"cband",.005,ink=.8).x((.054,.085,.215),(-6,0,0))]
+def sfront():          # only the front of a shirt: nobody looks at the back. It stands by itself
+    P=lambda y,z,l=0.: (.070*math.cos(y*5.)+l,y,z)
+    def bib(U,V): v=V*2-1; w=np.interp(U,[0,.06,.16,.45,.80,.93,1],[.085,.120,.172,.166,.150,.118,.060]); y=v*w; return .070*np.cos(y*5.),y,.400-U*.400+.012*v*v*(U<.1)
+    g=[sheet(bib,"starch",25,15,.024,1.),tube([P(0,z,.010) for z in (.37,.20,.02)],[.024,.026,.020],"starch",8,3,.7,flat=.35)]+[stroke([P(s*y,z,.014) for z in np.linspace(.330,.050,5)],.0046) for s in (1,-1) for y in (.056,.084,.112)]+[ball((.012,.0165,.0165),"black",10,7,0,ink=.8).x(P(0,z,.026)) for z in (.270,.180,.090)]
+    def neck(U,V): a=(V*2-1)*2.5; r=.088-.010*U; return r*.80*np.cos(a)+.012,r*np.sin(a),.385+.085*U-.012*(1-np.abs(V*2-1))**2*U
+    g+=[sheet(neck,"starch",6,25,.014,1.)]+[sheet(lambda U,V,s=s:(.086+.030*V*(1-U)+.006,s*(.010+.062*V+.012*U),.462-U*.052*(1-.55*V)-.012*V),"starch",5,6,.010,1.) for s in (1,-1)]          # the collar and its two wings
+    g+=[sheet(lambda U,V,s=s:(.100+.018*np.sin(U*3.)*(1-(V*2-1)**2),s*(.010+U*.098),.388+(V*2-1)*(.012+.036*U**.8)+.010*U),"tie2",8,7,.016,1.) for s in (1,-1)]+[box((.030,.030,.034),"tie2",.010,ink=1.).x((.112,0,.388))]
+    return [gsum(g).x((0,0,0),(0,-20,-12),1.12)]
+RL={"nail":nail,"spats":spats,"pack":pack,"locket":locket,"pallor":pallor,"gloves":gloves,"salts":salts,"jar_lid":jarlid,"button":button,"wick":wick,"tooth":tooth,"hourglass":hourglass,"glutton":glutton,"candle":candle,"truffle":rtruf,"weeds":weeds,"dandelion":rdand,"bell":bell,"letters":letters,"wheel":hwheel,"coat":scoat,"front":sfront}
 if __name__=="__main__":
-    want=args() or list(RL)+["eye"]; bank3(); mat("band2","#8d4c60","#663a50"); mat("wood2","#8d5f42","#5d3c30",ns=8,var=.6); mat("rosed","#7a3350","#4a2238",var=.6)
+    want=args() or list(RL)+["eye"]; bank3(); mat("band2","#8d4c60","#663a50"); mat("wood2","#8d5f42","#5d3c30",ns=8,var=.6); mat("rosed","#7a3350","#4a2238",var=.6); mat("wheelw","#6e4f6b","#47334d",var=.6,ns=8,gloss=.2); mat("ccloth","#8f5a86","#5f3b63",var=.55,ns=6,hatch=.3); mat("clin","#c98f7a","#94606a",var=.5); mat("cband","#a8506a","#6d3350",var=.5); mat("tie2","#5a4a5c","#3a2f40",var=.4,gloss=.3); mat("starch","#f2ecda","#cfc6b6",var=.35,ns=4,hatch=.2)
     mat("eyew","#efe3c4","#d3bfa0",var=.4,hatch=.12,ns=4,edge=.5); mat("iris","#d59a35","#9a5a2a",var=.8,ns=7,hatch=0,edge=0,emit=.2); mat("vein","#a8484a",hatch=0,edge=0); mat("lidm","#8d7f86","#655c69",var=.55,ns=4,hatch=.4); flat("pupil","#1a1115"); out=[]
     for n in want:
         if n=="eye":

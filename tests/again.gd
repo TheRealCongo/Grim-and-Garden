@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . -s tests/again.gd -- row        (or: only <number>)
 
 const Bot := preload("res://tests/bot.gd")
+const Seeds := preload("res://seeds.gd")
 const Content := preload("res://content.gd")
 const Ledger := preload("res://ledger.gd")
 const Sound := preload("res://sound.gd")
@@ -67,7 +68,7 @@ func _fill_shelves(grave: Dictionary) -> void:
 	progress.keys.assign(["duke", "widow", "morell"])
 	progress.strata = grave.strata
 	progress.save_file()
-	world.rng.seed = grave.seed
+	Seeds.next = str(grave.seed)
 
 
 func _play(number: int, grave: Dictionary) -> void:
@@ -124,11 +125,9 @@ func _go_on(number: int, next: Dictionary) -> void:
 				var before: Node2D = world.player
 				while world.player == before:
 					await physics_frame
-					if world.player == before:
-						world.rng.seed = next.seed
 				Input.action_release("restart")
 				# R is read in the middle of a tick, so this grave is already one tick old: begin it like the others.
-				world.rng.seed = next.seed
+				Seeds.next = str(next.seed)
 				world.start()
 		1:
 			if world.over == "":

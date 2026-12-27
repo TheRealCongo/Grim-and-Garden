@@ -14,23 +14,16 @@ const BLOOD := Color("53180c")  # red writing on worn paper, where RUST would be
 const LEAF := Color("363f18")  # good news, on paper
 const PALE := Color("b7a6b4")  # quiet writing on ink
 const GROWN := {"rotten": Color("a9b465"), "bloom": Color("cf9fca"), "burrow": Color("d3b679")}
+const SPARE := 6.0  # room beside a column of writing
 
-static var plain := _font(["Tempus Sans ITC", "Ink Free", "Segoe Print", "Trebuchet MS", "sans-serif"], 0.45)
-static var tall := _font(["Britannic", "Franklin Gothic", "Georgia", "serif"], 0.0)
+static var plain: Font = preload("res://ui/fonts/grim_hand.ttf")  # both are made by ui/source/fonts.py
+static var tall: Font = preload("res://ui/fonts/grim_headline.ttf")
 static var on_pad := false  # was the last thing touched a controller?
 static var _added := false
 static var _pictures := {}
 static var _sheets := {}
+static var _broken := {}
 static var _last_sound := -1  # the frame it began in
-
-
-static func _font(names: Array[String], thicker: float) -> FontVariation:  # borrowed from the PC, with others where they are missing
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(names)
-	var varied := FontVariation.new()
-	varied.base_font = font
-	varied.variation_embolden = thicker
-	return varied
 
 
 ## The game's own actions, plus menus that also listen to WASD, F and the pad.
@@ -153,11 +146,11 @@ static func card(canvas: CanvasItem, box: Rect2) -> void:
 
 
 ## Only part of a picture, from its left side or, with `up`, from its bottom. For bars and the mulch jar.
-static func draw_part(canvas: CanvasItem, id: String, at: Vector2, from: float, to: float, size := 1.0, up := false) -> void:
+static func draw_part(canvas: CanvasItem, id: String, at: Vector2, from: float, to: float, size := 1.0, up := false, tint := Color.WHITE) -> void:
 	var texture := picture(id)
 	var whole := texture.get_size()
 	var region := Rect2(0, whole.y * (1.0 - to), whole.x, whole.y * (to - from)) if up else Rect2(whole.x * from, 0, whole.x * (to - from), whole.y)
-	canvas.draw_texture_rect_region(texture, Rect2(at + region.position / 2.0 * size, region.size / 2.0 * size), region)
+	canvas.draw_texture_rect_region(texture, Rect2(at + region.position / 2.0 * size, region.size / 2.0 * size), region, tint)
 
 
 ## Relics have sprites in art/; growths have pictures of their own.
@@ -194,9 +187,33 @@ static func write_middle(canvas: CanvasItem, text: String, at: Vector2, size: in
 	write(canvas, text, at - Vector2(width(text, size, font) / 2.0, 0), size, color, font)
 
 
+## The same text with its lines broken for a column. The engine takes a line that fills its column to the last dot, and then, when
+## the picture is turned or enlarged, leaves out the last letter for want of room: so every column is drawn with some to spare.
+static func broken(text: String, wide: float, size: int, font: Font = plain) -> String:
+	var key := [text, wide, size, font]
+	if not _broken.has(key):
+		var column := TextParagraph.new()
+		column.width = wide
+		column.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+		column.add_string(text, font, size)
+		var lines := PackedStringArray()
+		for i in column.get_line_count():
+			var part := column.get_line_range(i)
+			lines.append(text.substr(part.x, part.y - part.x).strip_edges())
+		if _broken.size() > 400:
+			_broken.clear()
+		_broken[key] = "\n".join(lines)
+	return _broken[key]
+
+
+## Writing in a column that begins at `at`, its lines on the left.
+static func write_lines(canvas: CanvasItem, text: String, at: Vector2, wide: float, size: int, color := WRITTEN, font: Font = plain) -> void:
+	canvas.draw_multiline_string(font, at, broken(text, wide, size, font), HORIZONTAL_ALIGNMENT_LEFT, wide + SPARE * 2.0, size, -1, color)
+
+
 ## Writing in a column, each line in the middle. Returns the height it took.
 static func write_column(canvas: CanvasItem, text: String, at: Vector2, wide: float, size: int, color := WRITTEN, font: Font = plain) -> float:
-	canvas.draw_multiline_string(font, at - Vector2(wide / 2.0, 0), text, HORIZONTAL_ALIGNMENT_CENTER, wide, size, -1, color)
+	canvas.draw_multiline_string(font, at - Vector2(wide / 2.0 + SPARE, 0), broken(text, wide, size, font), HORIZONTAL_ALIGNMENT_CENTER, wide + SPARE * 2.0, size, -1, color)
 	return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, wide, size).y
 
 

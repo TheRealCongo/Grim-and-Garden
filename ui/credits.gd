@@ -27,7 +27,8 @@ const GROUPS := [
 		["Remote Testing", "Mailbox", "\"We have never met. Kind regards, M.\"", "mailbox"],
 		["World Four", "Phil Graves", "\"Built the bottom. Nobody's been.\"", "phil"],
 		["Camera", "Dizzy Spinwell", "\"Turned left, mostly\"", "dizzy"],
-		["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"]]],
+		["Sound", "Bones Malone", "\"Never heard a note of it\"", "bones"],
+		["The Third Dimension", "Polly Gonn", "\"Everybody has a back now.\"", ""]]],
 	["Art & Design", [
 		["Artist", "Inky McSmudge", "\"Shrank one (1) nose\"", "inky"],
 		["Funeral Portraits", "Drew Coffin", "\"He never sits still. Until he does.\"", "drew"],
@@ -35,7 +36,8 @@ const GROUPS := [
 		["UX Specialist", "Buttons Buttonsworth", "\"Drew it again. And again.\"", "buttons"],
 		["Menus and Paperwork", "Paige Turner", "\"Made the credits. Forgot to get in them.\"", "paige"],
 		["Lollipop Forestry", "Lolly Gagger", "\"Planted three trees. Licked two.\"", "lolly"],
-		["Art Research", "Artie Choke", "\"Wrote the big report. It's holding a door open.\"", "artie"]]],
+		["Art Research", "Artie Choke", "\"Wrote the big report. It's holding a door open.\"", "artie"],
+		["Outside Critic", "Nita Pick", "\"Kept the ledger. Moved everything else.\"", ""]]],
 	["Ideas & Advice", [
 		["Idea Guy", "Noah Details", "\"I just do the ideas.\"", "noah"],
 		["Outside Consultant", "Bill Abel-Hours", "\"The answer is on page two of the invoice.\"", "bill"]]],
@@ -57,6 +59,7 @@ const GROUPS := [
 ]
 const ROW := 174.0  # from one pair to the next
 const HEAD := 106.0  # what a heading takes
+const LARGE := 54  # and how large it is
 const ASIDE := 202.0  # how far the two columns stand from the middle
 const COLUMN := 372.0  # and how wide they are
 const FLAG := [Vector2(185.2, 85.5), Vector2(12, 86)]  # the bolt it turns on, in the picture of the mailbox and in its own
@@ -275,8 +278,8 @@ func _earth(deep: float) -> Color:
 
 
 func _draw_head(text: String, y: float) -> void:
-	var half := Ink.width(text, 60, Ink.tall) / 2.0
-	Ink.write_middle(self, text, Vector2(640, y + 34), 60, Ink.OCHRE, Ink.tall)
+	var half := Ink.width(text, LARGE, Ink.tall) / 2.0
+	Ink.write_middle(self, text, Vector2(640, y + 32), LARGE, Ink.OCHRE, Ink.tall)
 	for side: float in [-1.0, 1.0]:  # a scratch to either side
 		var from := 640.0 + side * (half + 26.0)
 		draw_polyline(PackedVector2Array([Vector2(from, y + 15), Vector2(from + side * 44.0, y + 12), Vector2(from + side * 96.0, y + 16)]), Color(Ink.OCHRE, 0.55), 3.0, true)

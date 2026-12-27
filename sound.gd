@@ -48,6 +48,9 @@ const PROWL := 520.0  # while you lie there you hear the vermin walk, up to this
 const AMBIENCES := ["grotto", "catacombs", "barracks", "heap"]
 const DRUM := 1.7
 const CLOSE := 260.0  # this near you hear Gerald drink
+const DRIPS := [0.45, 1.1]  # seconds from one drop into the tank on his back to the next, new dice each time
+const FIRST_DRIP := [0.2, 0.4]  # and until the first one
+const TANK_USED := 0.9  # below this share the tank counts as used: only then can it be heard to get full again
 
 ## What a boss's new mode sounds like.
 const MODES := {
@@ -565,6 +568,7 @@ func _follow(world: Node2D) -> void:
 	if _turned("lost", world.over == "lost", {true: "death"}, null) or world.over != "":
 		return
 	_undertaker(world)
+	_drip(world.player)
 	_looked += 1
 	if _looked % 4 == 0:  # nothing there is in such a hurry
 		_places(world, number)
@@ -632,6 +636,27 @@ func _undertaker(world: Node2D) -> void:
 		every("wheeze" if _knows("wheeze") else "spray", 0.45)
 	if player.looks_dead() and player.pack_total() > 0.0:
 		every("composting", list.composting.seconds * 0.8)
+
+
+## Mulch turns into compost tea: it drips into the tank on his back, a little higher as that fills, until it is full.
+func _drip(player: Node2D) -> void:
+	if not player.has_method("tea_max") or player.get("tea") == null:
+		return
+	var full: float = player.tea / maxf(player.tea_max(), 0.001)
+	var brewing: bool = player.get("brewing") == true
+	if not brewing:
+		_states.erase("drip")
+	elif not _states.has("drip"):
+		_states.drip = clock + randf_range(FIRST_DRIP[0], FIRST_DRIP[1])
+	elif clock >= _states.drip:
+		_states.drip = clock + randf_range(DRIPS[0], DRIPS[1])
+		play("tea_drips", null, lerpf(0.94, 1.1, clampf(full, 0.0, 1.0)))
+	if full < TANK_USED:
+		_states.tank = false
+	elif full > 0.999:
+		if not _states.get("tank", true) and (brewing or player.lying):  # a tank that was full when this world began has been heard before
+			play("tea_full")
+		_states.tank = true
 
 
 func _places(world: Node2D, number: int) -> void:

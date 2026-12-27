@@ -13,10 +13,10 @@ system.CloseHandle.argtypes = [w.HANDLE]
 held = []
 
 
-def hold(folder):
+def hold(folder, ends=(".json", ".jsonl"), others_may=0):
     for name in os.listdir(folder):
-        if name.startswith("held_") and name.endswith((".json", ".jsonl")):
-            hand = system.CreateFileW(os.path.join(folder, name), 0x80000000, 0, None, 3, 0, None)  # to read, and nobody else meanwhile
+        if name.startswith("held_") and name.endswith(ends):
+            hand = system.CreateFileW(os.path.join(folder, name), 0x80000000, others_may, None, 3, 0, None)  # to read; others_may 0: nobody else meanwhile, 3: read and write, but not rename
             assert hand != w.HANDLE(-1).value, name
             held.append(hand)
 
@@ -32,8 +32,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
     for line in game.stdout:
         if line.startswith("ASKS"):
             what = line.split()[1]
-            folder = next(at for at, _, names in os.walk(home) if "held_ledger.json" in names)
-            if what == "let_go": let_go()
+            folder = next(at for at, _, names in os.walk(home) if "held_shelves.json" in names)
+            if what.startswith("let_go"): let_go()
+            elif what == "hold_new": hold(folder, (".new",), 3)
             else: hold(folder)
             if what == "hold_for_a_moment": threading.Timer(0.25, let_go).start()
             open(os.path.join(folder, what), "w").close()

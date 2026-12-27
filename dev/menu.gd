@@ -59,7 +59,7 @@ func _ready() -> void:
 	_you(24, 56)
 	_places(24, 330)
 	_growths(336, 56)
-	_bench(336, 446)
+	_bench(336, 400)
 	_relics(780, 56)
 	_shed(780, 540)
 	_sheet.add_child(_hint)
@@ -75,9 +75,10 @@ func _you(x: float, y: float) -> void:
 		func(step): invincible = step > 0 and not invincible, func(): return ["Invincible" + (": on" if invincible else ": off"), invincible, true])
 	_add("health_full", Rect2(x, y + 68, 140, 34), "All of your health back.", func(_step): _player().hp = _player().max_hp(), func(): return ["Full health", false, _digs()])
 	_add("health_low", Rect2(x + 148, y + 68, 140, 34), "A tenth of your health left.", func(_step): _player().hp = _player().max_hp() * 0.1, func(): return ["Nearly dead", false, _digs()])
-	_say_at("The mulch tank", Vector2(x, y + 112), 18, ON)
-	_add("tank_full", Rect2(x, y + 140, 140, 34), "Fill it to the brim, a third of each kind. A full tank smokes and slows you, as always.", func(_step): _fill(["rotten", "bloom", "burrow"]), func(): return ["Fill it", false, _digs()])
-	_add("tank_empty", Rect2(x + 148, y + 140, 140, 34), "Nothing left in it.", func(_step): _fill([]), func(): return ["Empty it", false, _digs()])
+	_say_at("The two tanks", Vector2(x, y + 112), 18, ON)
+	_add("tank_full", Rect2(x, y + 140, 91, 34), "Mulch to the brim, a third of each kind. A full jar smokes and slows you, as always.", func(_step): _fill(["rotten", "bloom", "burrow"]), func(): return ["Fill the jar", false, _digs()])
+	_add("tea_full", Rect2(x + 197, y + 140, 91, 34), "Compost tea to the brim. That is what you spray.", func(_step): _player().tea = _player().tea_max(), func(): return ["Fill the tea", false, _digs() and _player().worn.cost > 0.0])
+	_add("tank_empty", Rect2(x + 98.5, y + 140, 91, 34), "Nothing left in it. The tea stays.", func(_step): _fill([]), func(): return ["Empty it", false, _digs()])
 	var at := x
 	for family: String in Content.FAMILY_COLORS:
 		_add("tank_" + family, Rect2(at, y + 180, 91, 34), "Fill it with nothing but this. What you compost decides what grows.", func(_step): _fill([family]), func(): return [family.capitalize(), false, _digs()], Content.FAMILY_COLORS[family])
@@ -105,10 +106,10 @@ func _growths(x: float, y: float) -> void:
 	var i := 0
 	for id: String in Content.MUTATIONS:
 		var info: Dictionary = Content.MUTATIONS[id]
-		_add("growth_" + id, Rect2(x + i % 2 * 212, y + 34 + i / 2 * 38, 206, 34), info.text, func(step): _grow(id, wrapi(_player().tier(id) + step, 0, 4)),
+		_add("growth_" + id, Rect2(x + i % 3 * 142, y + 34 + i / 3 * 38, 138, 34), info.text, func(step): _grow(id, wrapi(_player().tier(id) + step, 0, 4)),
 			func(): return [info.name + (TIERS[_player().tier(id)] if _digs() else ""), _digs() and _player().grew(id), _digs()], Content.FAMILY_COLORS[info.family], func(): return info.more[_player().tier(id) - 2] if _digs() and _player().tier(id) > 1 else info.text)
 		i += 1
-	_say_at("Pairs that work together switch themselves on.", Vector2(x, y + 268), 15, PLAIN)
+	_say_at("Pairs that work together switch themselves on.", Vector2(x, y + 342), 15, PLAIN)
 
 
 func _bench(x: float, y: float) -> void:
@@ -117,7 +118,7 @@ func _bench(x: float, y: float) -> void:
 	var i := 0
 	for id: String in Progress.UPGRADES:
 		var info: Dictionary = Progress.UPGRADES[id]
-		_add("bench_" + id, Rect2(x + i % 2 * 212, y + 34 + i / 2 * 38, 206, 34), info.text + (". From the next grave on." if id in ["map", "keepsake"] else ""),
+		_add("bench_" + id, Rect2(x + i % 3 * 142, y + 34 + i / 3 * 38, 138, 34), info.text + (". From the next grave on." if id in ["map", "keepsake", "fussy"] else ""),
 			func(step): _run().progress.bought[id] = wrapi(_run().progress.level(id) + step, 0, info.levels + 1),
 			func(): return ["%s  %d/%d" % [info.name, _run().progress.level(id) if _digs() else 0, info.levels], _digs() and _run().progress.level(id) > 0, _digs()])
 		i += 1
@@ -145,10 +146,10 @@ func _relics(x: float, y: float) -> void:
 		var info: Dictionary = Content.RELICS.get(id, Content.CURSED.get(id))
 		var cursed := Content.CURSED.has(id)
 		if i == Content.RELICS.size():
-			_say_at("Cursed relics", Vector2(x, y + 34 + (i + 1) / 2 * 38 + 6), 18, ON)
-			i += i % 2
+			_say_at("Cursed relics", Vector2(x, y + 34 + ceili(i / 3.0) * 38 + 6), 18, ON)
+			i = ceili(i / 3.0) * 3
 			y += 34
-		_add("relic_" + id, Rect2(x + i % 2 * 238, y + 34 + i / 2 * 38, 232, 34), info.text, func(step): _hold(id, step > 0 and id not in _player().relics),
+		_add("relic_" + id, Rect2(x + i % 3 * 159, y + 34 + i / 3 * 38, 153, 34), info.text, func(step): _hold(id, step > 0 and id not in _player().relics),
 			func(): return [info.name, _digs() and id in _player().relics, _digs()], CURSED if cursed else PLAIN)
 		i += 1
 

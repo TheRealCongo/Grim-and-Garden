@@ -452,6 +452,89 @@ func blocks_mixed(blocks: int) -> void:
 			OS.delay_msec(1)
 
 
+## A stand-in for him with nothing but a tank on his back.
+class Brewer:
+	extends Node2D
+	var tea := 2.0
+	var brewing := false
+	var lying := false
+	func tea_max() -> float:
+		return 4.0
+
+
+## It drips into the tank while he brews, unevenly, and is heard to get full once.
+func tank() -> void:
+	await quiet()
+	var hub: Node = Sound._hub
+	var kept: Dictionary = hub._states
+	hub._states = {}
+	var him := Brewer.new()
+	var drops: Array[float] = []
+	var pitches: Array[float] = []
+	var full := [0]
+	var lives := func(seconds: float) -> void:
+		for i in roundi(seconds / 0.02):
+			hub._drip(him)
+			for wish in Sound._wanted:
+				if wish.id == "tea_drips":
+					drops.append(Sound.clock)
+					pitches.append(wish.pitch)
+				elif wish.id == "tea_full":
+					full[0] += 1
+			Sound._wanted.clear()
+			hub._process(0.02)
+	var nobody := Node2D.new()
+	hub._drip(nobody)
+	check(Sound._wanted.is_empty(), "somebody without a tank makes no sound")
+	nobody.free()
+	him.lying = true
+	lives.call(5.0)
+	check(drops.is_empty() and full[0] == 0, "no brewing, no drops: %d" % drops.size())
+	him.brewing = true
+	var began: float = Sound.clock
+	lives.call(120.0)
+	var gaps := range(1, drops.size()).map(func(i): return drops[i] - drops[i - 1])
+	check(drops[0] - began >= 0.19 and drops[0] - began <= 0.43, "the first drop falls after 0.2 to 0.4 s: %.2f" % (drops[0] - began))
+	check(gaps.min() >= 0.44 and gaps.max() <= 1.13, "then every 0.45 to 1.1 s: %.2f to %.2f" % [gaps.min(), gaps.max()])
+	var beat := range(1, gaps.size()).filter(func(i): return absf(gaps[i] - gaps[i - 1]) < 0.03).size()
+	check(beat < gaps.size() / 4 and gaps.max() - gaps.min() > 0.5, "and never to a beat: %d of %d as long as the one before" % [beat, gaps.size()])
+	him.tea = 0.0
+	lives.call(3.0)
+	var low: float = pitches[-1]
+	him.tea = 3.9
+	lives.call(3.0)
+	check(absf(low - 0.94) < 0.01 and pitches[-1] > 1.09 and pitches[-1] <= 1.1, "higher as it fills: %.2f to %.2f" % [low, pitches[-1]])
+	him.tea = 4.0
+	him.brewing = false
+	drops.clear()
+	lives.call(5.0)
+	check(full[0] == 1 and drops.is_empty(), "full once, and it drips no more: %d, %d" % [full[0], drops.size()])
+	him.tea = 3.8
+	lives.call(0.1)
+	him.tea = 4.0
+	lives.call(0.1)
+	check(full[0] == 1, "a trickle does not count")
+	him.tea = 3.0
+	lives.call(0.1)
+	him.tea = 4.0
+	lives.call(0.1)
+	check(full[0] == 2, "a quarter of it does")
+	him.tea = 1.0
+	him.lying = false
+	lives.call(0.1)
+	him.tea = 4.0
+	lives.call(0.1)
+	him.lying = true
+	lives.call(0.1)
+	check(full[0] == 2, "filled on his feet it is silent, also when he lies down afterwards")
+	hub._states = {}
+	lives.call(1.0)
+	check(full[0] == 2, "a full tank he brings into a new world is no news")
+	him.free()
+	hub._states = kept
+	await quiet()
+
+
 ## Stands in for whoever writes the scene: all that the sounds want to know of it.
 class Visit:
 	extends RefCounted
@@ -637,6 +720,7 @@ func _run() -> void:
 	var wheeze: Dictionary = Sound.list.wheeze
 	check(wheeze.seconds > 0.45 + 0.2 and wheeze.seconds < 0.45 * wheeze.max_at_once and wheeze.takes.size() > 4, "Old Wheezer's next breath begins before the last one is over, and cuts none short")
 	await mold()
+	await tank()
 	var ticks := range(4).map(func(_i): return Sound._hub._choose("clock_tick", Sound.list.clock_tick))
 	check(ticks == [0, 1, 0, 1], "tick and tock take turns %s" % str(ticks))
 
@@ -742,6 +826,7 @@ func _run() -> void:
 		check(Sound._last_time.keys().any(func(id): return id.begins_with("step_")), "footsteps in world %d" % (strata + 1))
 		if strata == 2:
 			check(Sound._last_time.has("drum_beat"), "the drill drum beats")
+		world.player.lying = false  # the bot may have lain down by itself
 		expect("what follow() hears in world %d" % (strata + 1), world, [
 			[func(): world.player.lying = true, "play_dead"], [func(): world.player.lying = false, "get_up"], [func(): world.player.bloated = true, "satchel_full"],
 			[func(): world.player.dash_left = 0.1, "dash"], [func(): world.player.mutations.append("claw"), "sprout"], [func(): world.seals += 1, "wax_seal"],

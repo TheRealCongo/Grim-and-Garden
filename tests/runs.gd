@@ -34,6 +34,9 @@ func _run() -> void:
 	await physics_frame
 	spend(world.progress, int(job.bench))
 	Bot.shed(world, job.get("tools", []))
+	for word: String in job.get("tools", []):  # "brew5": that ware at that level, on top of the seeds
+		if world.progress.UPGRADES.has(word.rstrip("0123456789")):
+			world.progress.bought[word.rstrip("0123456789")] = int(word)
 	world.progress.strata = 0
 	world.start(int(job.seed) * 10)
 	var worlds := []
@@ -126,7 +129,7 @@ static func spend(progress: RefCounted, seeds: int) -> void:
 	progress.bought = {}
 	progress.seeds = seeds
 	while true:
-		var options: Array = progress.UPGRADES.keys().filter(func(id): return progress.price(id) > 0)
+		var options: Array = progress.UPGRADES.keys().slice(0, 8).filter(func(id): return progress.price(id) > 0)  # those of 1.2: the bot cannot make use of all the later ones
 		var spent := func(id: String) -> int: return progress.UPGRADES[id].prices.slice(0, progress.level(id) + 1).reduce(func(sum, cost): return sum + cost, 0)
 		options.sort_custom(func(a, b): return spent.call(a) < spent.call(b))
 		if options.is_empty() or not progress.buy(options[0]):

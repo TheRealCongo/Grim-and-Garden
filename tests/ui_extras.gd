@@ -5,6 +5,10 @@ extends "res://tests/ui_shots.gd"
 
 const Progress := preload("res://progress.gd")
 const Difficulty := preload("res://ui/difficulty.gd")
+const SeedCard := preload("res://ui/seed_card.gd")
+const Seeds := preload("res://seeds.gd")
+const Writing := preload("res://ui/writing.gd")
+const Letters := preload("res://ui/letters.gd")
 const LedgerBook := preload("res://ui/ledger_book.gd")
 const Wardrobe := preload("res://ui/wardrobe.gd")
 const Credits := preload("res://ui/credits.gd")
@@ -15,6 +19,7 @@ const GrowthCard := preload("res://ui/growth_card.gd")
 const HowTo := preload("res://ui/how_to.gd")
 const Keys := preload("res://keys.gd")
 const Outfit := preload("res://ui/outfit.gd")
+const Model := preload("res://world3d/model.gd")
 const Pages := preload("res://pages.gd")
 const Greenhouse := preload("res://ui/greenhouse.gd")
 const Shed := preload("res://ui/shed.gd")
@@ -43,7 +48,7 @@ func _run() -> void:
 	Ledger.open(MY_LEDGER)
 	Ledger.name_him("")  # or the title would ask first
 	_counts()
-	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "fights", "own_dig", "wardrobe", "bench", "shed", "shed_after", "tools", "difficulty", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits"]):
+	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "fights", "grown", "own_dig", "wardrobe", "bench", "bench_wall", "tanks", "shed", "shed_after", "tools", "difficulty", "enter_seed", "wares_below", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits", "letters"]):
 		await call("_" + part)
 	for path: String in [MY_NORMAL, MY_HARDCORE, MY_LEDGER]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -971,7 +976,7 @@ func _fights() -> void:
 			check(book.first == many - book.LINES - 1, "up goes back to the later ones (%d)" % book.first)
 		await key(KEY_RIGHT)
 		await wait(0.6)
-		check(book.spread == book.LAST, "right still turns the page")
+		check(book.spread == book.FIGHTS + 1, "right still turns the page")
 		book.queue_free()
 		await wait(0.1)
 	# Whoever was beaten before there was a diary is no stranger.
@@ -997,6 +1002,45 @@ func _fights() -> void:
 	Fights.path = before
 	Fights._known = null
 	Fights._late.clear()
+
+
+## Everything that can grow on him or hang on his belt is in the book, and what is written about it fits on the page.
+func _grown() -> void:
+	for id in ["claw", "lullaby"]:
+		Ledger._counts["grew_" + id] = 3.0
+	Ledger._counts.took_bell = 1.0
+	var book: Control = await show_alone(LedgerBook.new())
+	book.turn(book.GROWN)
+	await wait(0.6)
+	check(book.things.size() == Content.MUTATIONS.size() + Content.RELICS.size() + Content.CURSED.size(), "all of them are there")
+	var boxes: Array = book.things.values()
+	check(range(boxes.size()).all(func(i): return range(i).all(func(j): return not boxes[i].grow(-1).intersects(boxes[j]))), "and none on top of another")
+	check(boxes.all(func(box): return box.position.y >= 84 and box.end.y < 296), "all above the writing")
+	await picture("x_grown_1")
+	await key(KEY_DOWN)
+	check(book.chosen[0] == book.things.keys()[1], "down goes to the next")
+	for id: String in ["lullaby", "bell", "candle"]:
+		await point(book.LEFT + book.things[id].get_center())
+		check(id in book.chosen and book._last_chosen == id, "the mouse points at " + id)
+		await wait(0.1)
+		await picture("x_grown_" + id)
+	var low := {}
+	for id: String in Content.MUTATIONS:
+		var y := 390.0
+		for tier in [1, 2, 3]:
+			var text := Content.does(id, tier) + "."
+			y += Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, book.WIDE - 34.0, 18).y + 6.0
+		if y > 590.0:  # the last line stands 31 above this
+			low[id] = y
+	check(low.is_empty(), "the writing ends on the page: %s" % low)
+	while book._last_chosen != book.things.keys()[-1]:
+		await key(KEY_DOWN)
+	await key(KEY_DOWN)
+	check(book._last_chosen == "candle" and focus() != null, "nothing comes after the last one")
+	await pad(JOY_BUTTON_DPAD_RIGHT)
+	await wait(0.6)
+	check(book.spread == book.LAST, "right still turns the page")
+	book.queue_free()
 
 
 ## A torn page as it lies in each kind of hidden place, and what is said when it is picked up on foot.
@@ -1241,6 +1285,267 @@ func _bench() -> void:
 	check(dug[0] == 1, "and the key digs at once")
 	bench.queue_free()
 	await wait(0.1)
+
+
+## The same letters on every PC: both fonts come with the game and know every letter it writes.
+func _letters() -> void:
+	for font: Font in [Ink.plain, Ink.tall]:
+		check(font is FontFile and font.allow_system_fallback == (font == Ink.plain) and font.fallbacks.is_empty(), "%s comes with the game; only the hand asks the PC, for letters it has not got" % font.resource_path)
+		for letter in range(32, 127):
+			check(font.has_char(letter), "%s has '%s'" % [font.resource_path, char(letter)])
+	var strange := {}
+	for folder in ["res://", "res://ui/"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() in ["gd", "json"]:
+				for letter in FileAccess.get_file_as_string(folder + file):
+					if letter.unicode_at(0) > 126 and not Ink.plain.has_char(letter.unicode_at(0)):
+						strange[letter] = file
+	check(strange.is_empty(), "no letter in any text that the hand cannot write, so nothing of ours is ever borrowed %s" % strange)
+	for letter in "ÀÉÑÖØßçîłŃŘŠšŽž":
+		check(Writing.can_write(letter), "a name may have %s in it" % letter)
+	for line: String in Epitaphs.KILLERS.wasp + [Epitaphs.GAVE_UP] + Epitaphs.ALWAYS:
+		for size in range(20, 45):
+			var broken := Ink.broken(line, 216, size, Ink.tall)
+			check(broken.replace("\n", " ") == line and Array(broken.split("\n")).all(func(part): return Ink.width(part, size, Ink.tall) <= 216.0 or not " " in part), "'%s' keeps every letter in %d" % [line, size])
+	await wait(0.0)
+
+
+## The wall of the bench slides: by wheel, by its bar, by the paper that says there is more, and to whatever is chosen.
+func _bench_wall() -> void:
+	for after: bool in [false, true]:
+		var progress := new_progress()
+		progress.seeds = 200
+		progress.keys.assign(["duke"])
+		var bench := Bench.new(progress, "Last grave: 4:12, 1 seal, 14 seeds" if after else "")
+		root.add_child(bench)
+		await wait(0.6)
+		var name := "after a run: " if after else ""
+		var whole := func(ware: Control) -> bool:  # the thing, its label and its price
+			var y: float = ware.global_position.y
+			return y + 33.0 >= 88.0 and y + 226.0 <= 562.0
+		check(bench.wares.size() == progress.UPGRADES.size() and bench.way == 0.0 and whole.call(bench.wares[0]) and whole.call(bench.wares[7]) and not whole.call(bench.wares[8]), name + "two shelves are in sight, the third is not")
+		check(range(14).all(func(i): return range(i).all(func(j): return not Rect2(bench.wares[i].position + Vector2(0, 162), Vector2(204, 64)).intersects(Rect2(bench.wares[j].position + Vector2(0, 162), Vector2(204, 64))))), name + "no label on another one")
+		await picture("x_wall_top_%d" % int(after))
+		var turn := func(to: int) -> void:
+			var event := InputEventMouseButton.new()
+			event.button_index = to
+			event.position = root.get_final_transform() * Vector2(440, 300)
+			event.global_position = event.position
+			await press(event)
+			await wait(0.6)
+		var chosen := focus()
+		for i in 6:
+			await turn.call(MOUSE_BUTTON_WHEEL_DOWN)
+		check(bench.way == bench.deepest() and range(8, 14).all(func(i): return whole.call(bench.wares[i])), name + "six turns of the wheel show the two lowest shelves")
+		check(focus() == chosen, name + "and choose nothing")
+		await picture("x_wall_low_%d" % int(after))
+		await turn.call(MOUSE_BUTTON_WHEEL_DOWN)
+		check(bench.way == bench.deepest(), name + "it goes no further")
+		for i in 7:
+			await turn.call(MOUSE_BUTTON_WHEEL_UP)
+		check(bench.way == 0.0, name + "and all the way back")
+		# the bar
+		var rail: Rect2 = Bench.RAIL
+		await _pull(Vector2(rail.get_center().x, rail.position.y + 60), Vector2(rail.get_center().x, rail.position.y + 60 + (rail.size.y - bench._grip().size.y) / 2.0))
+		check(absf(bench.way - bench.deepest() / 2.0) < 3.0, name + "the bar, pulled half its way, slides the wall half its way (%.0f)" % bench.way)
+		await _pull(rail.position + bench._grip().get_center(), Vector2(200, 719))
+		check(bench.way == bench.deepest(), name + "the mouse may leave it on the way")
+		await click(rail.position + Vector2(rail.size.x / 2.0, 6))
+		await wait(0.5)
+		check(bench.way == 0.0, name + "a click above its grip slides it up")
+		await click(Bench.MORE.get_center())
+		await wait(0.8)
+		check(bench.way == bench.deepest() and focus() == chosen, name + "the paper below leads down")
+		# choosing: every one of them, there and back, with the keys and with the pad
+		await key(KEY_D)
+		await key(KEY_A)
+		await wait(0.6)
+		check(focus() == bench.wares[0] and bench.way == 0.0, name + "what is chosen comes into sight")
+		var lost := []
+		var road := [KEY_D, KEY_D, KEY_D, KEY_S, KEY_A, KEY_A, KEY_A, KEY_S, KEY_D, KEY_D, KEY_D, KEY_W, KEY_W, KEY_S, KEY_S, KEY_S, KEY_S, KEY_A, KEY_W, KEY_W]
+		var stops := [1, 2, 3, 7, 6, 5, 4, 8, 9, 10, 11, 7, 3, 7, 11, 13, 13, 12, 8, 4]
+		for i in road.size():
+			await key(road[i])
+			await wait(0.6)
+			if focus() != bench.wares[stops[i]] or not whole.call(focus()):
+				lost.append([i, focus()])
+		check(lost.is_empty(), name + "the keys walk all shelves and never lose the chosen one %s" % [lost])
+		lost.clear()
+		var pads := {KEY_D: JOY_BUTTON_DPAD_RIGHT, KEY_A: JOY_BUTTON_DPAD_LEFT, KEY_S: JOY_BUTTON_DPAD_DOWN, KEY_W: JOY_BUTTON_DPAD_UP}
+		bench.wares[0].grab_focus()
+		for i in road.size():
+			await pad(pads[road[i]])
+			await wait(0.6)
+			if focus() != bench.wares[stops[i]] or not whole.call(focus()):
+				lost.append([i, focus()])
+		check(lost.is_empty(), name + "nor does the pad %s" % [lost])
+		await wait(0.3)
+		await picture("x_wall_pad_%d" % int(after))
+		# off to the side and back to where one was
+		for i in 4:
+			var last: Control = bench.wares[mini(i * 4 + 3, 13)]
+			last.grab_focus()
+			await wait(0.5)
+			await pad(JOY_BUTTON_DPAD_RIGHT)
+			var beside := focus()
+			check(beside not in bench.wares and beside != null, name + "right of shelf %d is the side" % (i + 1))
+			for k in 3:  # the way down has other graves on its left first
+				if focus() == beside:
+					await pad(JOY_BUTTON_DPAD_LEFT)
+			check(focus() == last, name + "and left of that the same ware")
+		# buying below
+		await turn.call(MOUSE_BUTTON_WHEEL_UP)
+		bench.wares[9].grab_focus()
+		await wait(0.6)
+		for i in 6:
+			await turn.call(MOUSE_BUTTON_WHEEL_UP)
+		check(bench.way == 0.0 and focus() == bench.wares[9], name + "the wheel may leave the chosen one behind")
+		await key(KEY_F)
+		await wait(0.18)
+		await picture("x_wall_bought_%d" % int(after))
+		await wait(0.6)
+		check(progress.level("flask") == 1 and whole.call(bench.wares[9]), name + "to buy it brings it back into sight")
+		await click(bench.wares[10].global_position + Vector2(100, 100))
+		check(focus() == bench.wares[10] and progress.level("fall") == 0, name + "the first click picks")
+		await click(bench.wares[10].global_position + Vector2(100, 100))
+		check(progress.level("fall") == 1, name + "the second buys")
+		for id: String in ["brew", "tank"]:
+			bench.wares[progress.UPGRADES.keys().find(id)].grab_focus()
+			await wait(0.6)
+			for level in progress.UPGRADES[id].levels:
+				if not after:
+					await picture("x_wall_%s_%d" % [id, level])
+				progress.seeds = 100
+				await key(KEY_F)
+				await wait(0.2)
+				check(progress.level(id) == level + 1, name + "%s, level %d can be bought" % [id, level + 1])
+			await wait(2.8)
+			if not after:
+				await picture("x_wall_%s_full" % id)
+		await click(bench.wares[8].global_position + Vector2(100, 210))
+		check(focus() == bench.wares[8], name + "a click on a price means the ware above it, not the one below")
+		bench.queue_free()
+		await wait(0.1)
+	# what can be paid first lies on the lowest shelf
+	var rich := new_progress()
+	for id: String in rich.UPGRADES:
+		if id != "fussy":
+			rich.bought[id] = rich.UPGRADES[id].levels
+	rich.seeds = 20
+	var low := Bench.new(rich)
+	root.add_child(low)
+	await wait(0.1)
+	check(focus() == low.wares[11] and low.way > 0.0, "it opens where there is something to buy")
+	low.queue_free()
+	await wait(0.1)
+
+
+## The two tanks: how full they are, with 4, 5 and 6 seconds, dry, while he brews, with Old Wheezer, and what stands beside them at its longest.
+func _tanks() -> void:
+	var world := await dig_in("medium")
+	var player = world.player
+	var hud: Control = world.get_node("HudLayer/Hud")
+	for enemy in world.enemies:
+		enemy.position = Vector2(-9000, -9000)
+	world.time = 60.0
+	player.pack = {"rotten": 31.0, "bloom": 20.0, "burrow": 13.0}
+	for tank in 3:
+		if tank > 0:
+			world.progress.bought.tank = tank
+		player.tea = [2.0, 5.0, 0.7][tank]
+		await wait(0.3)
+		check(player.tea_max() == 4.0 + tank, "the tank holds %d seconds" % (4 + tank))
+		await picture("tanks_%d" % (4 + tank))
+	player.pack = {"rotten": 40.0, "bloom": 40.0, "burrow": 20.0}
+	await wait(0.3)
+	check(player.bloated and "Spray" not in hud._overfull(), "overfull: only lying down helps")
+	await picture("tanks_overfull")
+	for level in 6:
+		world.progress.bought.brew = level
+		var says := Bench.total("brew", level)
+		check(absf(player.tea_from(100.0) - float(says)) < 0.051 and (level == 0 or says.trim_suffix(" s") + " second" in world.progress.UPGRADES.brew.steps[level - 1]), "the bench is right about the brew at level %d: %s" % [level, says])
+	world.progress.bought.erase("brew")
+	# Dry: the tip comes, he lies down, and it never comes again.
+	player.tea = 0.0
+	player.pack = {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
+	player.hp = player.max_hp()
+	await wait(1.6)
+	check(hud._lesson == "dry", "no more tea: what to do about it (%s)" % hud._lesson)
+	await picture("tanks_dry")
+	player.pack.bloom = 90.0
+	Input.action_press("play_dead")
+	await wait(1.6)
+	check(player.brewing and player.tea > 0.2 and player.hp == player.max_hp(), "lying down makes tea, with full health too (%.2f)" % player.tea)
+	await picture("tanks_brewing")
+	Input.action_release("play_dead")
+	await wait(0.6)
+	player.tea = 0.0
+	player.choices.clear()
+	await wait(2.5)
+	check(hud._lesson != "dry", "whoever has done it once knows it")
+	Ledger._counts.erase("refilled")
+	# Everything at its longest.
+	world.progress.bought = {"coat": 3, "satchel": 2, "tank": 2, "crust": 3}
+	player.crust = 35.0
+	player.mutations.assign(["mold", "claw", "roots", "worm", "paws", "sap", "festering", "boiling"])
+	for id: String in player.mutations:
+		player.tiers[id] = 3
+	player.relics.assign(["pack", "jar_lid", "nail", "gourd"])
+	player.hp = player.max_hp()
+	player.tea = 6.0
+	player.pack = {"rotten": 80.0, "bloom": 60.0, "burrow": 40.0}
+	player.bloated = true
+	var longest := ""
+	for strata: Dictionary in Content.STRATA:
+		for place: Dictionary in strata.places.values():
+			longest = place.name if place.name.length() > longest.length() else longest
+	world.banner = longest
+	world.banner_tip = "Win 3 of its 5 wax seals to open the Count's court. Mulch left lying gets up."
+	world.banner_left = 3.0
+	await wait(0.4)
+	check(Ink.width("%d / %d +%d" % [player.hp, player.max_hp(), player.crust], 29) < 224.0 and player.crust == 35.0, "the longest health and crust fit into the coffin (%d +35)" % player.max_hp())
+	await picture("tanks_longest")
+	world.banner_left = 0.0
+	world.caption = {"who": "The Count", "text": "I buried you. I was quite thorough. And then I had the gravel raked again.", "left": world.CAPTION_TIME}
+	await wait(0.6)
+	check(hud._room_above().y <= hud.size.x - 262.0, "what is said above keeps clear of the map")
+	check(hud.HEALTH.x + 266.0 * hud.HEALTH_SIZE < hud.MoldSaves.ROW.x - 12.0 and hud._things_from() >= hud.MoldSaves.ROW.x + 3 * hud.MoldSaves.APART - 12.0, "three tufts have their room between the health and the growths")
+	check(hud._belt_end() < hud.size.x - 60.0, "the longest belt ends on the screen (%.0f)" % hud._belt_end())
+	await picture("tanks_caption")
+	world.caption = {}
+	# Old Wheezer: his horn in place of the tank.
+	player.mutations.assign(["claw"])
+	player.tiers.clear()
+	player.relics.clear()
+	player.bloated = false
+	player.pack = {"rotten": 20.0, "bloom": 10.0, "burrow": 0.0}
+	world.progress.tools = {"wheezer": 2}
+	player.equip("shovel", "wheezer")
+	world.view.dress()
+	player.tea = 0.0
+	await wait(1.6)
+	check(hud._lesson != "dry", "nobody tells Old Wheezer about tea")
+	await picture("tanks_horn_empty")
+	for load: Array in [["thorn"], ["bloom"], ["turnip"], ["spore", "rotten"], ["wasp", "private"], ["heapling", "briarling"]]:
+		player.loads.assign(load)
+		await wait(0.2)
+		await picture("tanks_horn_" + "_".join(load))
+	Input.action_release("play_dead")
+	paused = false
+	world.free()
+
+
+func _pull(from: Vector2, to: Vector2) -> void:
+	for i in 12:
+		var event: InputEventMouse = InputEventMouseButton.new() if i in [0, 11] else InputEventMouseMotion.new()
+		event.position = from.lerp(to, clampf((i - 1) / 9.0, 0.0, 1.0))
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if i < 11 else 0
+		if event is InputEventMouseButton:
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = i == 0
+		root.push_input(event, true)  # these places are the picture's own, whatever size the window has
+		await wait(0.03)
+	await wait(0.3)
 
 
 ## The tool shed: looked at, bought in and chosen from, by mouse, keys and pad.
@@ -1522,6 +1827,190 @@ func _difficulty() -> void:
 	current_scene.free()
 
 
+## What the four wares of 1.3 show in a grave: the crust beside the health, the flask with its button, and the plank that sends growths back.
+func _wares_below() -> void:
+	var world := await dig_in("medium")
+	var player = world.player
+	var hud: Control = world.get_node("HudLayer/Hud")
+	for enemy in world.enemies:
+		enemy.position = Vector2(-9000, -9000)
+	var asks: int = hud._drawn[3].size()
+	world.progress.bought.merge({"crust": 2, "flask": 3, "fall": 1, "fussy": 2}, true)
+	player.crust = 18.0
+	player.flask = 2
+	player.mutations.assign(["claw", "lullaby"])
+	player.relics.assign(["nail", "gourd"])
+	await wait(0.5)
+	await picture("x_below_hud")
+	player.flask = 0
+	player.crust = 0.0
+	await wait(0.2)
+	await picture("x_below_empty")
+	check(hud._drawn[3].size() == asks and 0 in hud._drawn[3].slice(-3), "the list notices an empty flask")
+	player.refusals = 2
+	player._sprout()
+	var first: Array = player.choices.duplicate()
+	await wait(1.2)
+	var screen = hud.screen
+	check(screen is Sprouting and screen.back != null, "somebody fussy may send them back")
+	await picture("x_fussy")
+	await key(KEY_S)
+	await key(KEY_D)
+	check(focus() == screen.back, "down and right leads there")
+	await wait(0.2)
+	await picture("x_fussy_chosen")
+	await key(KEY_ENTER)
+	await wait(1.2)
+	check(hud.screen is Sprouting and hud.screen != screen and hud.screen.cards.map(func(card): return card.id) == player.choices and paused and player.refusals == 1, "and there are three others")
+	check(player.choices.all(func(id): return id not in first), "none of the old ones among them")
+	await picture("x_fussy_again")
+	await click(middle(hud.screen.back))
+	await wait(1.2)
+	check(player.refusals == 0 and hud.screen.back == null, "until there is no more to send back")
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	check(focus() == hud.screen.leave, "then it is as it always was")
+	await pad(JOY_BUTTON_A)
+	await wait(1.2)
+	check(hud.screen == null and not paused, "and the world goes on")
+	await key(KEY_ESCAPE)
+	await wait(0.2)
+	await click(middle(hud.screen.planks.carry))
+	for id: String in ["volunteers", "spare_coat", "fall"]:
+		var cell: Control = hud.screen.cells.filter(func(one): return one.id == id)[0]
+		await point(middle(cell))
+		check(focus() == cell, "the mouse reads " + id)
+		await wait(0.2)
+		await picture("x_carry_" + id)
+	var boxes: Array = hud.screen.cells.map(func(cell): return cell.get_rect().grow(-1))
+	check(range(boxes.size()).all(func(i): return range(i).all(func(j): return not boxes[i].intersects(boxes[j]))) and boxes.all(func(box): return box.end.y < 458), "every one has its own place in the table")
+	hud.screen.turn_to("controls")
+	await wait(0.2)
+	await picture("x_controls")
+	paused = false
+	world.free()
+
+
+## Letters and digits as they are typed on a keyboard.
+func type_in(text: String) -> void:
+	for letter in text:
+		var event := pressed_key(OS.find_keycode_from_string(letter.to_upper()))
+		event.unicode = letter.unicode_at(0)
+		await press(event)
+
+
+func _asked(title: Control) -> Difficulty:
+	return title.get_children().filter(func(child): return child is Difficulty)[0]
+
+
+## Locked until the Count is beaten; then a number typed in is the land of the next grave, and of no other.
+func _enter_seed() -> void:
+	var had: float = Ledger._counts.get("beat_count", 0.0)
+	Ledger._counts.erase("beat_count")
+	var title := _open_title(new_progress())
+	await wait(0.8)
+	await key(KEY_ENTER)
+	await wait(0.4)
+	var asked := _asked(title)
+	await key(KEY_S)
+	check(focus() == asked.seed_tag, "below the graves is the seed")
+	await wait(0.4)
+	await picture("x_seed_locked")
+	await key(KEY_ENTER)
+	check(asked.get_child(-1).get_script() != SeedCard and Seeds.next == "", "and it is locked before the Count is beaten")
+	await key(KEY_S)
+	check(focus() == asked.back, "then the way back")
+	await key(KEY_S)
+	check(focus() == asked.stones.hardcore, "then a grave again")
+	Ledger._counts.beat_count = 1.0
+	await key(KEY_S)
+	await wait(0.4)
+	await picture("x_seed_open")
+	await key(KEY_ENTER)
+	await wait(0.3)
+	var card: Control = asked.get_child(-1)
+	check(card.get_script() == SeedCard and focus() == card.field, "once he is, it asks for a seed")
+	await picture("x_seed_card")
+	await key(KEY_ENTER)
+	check(is_instance_valid(card) and Seeds.next == "", "nothing is no seed")
+	await type_in("k7-qf 2m")
+	check(card.field.text == "K7QF2M", "capitals and digits, and nothing else: " + card.field.text)
+	await wait(0.3)
+	await picture("x_seed_typed")
+	check(asked.is_inside_tree() and title.screen == null, "and the letters do nothing else")
+	await key(KEY_ENTER)
+	await wait(0.3)
+	check(Seeds.next == "K7QF2M" and focus() == asked.seed_tag and asked.seed_tag.label == "Seed K7QF2M", "Enter takes it, and the label says so: " + asked.seed_tag.label)
+	await picture("x_seed_chosen")
+	await key(KEY_ESCAPE)
+	await wait(0.2)
+	check(Seeds.next == "" and focus() == title.planks.dig, "whoever goes back has chosen nothing")
+	await key(KEY_ENTER)  # now with a controller
+	await wait(0.4)
+	asked = _asked(title)
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	await wait(0.2)
+	card = asked.get_child(-1)
+	await pad(JOY_BUTTON_A)
+	await wait(0.2)
+	var board: Control = card.get_child(-1)
+	check(board is Letters and focus() == board, "a controller gets a board")
+	for button: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_A, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_A, JOY_BUTTON_A, JOY_BUTTON_X]:
+		await pad(button)
+	check(card.field.text == "BL", "it writes, goes round and takes back: " + card.field.text)
+	await wait(0.2)
+	await picture("x_seed_pad")
+	await pad(JOY_BUTTON_DPAD_UP)
+	await pad(JOY_BUTTON_A)
+	await wait(0.1)
+	check(not is_instance_valid(board) and focus() == card.field, "Done puts it away")
+	await pad(JOY_BUTTON_DPAD_DOWN)
+	await pad(JOY_BUTTON_A)
+	await wait(0.2)
+	check(Seeds.next == "BL" and asked.seed_tag.label == "Seed BL", "and a controller gets its seed: " + asked.seed_tag.label)
+	await click(middle(asked.seed_tag))  # and with the mouse
+	await wait(0.2)
+	card = asked.get_child(-1)
+	check(card.get_script() == SeedCard and card.field.text == "BL", "it can be changed")
+	await click(middle(card.any))
+	await wait(0.2)
+	check(Seeds.next == "" and asked.seed_tag.label == "Enter Seed", "or left to chance again")
+	await click(middle(asked.seed_tag))
+	await wait(0.2)
+	card = asked.get_child(-1)
+	await type_in("mildred1888w")
+	await click(middle(card.use))
+	await wait(0.2)
+	await click(middle(asked.stones.easy) + Vector2(0, 60))
+	await until(func(): return current_scene != null and current_scene.name == "World", 10.0)
+	await wait(0.5)
+	var world: Node2D = current_scene
+	check(world.seed_text == "MILDRED1888W" and Seeds.next == "", "the run is dug from it: " + world.seed_text)
+	var tiles := var_to_bytes(world.level.tiles)
+	var hud: Control = world.get_node("HudLayer/Hud")
+	await key(KEY_ESCAPE)
+	await wait(0.3)
+	check(hud.screen.below == "Seed MILDRED1888W", "the pause screen says it: " + hud.screen.below)
+	await picture("x_seed_paused")
+	await key(KEY_ESCAPE)
+	world.time_above = 2580.0  # as if there had been worlds above this one
+	world.finish("lost")
+	await until(func(): return hud.screen != null, 12.0)
+	await wait(3.0)
+	check(hud.screen != null and hud.screen.run.facts[-1][1] == "MILDRED1888W", "and so does the paper at the end")
+	check(hud.screen.run.facts[0][1].begins_with("43:") and hud.screen.run.time > 2580.0, "which counts the time of all worlds: " + hud.screen.run.facts[0][1])
+	await picture("x_seed_lost")
+	await key(KEY_R)
+	await until(func(): return hud.screen == null, 10.0)
+	await wait(0.3)
+	check(world.seed_text.length() == 6 and var_to_bytes(world.level.tiles) != tiles, "the next grave is another one")
+	Seeds.next = "MILDRED1888W"
+	world.start()
+	check(world.seed_text == "MILDRED1888W" and var_to_bytes(world.level.tiles) == tiles, "and the same seed digs the same land")
+	world.free()
+	Ledger._counts.beat_count = had
+
+
 ## The cards come up by themselves once, before the very first grave, and are there to be read again after that.
 func _how_to() -> void:
 	var kept := Ledger._counts.duplicate()
@@ -1777,13 +2266,14 @@ func _habits() -> void:
 	check(player.lying and not player.scooping, "until he does something else")
 	await tap.call("play_dead")
 	player.pack.rotten = 12.0
+	player.tea = 0.4
 	await tap.call("spray")
 	check(player.spraying, "so does spraying")
-	await wait(3.0)
-	check(not player.spraying and player.pack_total() <= 0.0, "until the jar is empty")
-	player.pack.rotten = 20.0
+	await wait(1.0)
+	check(not player.spraying and player.tea == 0.0 and player.pack.rotten == 12.0, "until the tank is dry")
+	player.tea = 2.0
 	await wait(0.2)
-	check(not player.spraying, "and a full jar does not start it again")
+	check(not player.spraying, "and fresh tea does not start it again")
 	# clicking away
 	Settings.now.pause_away = true
 	await tap.call("play_dead")
@@ -1816,9 +2306,10 @@ func _presets() -> void:
 	await wait(0.4)
 	var picture_of: Node = world.view.get_children().filter(func(child): return "small" in child and "shown" in child)[0]
 	var paper: CanvasLayer = picture_of.page
-	var small_pages := func() -> bool: return world.view.sheets.undertaker[0].resource_path.begins_with("res://art/small/")
+	var page := func() -> Texture2D: return world.view._sheet("grab_widow")[0]  # a drawing for good, whoever else becomes a model
+	var small_pages := func() -> bool: return page.call().resource_path.begins_with("res://art/small/")
 	check(picture_of.small == null and paper.get_parent() == world and not small_pages.call(), "High is the picture as it always was")
-	var whole: Vector2 = world.view.sheets.undertaker[0].get_size()
+	var whole: Vector2 = page.call().get_size()
 	var hud: Control = world.get_node("HudLayer/Hud")
 	hud._pause()
 	await wait(0.2)
@@ -1829,7 +2320,7 @@ func _presets() -> void:
 		check((picture_of.small == null) == (preset == "high") and paper.is_inside_tree() and (paper.get_parent() == world) == (preset == "high"), preset + " has its own picture, or none")
 		check(picture_of.small == null or absf(picture_of.small.size.x - root.size.x * share) < 2.0, preset + " is as large as it says")
 		check(small_pages.call() == (preset == "low"), preset + " takes the right drawings")
-		check(whole == world.view.sheets.undertaker[0].get_size() or preset == "low", "and they are whole")
+		check(whole == page.call().get_size() or preset == "low", "and they are whole")
 		var lit: int = world.view.glows.filter(func(glow): return glow.enabled).size()
 		await wait(0.3)
 		await picture("x_preset_" + preset)
@@ -1970,7 +2461,8 @@ func _dressed() -> void:
 		art[id] = real.get(id, art.undertaker)
 	view.reset()
 	check(view.outfit == ["undertaker_bare", "wear_coat", "wear_halo", "wear_soup_ladle"] and Outfit.is_sewn(art, "halo"), "with them he is drawn in layers")
-	check(view.sheets.keys().filter(func(id): return id.begins_with("wear_")).size() == 3 and not view.sheets.has("undertaker"), "and only those are loaded")
+	check(view.outfit.all(func(id): return view.sheets.has(id) or Model.has(id)) and not view.sheets.has("undertaker")
+		and view.sheets.keys().all(func(id): return not id.begins_with("wear_") or id in view.outfit), "and only those are loaded")
 	await wait(0.3)
 	Ledger.wearing = {"hat": "nest"}
 	root.remove_child(world)
@@ -2020,7 +2512,7 @@ func _credits() -> void:
 	var whole: float = credits.lasts()
 	check(whole >= 60.0 and whole <= 75.0, "the credits take 60 to 75 seconds (%.1f)" % whole)
 	var people: Array = credits.lines.filter(func(line): return line.has("person"))
-	check(people.size() == 28 and Credits.GROUPS.all(func(group): return not group[1].is_empty()), "28 names in %d groups, none of them empty" % Credits.GROUPS.size())
+	check(people.size() == 30 and Credits.GROUPS.all(func(group): return not group[1].is_empty()), "30 names in %d groups, none of them empty" % Credits.GROUPS.size())
 	var beside: Array = people.filter(func(line): return line.person[3] not in ["", "gerald"])
 	check(beside.filter(func(line): return line.person[3] == "terrys")[0].side == 1, "Big Terry hangs in from the right")
 	var reach := func(line: Dictionary) -> Rect2:
@@ -2045,7 +2537,7 @@ func _credits() -> void:
 		written.append(words)
 	for line: Dictionary in credits.lines:
 		if line.has("head"):
-			var head := Rect2(640.0 - Ink.width(line.head, 60, Ink.tall) / 2.0, line.y - 16.0, Ink.width(line.head, 60, Ink.tall), 62.0)
+			var head := Rect2(640.0 - Ink.width(line.head, Credits.LARGE, Ink.tall) / 2.0, line.y - 16.0, Ink.width(line.head, Credits.LARGE, Ink.tall), 62.0)
 			check(head.size.x < 560.0 and written.all(func(other): return not head.intersects(other)), "%s stands alone" % line.head)
 	check(people[-1].person[3] == "gerald" and people[-1].y + 90.0 < credits.tunnel - 236.0, "Gerald walks below his name, not over it")
 	var steps := range(0, 680).map(func(i): return credits.down((i + 1) * 0.1) - credits.down(i * 0.1))

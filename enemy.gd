@@ -45,6 +45,12 @@ var windup_left := 0.0
 var rush_left := 0.0
 var rush_direction := Vector2.RIGHT
 var recover_left := 0.0
+var sleep_left := 0.0  # the Lullaby Caps have it
+var drowsy := 0.0  # seconds it has stood beside a corpse
+var rested_left := 0.0  # and it cannot sleep again so soon
+var thrown := false  # by a Good Arm, see sprouts.gd: until it lands
+var quills := 0  # stuck in it
+var lured_left := 0.0  # something else has its whole attention, see lure()
 var dazed := false
 var flat := false  # plays dead itself while the Count drinks to the dead
 var under := false  # a mole on its way through the soil
@@ -130,7 +136,10 @@ func _learned() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if world.over != "" or not _tick(delta) or flat:
+	if world.over != "" or not _tick(delta) or flat or thrown:
+		return
+	if sleep_left > 0.0:
+		sleep_left -= delta
 		return
 	delta *= world.tempo()
 	under = stats.has("burrows") and alert and windup_left <= 0.0 and recover_left <= 0.0
@@ -176,7 +185,7 @@ func _physics_process(delta: float) -> void:
 		if world.level.blocked(target, 24.0):
 			target = home
 	_stroll_left -= delta
-	_walk(target, stats.speed * (1.0 if alert else IDLE_SPEED), delta)
+	_walk(target, stats.speed * (1.0 if alert or lured_left > 0.0 else IDLE_SPEED), delta)
 
 
 ## Timers, knockback and poison. False while asleep, dead or interrupted.
@@ -188,6 +197,8 @@ func _tick(delta: float) -> bool:
 	flash_left = maxf(flash_left - delta, 0.0)
 	slow_left = maxf(slow_left - delta, 0.0)
 	dug_left = maxf(dug_left - delta, 0.0)
+	lured_left = maxf(lured_left - delta, 0.0)
+	rested_left = maxf(rested_left - delta, 0.0)
 	soaked = soaked if slow_left > 0.0 else 0.0
 	chill = chill if slow_left > 0.0 else 0.0
 	act_left = maxf(act_left - delta, 0.0)
@@ -236,6 +247,55 @@ func lie_flat(down: bool) -> void:
 		recover_left = maxf(recover_left, ACT_TIME)
 
 
+## It stands where it is for so long and does nothing, but it is not dazed: a beetle keeps its shell. Not for bosses and mini-bosses.
+func hold(time: float) -> void:
+	if is_heavy():
+		return
+	push = Vector2.ZERO
+	windup_left = 0.0
+	rush_left = 0.0
+	under = false
+	recover_left = maxf(recover_left, time)
+
+
+## Moves it so far, however heavy it is; walls stop it.
+func shove(way: Vector2, far: float) -> void:
+	hold(0.0)
+	push = way * sqrt(2.0 * BRAKE * far)
+
+
+## In full flight at you, or so close to it that it cannot turn any more.
+func is_rushing() -> bool:
+	return rush_left > 0.0 or stats.has("rush") and windup_left > 0.0 and windup_left <= LOCK_TIME
+
+
+## Falls asleep on its feet. A blow wakes it, a whiff of something does not.
+func doze(time: float) -> void:
+	hold(0.0)
+	recover_left = 0.0
+	alert = false
+	unseen = 0.0
+	drowsy = 0.0
+	sleep_left = time
+	rested_left = time + 4.0
+	Sound.play("vermin_dozes", position)
+
+
+## Something over there is more interesting than you: it goes and looks, and for so long it neither sees nor smells you. A blow brings it to
+## its senses. Bosses and whoever is asleep do not care. True if it went.
+func lure(to: Vector2, time: float) -> bool:
+	if hp <= 0.0 or stats.sense >= 2000.0 or get("asleep"):
+		return false
+	lured_left = time
+	alert = false
+	unseen = 0.0
+	windup_left = 0.0
+	target = to
+	last_known = to
+	search_left = maxf(search_left, time)
+	return true
+
+
 ## Too large, or too important, to be pulled about.
 func is_heavy() -> bool:
 	return self == world.boss or title != ""
@@ -277,6 +337,8 @@ func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 		man.seeping = false
 		return
 	only_shovel = only_shovel and (shovel and world.player.held.id == "shovel" or amount == 0.0)  # the puff of a burst is a cloud that does nothing
+	if amount >= 1.0 and not seeping:
+		sleep_left = 0.0
 	hp -= amount * (SHELL if kind == "beetle" and not dazed else COFFIN if shielded(world.player.position) else 1.0)
 	if not seeping:
 		flash_left = 0.1
@@ -284,6 +346,7 @@ func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 	if knock != Vector2.ZERO:
 		push = knock * stats.steady
 		if not alert and not world.player.looks_dead():
+			lured_left = 0.0
 			alert = true
 			last_known = world.player.position
 	if hp <= 0.0:
@@ -327,9 +390,9 @@ func shielded(from: Vector2) -> bool:
 
 func _senses() -> bool:
 	var player: Node2D = world.player
-	if player.seed_left > 0.0 or (player.looks_dead() and "rooted" in player.synergies):
+	if lured_left > 0.0 or player.seed_left > 0.0 or (player.mourned_left > 0.0 and not is_heavy()) or (player.looks_dead() and "rooted" in player.synergies):
 		return false
-	if position.distance_to(player.position) > stats.sense * (1.5 if alert else 1.0):
+	if position.distance_to(player.position) > stats.sense * (1.5 if alert else 0.5 if player.unnoticed() else 1.0):
 		return false
 	return not stats.sighted or (not player.looks_dead() and world.level.in_sight(position, player.position))
 

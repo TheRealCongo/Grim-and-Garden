@@ -1,6 +1,7 @@
 extends Control
-## Ink that grows in from the edges: health, the mulch jar, growths and relics, the map, prompts and messages. Also opens
-## the pause screen during a run, and the obituary and the potting bench after it.
+## Ink that grows in from the edges: the belt at the lower edge with tanks, health, growths and relics; the boss at the upper
+## one, the map in its corner, prompts and messages. Also opens the pause screen during a run, and the obituary and the potting
+## bench after it.
 
 const Ink := preload("res://ui/ink.gd")
 const Book := preload("res://ui/book.gd")
@@ -22,6 +23,7 @@ const TreatTag := preload("res://ui/treat_tag.gd")
 const Digging := preload("res://ui/digging.gd")
 const MoldSaves := preload("res://ui/mold_saves.gd")
 const Content := preload("res://content.gd")
+const CrustGlow := preload("res://ui/crust_glow.gd")
 const Level := preload("res://level.gd")
 
 const HELP_TIME := 25.0
@@ -29,17 +31,36 @@ const ENDING_AFTER := 1.1  # seconds you may look at your own remains
 const NEAR := 330.0  # vermin this close are what you are thinking about
 ## Said when it matters, until you have done it: what to press, and what it is good for.
 const LESSONS := {
-	"grow": ["", "The mulch mends you. Once the root under your health is full, you pick a growth"],
+	"grow": ["", "Mulch becomes health, growth and tea. Once the root under your health is full, you pick a growth"],
 	"dead": ["play_dead", "Get out of reach, then hold it: most vermin leave a corpse alone"],
-	"spray": ["spray", "Hold it to spray your mulch: it burns and slows"],
+	"spray": ["spray", "Hold it to spray your compost tea: it burns and slows"],
+	"dry": ["play_dead", "Out of tea. Scoop up mulch, then play dead: that makes more"],
 	"scoop": ["scoop", "Hold it to scoop up what they leave behind"],
-	"compost": ["play_dead", "Hold it to lie down: your mulch turns into health, and into growths"],
+	"compost": ["play_dead", "Hold it to play dead: mulch becomes health, growth and tea"],
 	"gerald": ["play_dead", "That is Gerald. Play dead beside him and he will do the same, badly"],
 	"trail": ["walk", "Follow the pale trail"],
 	"seals": ["", "Win three wax seals to open the boss's gate. Red wax on your map shows where"],
 }
-const NEWS_WIDE := 800.0  # or it would lie on the list on the left
-const NAMED := 6  # this many growths and relics are written out; older ones shrink to their picture
+const NEWS_WIDE := 800.0
+const JAR := Vector2(12, 4)  # the mulch
+const TEA_ENDS := Vector2(44, 122)  # how high the tea stands when the tank is full, and when it is empty
+# The belt. Health never moves, everything else hangs on it; the ink ends where the things end.
+const BELT := 606.0  # its upper edge
+const TANKS := Vector2(139, 616)
+const TANKS_SIZE := 0.6
+const HEALTH := Vector2(347, 620)  # upper left corner of the coffin
+const HEALTH_SIZE := 1.04
+const ROOT := Vector2(289, 676)
+const BUD := Vector2(571, 676)
+const THINGS := 640.0  # growths and relics begin here, or behind the tufts of mold
+const THING := 36.0  # from one to the next
+const GROWTHS_Y := 637.0
+const RELICS_Y := 690.0
+const GREY := Color(0.55, 0.5, 0.6)  # used up
+const SHIELD := Color("a9dcff")
+const BLOOM := 0.9  # seconds the bud stays open after you have picked
+const BOSS := 88.0  # so much of the upper edge belongs to a boss
+const LOW := 0.3  # of his health: the heart beats, and red creeps in
 
 @onready var world: Node2D = owner
 
@@ -57,9 +78,15 @@ var _threw := false  # the gourd grenade
 var _tag: Control
 var _caption: Node2D
 var _mold: MoldSaves
+var _crust: CrustGlow
+var _filled := 0  # how often the root has been full, as far as the bud shows it
+var _bloom := 0.0  # runs down once something has grown: until then the bud is open
+var _behind := 0.0  # 1 while a boss stands behind his own name
+var _low: TextureRect
 var _shown := 1.0  # 0: gone, because a hand has you and that wants the screen to itself
 var _lesson := ""
 var _lesson_left := 0.0
+var _dry := false  # the tea has run out, and there is not a sip again yet
 var _parts: Array[Node2D] = []  # what seldom changes is kept as it was drawn: health and jar, the map, you on it, growths
 var _drawn := []  # what each part was last drawn from, and the rest in the middle
 var _smelled := {}  # what Worm Sense puts on the map
@@ -73,13 +100,28 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	for draws: Callable in [_draw_vitals, _draw_map, _draw_you, _draw_growths]:
+	_low = TextureRect.new()  # red at the edges, below everything else
+	_low.texture = Ink.picture("low_edges")
+	_low.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_low.mouse_filter = MOUSE_FILTER_IGNORE
+	_low.show_behind_parent = true
+	_low.modulate.a = 0.0
+	add_child(_low)
+	_low.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for draws: Callable in [_draw_vitals, _draw_map, _draw_you, _draw_growths, _draw_tanks, _draw_heart]:
 		var part := Node2D.new()
 		part.show_behind_parent = true
 		part.hide()
 		part.draw.connect(draws.bind(part))
 		add_child(part)
 		_parts.append(part)
+	_parts[4].position = TANKS
+	_parts[4].scale = Vector2.ONE * TANKS_SIZE
+	_crust = CrustGlow.new()
+	_crust.show_behind_parent = true
+	_crust.position = HEALTH
+	add_child(_crust)
+	move_child(_crust, _parts[0].get_index() + 1)  # the heart lies on top of it
 	_mold = MoldSaves.new()
 	add_child(_mold)
 	_caption = Node2D.new()
@@ -114,6 +156,8 @@ func _pause() -> void:
 	if world.daily != "":  # it does not wait for anybody
 		choices.erase("title")
 	_open(Book.new("Paused", choices, "carry", world.player))
+	if world.seed_text != "":
+		screen.below = "Seed " + world.seed_text
 	screen.chose.connect(_paused_chose)
 	get_tree().paused = true
 	Ink.sound("menu_pause")
@@ -129,8 +173,11 @@ func _open(what: Control) -> void:
 
 
 ## Something grows on you, and you say what. The world waits.
-func _show_growths() -> void:
-	_open(Sprouting.new(_player.choices, _player))
+func _show_growths(others := false) -> void:
+	_open(Sprouting.new(_player.choices, _player, others))
+	screen.refused.connect(func():
+		if _player.refuse():
+			_show_growths(true))
 	screen.chose.connect(func(id: String):
 		_player.grow(id)
 		_player.world.view.sprouted()
@@ -183,7 +230,7 @@ func _book() -> void:
 func _show_ending() -> void:
 	var player = world.player
 	var progress = world.progress
-	var run := {"gave_up": _gave_up, "killer": player.killer, "time": world.time, "secrets": world.secrets_found, "deaths": Ledger.count("deaths"), "same_killer": 0,
+	var run := {"gave_up": _gave_up, "killer": player.killer, "time": world.time_above + world.time, "secrets": world.secrets_found, "deaths": Ledger.count("deaths"), "same_killer": 0,
 		"boss_left": 0.0, "lying": _lay < 0.5, "cursed": player.relics.any(func(id): return Content.CURSED.has(id)), "played_dead": _played_dead, "jar": player.pack_total() / player.pack_max(),
 		"gourd": "gourd" in player.relics, "threw": _threw, "could_afford": _within_reach(_begun.seeds) > 0, "upgrades": _begun.upgrades, "hit_gerald": Ledger.count("gerald_hit") > _begun.gerald,
 		"number": progress.runs, "difficulty": progress.difficulty, "seeds": world.earned, "family": _family(), "spend": _within_reach(progress.seeds) > 0, "hook": _hook()}
@@ -238,6 +285,8 @@ func _facts(list: Array) -> Array:
 	for fact in list:
 		if fact[1] > 0 and facts.size() < 4:
 			facts.append([fact[0], str(fact[1])])
+	if world.seed_text != "":
+		facts.append(["Seed", world.seed_text])
 	return facts
 
 
@@ -291,7 +340,7 @@ func _hook() -> String:
 	if next == "":
 		return "There is nothing left to buy. No more excuses."
 	var short: int = progress.price(next) - progress.seeds
-	return "%s the %s at the potting bench." % ["One more seed buys" if short == 1 else "%d more seeds buy" % short, progress.UPGRADES[next].name]
+	return "%s the %s at the potting bench." % ["One more seed buys" if short == 1 else "%d more seeds buy" % short, progress.UPGRADES[next].name.trim_prefix("The ")]
 
 
 func _show_bench() -> void:
@@ -300,8 +349,9 @@ func _show_bench() -> void:
 	screen.leave.connect(_to_title.bind(false))
 
 
+## All the way down, not only the last world.
 func _time() -> String:
-	var whole: int = int(world.time if world.daily == "" else world.time_above + world.time)
+	var whole := int(world.time_above + world.time)
 	return "%d:%02d" % [whole / 60, whole % 60]
 
 
@@ -356,6 +406,8 @@ func _process(delta: float) -> void:
 	Sound.follow(world)
 	if world.player != _player:  # a new run
 		_player = world.player
+		_filled = _player.offers
+		_bloom = 0.0
 		_new_grave()
 	if world.over == "":
 		_lay = 0.0 if _player.looks_dead() else _lay + delta
@@ -382,8 +434,11 @@ func _process(delta: float) -> void:
 			pass
 		elif world.over == "won" or _over_for >= ENDING_AFTER or _gave_up:
 			_show_ending()
-	if world.over != "" and world.farewell <= 0.0:
-		world.prepare(Content.STRATA[mini(world.progress.strata + 1, Content.STRATA.size() - 1) if world.over == "descended" else clampi(world.progress.strata, 0, world.progress.open_strata() - 1)], world.rng.state)
+	if world.over == "descended":
+		if world.seed_text != "":  # a Daily Grave digs by its date
+			world.prepare(Content.STRATA[mini(world.progress.strata + 1, Content.STRATA.size() - 1)], world.seed_text)
+	elif world.over != "" and world.farewell <= 0.0:
+		world.prepare(Content.STRATA[clampi(world.progress.strata, 0, world.progress.open_strata() - 1)])
 	if (world.descent > 0.0 or world.over == "descended") and world.progress.strata + 1 < Content.STRATA.size():
 		var below: Dictionary = Content.STRATA[world.progress.strata + 1]  # it is loaded on the way down
 		world.view.fetch(below, Between.pictures(below.boss, world.strata.boss))
@@ -392,9 +447,15 @@ func _process(delta: float) -> void:
 	_last_hp = _player.hp
 	if not get_tree().paused:
 		_mold.follow(_player, get_viewport().get_canvas_transform() * (world.view.iso(_player.position) - Vector2(0, 38)), delta)
+		_crust.follow(_player, delta)
 		if _mold.time == 0.0:  # health goes up then, and this was still a blow
 			_flash = 1.0
 	_flash = move_toward(_flash, 0.0, delta * 2.5)
+	if _player.offers != _filled:
+		_filled = _player.offers
+		_bloom = 1.0
+	elif _player.choices.is_empty() and screen == null:  # not while you still choose: you are to see it
+		_bloom = move_toward(_bloom, 0.0, delta / BLOOM)
 	_shown = move_toward(_shown, 0.0 if world.snatched() or world.farewell > 0.0 else 1.0, delta / 0.3)
 	_tag.modulate.a = _shown
 	_tag.set_process(_shown > 0.0)  # or it would announce a treat to nobody
@@ -406,8 +467,12 @@ func _process(delta: float) -> void:
 	var said: float = world.caption.left if screen == null and not world.caption.is_empty() and (world.banner_left <= 0.0 or world.over != "") else 0.0
 	_caption.visible = said > 0.0
 	if said > 0.0:  # slides in from the top edge and out again
-		_caption.position.y = -90.0 * (1.0 - ease(clampf(minf(said, world.CAPTION_TIME - said) * 4.0, 0.0, 1.0), 0.4))
+		var away := 1.0 - ease(clampf(minf(said, world.CAPTION_TIME - said) * 4.0, 0.0, 1.0), 0.4)
+		_caption.position.y = -(160.0 if _foe() != null else 90.0) * away
 		_caption.queue_redraw()
+	var left: float = _player.hp / _player.max_hp()
+	var red: float = lerpf(1.0, 0.6, left / LOW) * lerpf(0.4, 1.0, Settings.now.shake) if left < LOW and world.over == "" else 0.0
+	_low.modulate.a = move_toward(_low.modulate.a, red, delta * 0.9)
 	_redraw_changes()
 
 
@@ -419,30 +484,43 @@ func _redraw_changes() -> void:
 	var gone := _shown <= 0.0 or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt
 	_mold.visible = not gone
 	_mold.modulate.a = _shown
+	_crust.visible = not gone
+	_crust.modulate.a = _shown
+	_low.visible = not gone and _low.modulate.a > 0.0
 	for part in _parts:
 		part.visible = not gone
 		part.modulate.a = _shown
 	if not gone:
 		if Engine.get_process_frames() % 4 == 0 or _marks.is_empty():
 			_marks = _places()
-		var moving: float = _clock if player.bloated or player.hp < 0.3 * player.max_hp() else _flash
+		var moving: float = _clock if player.hp < LOW * player.max_hp() else _flash
 		var you: Transform2D = view.laid
 		you.origin = player.position
 		for part: Array in [
-				[0, any, moving, player.pack.values(), player.pack_max(), player.hp, player.max_hp(), player.composted.values(), player.mutation_cost(), player.tier("mold")],
+				[0, any, _flash, player.hp, player.max_hp(), player.composted.values(), player.mutation_cost(), ceili(player.crust), _belt_end(), _filled, _bloom, player.choices.is_empty()],
 				[1, any, view.laid, view.map_texture, _marks, world.seals, world.progress.seeds, world.secrets_found, world.secrets_total],
 				[2, any, you, player.facing],
-				[3, any, player.mutations.duplicate(), player.tiers.duplicate(), player.synergies.duplicate(), player.relics.duplicate(), player.mold_used, player.gourd_cooldown]]:
+				[3, any, player.mutations.duplicate(), player.tiers.duplicate(), player.synergies.duplicate(), player.relics.duplicate(), player.mold_used, player.dandelion_used, player.gourd_cooldown, player.flask, player.flask_max()],
+				[5, any, moving],
+				[4, any, _clock if player.brewing or player.bloated else 0.0, snappedf(player.tea, 0.02), player.tea_max(), player.worn.id, player.loads.duplicate(), player.pack.values(), player.pack_max()]]:
 			if _changed(part):
 				_parts[part[0]].queue_redraw()
 	# What is said in the middle, and how much of it shows.
 	var thing: Dictionary = world.usable() if world.over == "" else {}
-	var boss = world.boss if world.boss != null and world.boss.awake else world.guard()
-	if _changed([4, any, gone, _shown <= 0.0, world.over, world.farewell > 0.0, minf((HELP_TIME - world.time) * 1.5, 1.0) if world.time < HELP_TIME else 0.0, boss.hp if boss != null else 0.0,
+	var boss = _foe()
+	_behind = move_toward(_behind, 1.0 if boss != null and _stands_behind(boss) else 0.0, get_process_delta_time() * 5.0)
+	if _changed([6, any, gone, boss, _behind, _shown <= 0.0, world.over, world.farewell > 0.0, minf((HELP_TIME - world.time) * 1.5, 1.0) if world.time < HELP_TIME else 0.0, boss.hp if boss != null else 0.0,
 			minf(view.hint_left / 0.6, 1.0), thing.get("pos"), world.is_bound(thing) if not thing.is_empty() else false, world.things.size(), player.pack_total() >= world.THORN_MULCH,
-			player.snared_left, player.lying, player.looks_dead(), player.bloated, _lesson, minf(_lesson_left * 2.0, 1.0), player.news, minf(player.news_left * 2.0, 1.0),
+			player.snared_left, player.lying, player.looks_dead(), player.bloated, player.bloated and fmod(_clock, 0.6) < 0.42, _lesson, minf(_lesson_left * 2.0, 1.0), player.news, minf(player.news_left * 2.0, 1.0),
 			world.banner, world.banner_tip, clampf(minf(world.banner_left * 2.0, (4.0 - world.banner_left) * 4.0), 0.0, 1.0), player.seed_left]):
 		queue_redraw()
+
+
+## Whose health stands at the upper edge, or nobody's.
+func _foe() -> Node2D:
+	if world.over != "":
+		return null
+	return world.boss if world.boss != null and world.boss.awake else world.guard()
 
 
 func _changed(part: Array) -> bool:
@@ -457,6 +535,9 @@ func _changed(part: Array) -> bool:
 func _teach(delta: float) -> void:
 	if _player.spraying and Ledger.count("sprayed") == 0:
 		Ledger.add("sprayed")
+	_dry = not _player.worn.has("pull") and (_player.tea <= 0.0 or _dry and _player.tea < 0.5)
+	if _player.brewing and _lesson == "dry":
+		Ledger.add("refilled")
 	var wanted := _needed()
 	if wanted != _lesson and _said.get(wanted, 0) >= 4:
 		wanted = ""
@@ -481,9 +562,13 @@ func _needed() -> String:
 	if world.enemies.any(func(enemy): return enemy.alert and enemy.position.distance_to(_player.position) < NEAR):
 		if Ledger.count("fooled") == 0 and _player.hp < 0.6 * _player.max_hp():
 			return "dead"
-		return "spray" if Ledger.count("sprayed") == 0 and mulch >= 25.0 and not _player.worn.has("pull") else ""
+		if _dry and Ledger.count("refilled") == 0:
+			return "dry"
+		return "spray" if Ledger.count("sprayed") == 0 and _player.tea >= 0.5 and not _player.worn.has("pull") else ""
 	if world.view.hint_left > 0.0:  # one thing at a time
 		return ""
+	if _dry and Ledger.count("refilled") == 0:
+		return "dry"
 	if Ledger.count("scooped") < 30 and world.piles.any(func(pile): return pile.pos.distance_to(_player.position) < NEAR):
 		return "scoop"
 	if Ledger.count("compostings") < 2 and mulch >= 25.0:
@@ -521,26 +606,29 @@ func _draw() -> void:
 			Ink.write(self, "skip", Vector2(x, size.y - 17), 19, Ink.BONE)
 			Ink.hint(self, "use", Vector2(x - Ink.hint_width("use", 26) - 9.0, size.y - 23), 26)
 		return
-	var y := size.y - 14.0  # the lowest free line in the middle
-	var foe = world.boss if world.boss != null and world.boss.awake else world.guard()
-	if foe != null and world.over == "":
+	var y := BELT - 2.0  # the lowest free line in the middle
+	var foe := _foe()
+	_draw_banner()
+	if foe != null:
 		_draw_boss(foe)
-		y -= 92.0
 	elif world.time < HELP_TIME and world.over == "":
-		_draw_help(minf((HELP_TIME - world.time) * 1.5, 1.0))
+		_draw_help(minf((HELP_TIME - world.time) * 1.5, 1.0), y)
 		y -= 50.0
 	if world.over == "":
 		if world.view.hint_left > 0.0:
 			_draw_turn_hint(minf(world.view.hint_left / 0.6, 1.0))
 		y = _draw_prompt(y)
+		var free := y
 		y = _draw_state(y)
+		if _player.bloated:
+			_draw_overfull(free)
+			y = minf(y, free - 50.0)
 		if _lesson != "" and world.usable().is_empty() and not _player.bloated and not world.peered:
 			y -= 50.0
 			_say(LESSONS[_lesson][0], LESSONS[_lesson][1], y, minf(_lesson_left * 2.0, 1.0))
 	_draw_news(y)
-	_draw_banner()
 	if _player.seed_left > 0.0:
-		Ink.draw(self, "blot", Vector2(size.x / 2.0 - 78, 128), 1.3)
+		Ink.draw(self, "blot", Vector2(size.x / 2.0 - 78, 130), 1.3)
 		Ink.poster(self, "%.1f" % _player.seed_left, Vector2(size.x / 2.0, 202), 48, Ink.OCHRE, true)
 
 
@@ -559,26 +647,74 @@ func _pill(text: String, bottom: float, color := Ink.BONE, picture := "", part :
 	return box.position.y - 4.0
 
 
+## Above the tanks, but over whatever slip or row of keys reaches that far to the left.
+func _draw_overfull(bottom: float) -> void:
+	var says := "Ripe! Let them come close" if _player.grew("comfy_rot") else _overfull()
+	Ink.strip(self, "pill", Rect2(TANKS.x - 22.0, bottom - 46.0, Ink.width(says, 21) + 64.0, 46), 40)
+	Ink.write(self, says, Vector2(TANKS.x + 10.0, bottom - 16.0), 21, Ink.GROWN.rotten if fmod(_clock, 0.6) < 0.42 else Ink.BONE)
+
+
 ## What gets rid of it depends on what he has on his back.
 func _overfull() -> String:
-	return "Overfull! Cough or lie down" if _player.can("the_cough") else "Overfull! Lie down" if _player.worn.has("pull") else "Overfull! Spray or lie down"
+	return "Overfull! Cough or lie down" if _player.can("the_cough") else "Overfull! Lie down"
 
 
+## The belt itself, his health and the way to the next growth.
 func _draw_vitals(on: Node2D) -> void:
 	var player := _player
-	var full: float = player.pack_total() / player.pack_max()
-	if player.bloated:
-		Ink.strip(on, "stain_row", Rect2(96, 74, 342, 46), 36)
-	if player.tier("mold") > 0:  # under its tufts, see ui/mold_saves.gd
-		Ink.strip(on, "stain_row", Rect2(MoldSaves.ROW - Vector2(44, 25), Vector2(MoldSaves.APART * player.tier("mold") + 62.0, 50)), 36)
-	Ink.draw(on, "stain_left", Vector2.ZERO)
-	if player.bloated:
-		Ink.write(on, "Ripe! Let them come close" if player.grew("comfy_rot") else _overfull(), Vector2(130, 106), 21, Ink.GROWN.rotten if fmod(_clock, 0.6) < 0.42 else Ink.BONE)
+	var from := TANKS.x - 40.0
+	Ink.strip(on, "stain_belt", Rect2(from, BELT - 10.0, _belt_end() - from, size.y - BELT + 14.0), 60)
+	# Health: a coffin with what is left of you in it.
+	var part := clampf(player.hp / player.max_hp(), 0.0, 1.0)
+	Ink.draw(on, "health_back", HEALTH, HEALTH_SIZE)
+	if part > 0.0:
+		Ink.draw_part(on, "health_fill", HEALTH, 0.0, lerpf(0.05, 1.0, part), HEALTH_SIZE)
+	if _flash > 0.0:
+		Ink.draw(on, "health_back", HEALTH, HEALTH_SIZE, Color(3, 3, 3, _flash * 0.6))
+	var says := "%d / %d" % [ceili(player.hp), player.max_hp()]
+	var more := " +%d" % ceili(player.crust) if player.crust > 0.0 else ""
+	var x := HEALTH.x + 142.0 - Ink.width(says + more, 29) / 2.0
+	Ink.write(on, says, Vector2(x, HEALTH.y + 36.0), 29, Ink.BONE)
+	Ink.write(on, more, Vector2(x + Ink.width(says, 29), HEALTH.y + 36.0), 29, SHIELD)
+	# The next growth: a root on its way to a flower.
+	var grown: float = clampf((player.composted.rotten + player.composted.bloom + player.composted.burrow) / player.mutation_cost(), 0.0, 1.0)
+	if not player.choices.is_empty():  # it is counted anew from here on, but what was full is still to be picked
+		grown = 1.0
+	Ink.draw(on, "root_back", ROOT)
+	if grown > 0.0:
+		Ink.draw_part(on, "root_fill", ROOT, 0.0, (10.0 + 280.0 * grown) / 310.0)
+	if grown > 0.0 and grown < 1.0:  # two leaves where it ends for now
+		Ink.draw(on, "root_leaf", ROOT + Vector2(maxf(10.0 + 280.0 * grown, 22.0) - 18.0, -2.0))
+	# The bud, and in it how often it has opened in this run.
+	var middle := BUD + Vector2(24, 24)
+	on.draw_set_transform(middle, 0.0, Vector2.ONE * (1.0 + 0.45 * sin(PI * clampf((1.0 - _bloom) * 2.5, 0.0, 1.0))))
+	Ink.draw(on, "root_bud_open" if _bloom > 0.0 or grown >= 1.0 else "root_bud", BUD - middle)
+	if _filled > 0:
+		for i in 8:
+			Ink.write_middle(on, str(_filled), Vector2(0, 6) + Vector2.from_angle(TAU * i / 8.0) * 2.2, 20, Ink.INK)
+		Ink.write_middle(on, str(_filled), Vector2(0, 6), 20, Ink.BONE)
+	on.draw_set_transform(Vector2.ZERO)
+
+
+## On top of the glowing outline.
+func _draw_heart(on: Node2D) -> void:
+	var low: bool = _player.hp < LOW * _player.max_hp() and _player.hp > 0.0
+	on.draw_set_transform(HEALTH + Vector2(-21, 26), 0.0, Vector2.ONE * 1.3 * (1.0 + (0.14 * maxf(sin(_clock * 9.0), 0.0) if low else 0.0) + 0.2 * _flash))
+	Ink.draw(on, "heart", Vector2(-24, -26))
+
+
+## The two tanks, or the jar and the horn. Drawn on a sheet of their own, which hangs smaller on the belt.
+func _draw_tanks(on: Node2D) -> void:
+	var player := _player
 	# The jar, filled from the bottom with what you carry.
-	var jar := Vector2(12, 4)
+	var jar := JAR
 	if player.bloated:
 		jar += Vector2(sin(_clock * 41.0), cos(_clock * 37.0)) * 1.4
-	Ink.draw(on, "pack_back", jar)
+	var horn: bool = player.worn.has("pull")
+	if horn:
+		Ink.draw(on, "pack_back", jar)
+	else:
+		Ink.draw(on, "tanks_back", Vector2.ZERO)
 	var from := 0.06  # where the glass begins and ends within its picture
 	for family in player.pack:
 		var to: float = from + 0.75 * minf(player.pack[family] / player.pack_max(), 1.0)
@@ -587,31 +723,51 @@ func _draw_vitals(on: Node2D) -> void:
 			var line := jar.y + 130.0 * (1.0 - to)
 			on.draw_line(Vector2(jar.x + 9, line), Vector2(jar.x + 83, line - 1.5), Ink.INK, 2.2)
 		from = to
-	Ink.draw(on, "pack_front", jar)
+	if not horn:
+		_draw_tea(on)
+	Ink.draw(on, "tanks_horn_small" if horn else "tanks_front_small", Vector2.ZERO, 1.0 / TANKS_SIZE)
+	if horn:
+		_draw_loads(on)
+	else:
+		Ink.draw(on, "tea_drop" if player.tea > 0.0 else "tea_dry", Vector2(122.5, 130.5) if player.tea > 0.0 else Vector2(119.5, 129))
 	if player.bloated:  # the lid has blown off
 		on.draw_set_transform(jar + Vector2(52, 14 - 5.0 * absf(sin(_clock * 9.0))), -0.28)
 		Ink.draw(on, "pack_lid", Vector2(-46, -17))
 		on.draw_set_transform(Vector2.ZERO)
 	else:
 		Ink.draw(on, "pack_lid", jar + Vector2(0, -1))
-	Ink.write_middle(on, "%d/%d" % [player.pack_total(), player.pack_max()], Vector2(57, 151), 20, Ink.GROWN.rotten if player.bloated else Ink.BONE)
-	# Health: a coffin with what is left of you in it.
-	var part := clampf(player.hp / player.max_hp(), 0.0, 1.0)
-	var low: bool = part < 0.3 and player.hp > 0.0
-	Ink.draw(on, "health_back", Vector2(146, 9), 0.8)
-	if part > 0.0:
-		Ink.draw_part(on, "health_fill", Vector2(146, 9), 0.0, lerpf(0.05, 1.0, part), 0.8)
-	if _flash > 0.0:
-		Ink.draw(on, "health_back", Vector2(146, 9), 0.8, Color(3, 3, 3, _flash * 0.6))
-	var beat := 1.0 + (0.14 * maxf(sin(_clock * 9.0), 0.0) if low else 0.0) + 0.2 * _flash
-	on.draw_set_transform(Vector2(126, 29), 0.0, Vector2.ONE * beat)
-	Ink.draw(on, "heart", Vector2(-24, -26))
+	var says := "%d/%d" % [player.pack_total(), player.pack_max()]
+	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / TANKS_SIZE)  # letters at their own size, or they blur
+	Ink.write_middle(on, says, Vector2(36, 92), 16, Ink.GROWN.rotten if player.bloated else Ink.BONE)
 	on.draw_set_transform(Vector2.ZERO)
-	Ink.write_middle(on, "%d / %d" % [ceili(player.hp), player.max_hp()], Vector2(250, 37), 23, Ink.BONE)
-	# The next growth: a root on its way to a flower.
-	var grown: float = clampf((player.composted.rotten + player.composted.bloom + player.composted.burrow) / player.mutation_cost(), 0.0, 1.0)
-	Ink.draw(on, "bud_back", Vector2(112, 52), 0.92)
-	Ink.draw_part(on, "bud_fill", Vector2(112, 52), 0.0, grown * 0.86, 0.92)
+
+
+## The right tank: compost tea, with a mark for each second it lasts.
+func _draw_tea(on: Node2D) -> void:
+	var level := lerpf(TEA_ENDS.y, TEA_ENDS.x, clampf(_player.tea / _player.tea_max(), 0.0, 1.0))
+	if _player.tea > 0.0:
+		var high := Ink.picture("tea_small").get_height() / 2.0 / TANKS_SIZE
+		Ink.draw_part(on, "tea_small", Vector2.ZERO, 1.0 - TEA_ENDS.y / high, 1.0 - level / high, 1.0 / TANKS_SIZE, true)
+		Ink.draw(on, "tea_top", Vector2(106, level - 5.0 + (sin(_clock * 11.0) * 1.3 if _player.brewing else 0.0)))
+	for i in range(1, ceili(_player.tea_max())):
+		Ink.draw(on, "tea_mark_small", Vector2(127, lerpf(TEA_ENDS.y, TEA_ENDS.x, i / _player.tea_max()) - 4.2), 1.0 / TANKS_SIZE)
+
+
+## Old Wheezer has no tea. There you see what is stuck in his horn.
+func _draw_loads(on: Node2D) -> void:
+	var loads: Array = _player.loads
+	for i in loads.size():
+		_draw_load(on, loads[i], Vector2(137, 52) if loads.size() == 1 else Vector2(125 + i * 24, 52), 36.0 if loads.size() == 1 else 24.0)
+
+
+func _draw_load(on: Node2D, what: String, at: Vector2, wide: float) -> void:
+	if Content.FAMILY_COLORS.has(what):
+		Ink.icon(on, "mulch_" + what, at, wide * 1.25)
+	elif what in ["thorn", "spore"]:
+		on.draw_circle(at, wide * 0.36, Ink.INK, true, -1.0, true)
+		on.draw_circle(at, wide * 0.26, Color("ffd27a") if what == "thorn" else Color("c9e06a"), true, -1.0, true)
+	else:
+		Ink.character(on, what, "hurt", 0.0, 0, at + Vector2(0, wide * 0.62), wide / 110.0)
 
 
 ## From tiles to the map on the screen.
@@ -690,68 +846,124 @@ func _places() -> Array:
 	return marks
 
 
-## Creeps in from the left edge, one line for each thing, no further than there are things.
+## Where growths and relics begin: behind the tufts of mold, if there are any.
+func _things_from() -> float:
+	var tufts: int = _player.tier("mold")
+	return THINGS + (MoldSaves.APART * tufts + 14.0 if tufts > 0 else 0.0)
+
+
+## What hangs behind the relics and has a button: [what, can it be used].
+func _handy() -> Array:
+	var handy := []
+	if _player.flask_max() > 0:
+		handy.append(["flask", _player.flask > 0])
+	if "gourd" in _player.relics:
+		handy.append(["gourd", _player.gourd_cooldown <= 0.0])
+	return handy
+
+
+const BUTTONS := {"flask": "drink", "gourd": "throw"}
+
+
+## From one growth to the next: closer together if there are more than have room.
+func _growths_apart() -> float:
+	return minf(THING, (size.x - 40.0 - _things_from()) / maxf(_player.mutations.size() + _player.synergies.size(), 1.0))
+
+
+## Where the ink ends.
+func _belt_end() -> float:
+	var things: int = _player.mutations.size() + _player.synergies.size()
+	var end := maxf(BUD.x + 20.0, _things_from() + things * _growths_apart() - (0.0 if things > 0 else 24.0))
+	var relics: int = _player.relics.size() - (1 if "gourd" in _player.relics else 0)
+	var row := _things_from() + relics * THING
+	for thing in _handy():
+		row += THING + Ink.hint_width(BUTTONS[thing[0]], 24) + 14.0
+	return minf(maxf(end, row) + 34.0, size.x + 20.0)
+
+
+## Growths, behind them the pairs, and below them the relics. Pictures only: their names are said when they come, and in the pause screen.
 func _draw_growths(on: Node2D) -> void:
-	var things := []
-	for id in _player.mutations:
-		var info: Dictionary = Content.MUTATIONS[id]
+	var apart := _growths_apart()
+	var wide := minf(33.0, apart - 2.0)
+	var at := Vector2(_things_from() + apart / 2.0, GROWTHS_Y)
+	for id: String in _player.mutations + _player.synergies:
 		var used: bool = id == "mold" and _player.mold_used >= _player.tier("mold")
-		things.append([id, info.name + ["", "", " II", " III"][_player.tier(id)] + (", used up" if used else ", %d left" % (_player.tier(id) - _player.mold_used) if id == "mold" else ""), Ink.PALE if used else Ink.GROWN[info.family]])
-	for id in _player.synergies:
-		things.append([id, Content.SYNERGIES[id].name, Color("9cc4c2")])
-	for id in _player.relics:
-		if id != "gourd":
-			things.append([id, (Content.CURSED if Content.CURSED.has(id) else Content.RELICS)[id].name, Ink.PALE if id == "dandelion" and _player.dandelion_used else Color("e58a78") if Content.CURSED.has(id) else Ink.BONE])
-	if "gourd" in _player.relics:  # last, so its button stays in sight
-		things.append(["gourd", Content.RELICS.gourd.name, Ink.BONE])
-	var crowd := maxi(things.size() - NAMED, 0) if things.size() > NAMED + 2 else 0
-	var y := size.y - 28.0
-	for i in range(things.size() - 1, crowd - 1, -1):
-		var id: String = things[i][0]
-		var wide := Ink.width(things[i][1], 20) + 84.0
-		var at := Vector2(30, y)
-		if id == "gourd":
-			wide += 44.0
-		Ink.strip(on, "stain_row", Rect2(-4, y - 22, wide, 46), 36)
-		if id == "gourd" and _player.gourd_cooldown > 0.0:
-			Ink.icon(on, id, at, 38, Color(0.35, 0.3, 0.38))
-			Ink.write_middle(on, str(ceili(_player.gourd_cooldown)), at + Vector2(0, 8), 23, Ink.BONE)
-			on.draw_line(Vector2(54, y + 15), Vector2(54 + (wide - 100.0) * (1.0 - _player.gourd_cooldown / _player.GOURD_TIME), y + 15), Ink.OCHRE, 3.0)
-			Ink.write(on, things[i][1], Vector2(54, y + 6), 20, Ink.PALE)
-		else:
-			Ink.icon(on, id, at, 40)
-			Ink.write(on, things[i][1], Vector2(54, y + 6), 20, things[i][2])
-			if id == "gourd":
-				Ink.hint(on, "throw", Vector2(wide - 60.0, y), 27)
-		y -= 37.0
-	for row in ceili(crowd / 5.0):
-		var here := mini(crowd - row * 5, 5)
-		Ink.strip(on, "stain_row", Rect2(-4, y - 22, here * 38.0 + 32.0, 46), 36)
-		for i in here:
-			Ink.icon(on, things[row * 5 + i][0], Vector2(28 + i * 38, y), 36)
-		y -= 37.0
+		Ink.icon(on, id, at, wide, GREY if used else Color.WHITE)
+		if id in _player.mutations and wide > 20.0:
+			_draw_tier(on, at + Vector2(0, 20), _player.tier(id), Ink.PALE if used else Ink.GROWN[Content.MUTATIONS[id].family])
+		at.x += apart
+	at = Vector2(_things_from() + THING / 2.0, RELICS_Y)
+	for id: String in _player.relics:
+		if id != "gourd":  # behind the others, with its button
+			_draw_thing(on, id, at, 33, id == "dandelion" and _player.dandelion_used)
+			if Content.CURSED.has(id):
+				on.draw_line(at + Vector2(-9, 20), at + Vector2(9, 19), Color("e58a78"), 3.0, true)
+			at.x += THING
+	at.x += 6.0
+	for thing in _handy():
+		var id: String = thing[0]
+		var ready: bool = thing[1]
+		_draw_thing(on, id, at, 35, not ready)
+		if id == "flask" and _player.flask > 0:
+			_write_on(on, str(_player.flask), at + Vector2(11, 17), 19)
+		elif id == "gourd" and not ready:
+			_write_on(on, str(ceili(_player.gourd_cooldown)), at + Vector2(0, 8), 23)
+		at.x += 22.0
+		Ink.hint(on, BUTTONS[id], at, 24, Ink.on_pad, Color.WHITE if ready else Color(1, 1, 1, 0.35))
+		at.x += Ink.hint_width(BUTTONS[id], 24) + 28.0
+
+
+## A relic with a pale edge: many are dark, and so is the ink.
+func _draw_thing(on: Node2D, id: String, at: Vector2, wide: float, used: bool) -> void:
+	for i in 8:
+		Ink.icon(on, id, at + Vector2.from_angle(TAU * i / 8.0) * 1.4, wide, Color(9, 9, 9, 0.16 if used else 0.32))
+	Ink.icon(on, id, at, wide, GREY if used else Color.WHITE)
+
+
+## One stroke for each tier.
+func _draw_tier(on: Node2D, at: Vector2, tier: int, color: Color) -> void:
+	for ink: bool in [true, false]:
+		for i in tier:
+			var x := at.x + (i - (tier - 1) / 2.0) * 7.0
+			on.draw_line(Vector2(x, at.y - 5), Vector2(x - 0.8, at.y + 5), Ink.INK if ink else color, 6.5 if ink else 3.0, true)
+
+
+## A number on top of a picture: with ink round it.
+func _write_on(on: Node2D, text: String, middle: Vector2, high: int) -> void:
+	for off: Vector2 in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:
+		Ink.write_middle(on, text, middle + off, high, Ink.INK)
+	Ink.write_middle(on, text, middle, high, Ink.BONE)
 
 
 func _draw_boss(foe: Node2D) -> void:
-	var at := Vector2(size.x / 2.0 - 312.0, size.y - 58.0)
-	Ink.strip(self, "stain_low", Rect2(at.x - 34, size.y - 100, 692, 100), 60)
-	Ink.draw(self, "boss_back", at + Vector2(25, 0), 0.92)
-	Ink.draw_part(self, "boss_fill", at + Vector2(25, 0), 0.0, lerpf(0.02, 1.0, clampf(foe.hp / foe.stats.hp, 0.0, 1.0)), 0.92)
-	Ink.poster(self, world.strata.boss_name if foe == world.boss else foe.title, Vector2(size.x / 2.0, size.y - 64.0), 24, Ink.BONE, true)
+	Ink.strip(self, "stain_top", Rect2(size.x / 2.0 - 353.0, -6, 706, BOSS + 8.0), 70, Color(1, 1, 1, 1.0 - 0.75 * _behind))
+	draw_set_transform(Vector2(size.x / 2.0 - 274.0, 31), 0.0, Vector2(1.0, 0.72))
+	var tint := Color(1, 1, 1, 1.0 - 0.5 * _behind)
+	Ink.draw(self, "boss_back", Vector2.ZERO, 0.88, tint)
+	Ink.draw_part(self, "boss_fill", Vector2.ZERO, 0.0, lerpf(0.02, 1.0, clampf(foe.hp / foe.stats.hp, 0.0, 1.0)), 0.88, false, tint)
+	draw_set_transform(Vector2.ZERO)
+	var who: String = world.strata.boss_name if foe == world.boss else foe.title
+	Ink.poster(self, who, Vector2(size.x / 2.0, 26), Ink.fitting(who.to_upper(), 530, 23, Ink.tall), Ink.BONE, true)
 
 
-func _draw_help(shown: float) -> void:
+## A boss who stands high up has his face where his name is. The ink gives way then, like the trees do.
+func _stands_behind(foe: Node2D) -> bool:
+	var feet: Vector2 = get_viewport().get_canvas_transform() * world.view.iso(foe.position)
+	return absf(feet.x - size.x / 2.0) < 440.0 and feet.y > 0.0 and feet.y < BOSS + 200.0
+
+
+func _draw_help(shown: float, bottom: float) -> void:
 	var words := [["walk", "walk"], ["shovel", _player.held.verb], ["dash", "dash"], ["scoop", "scoop"], ["spray", _player.worn.verb], ["play_dead", "play dead"]]
 	var wide := 36.0
 	for word in words:
 		wide += Ink.hint_width(word[0], 29) + 32.0 + Ink.width(word[1], 20)
 	var x := (size.x - wide) / 2.0
-	var drop := (1.0 - shown) * 56.0
-	Ink.strip(self, "stain_low", Rect2(x - 16, size.y - 52 + drop, wide + 20, 56), 60)
+	var tint := Color(1, 1, 1, shown)
+	Ink.strip(self, "pill", Rect2(x - 16, bottom - 46.0, wide + 20, 46), 40, tint)
 	x += 30.0
 	for word in words:
-		x += Ink.hint(self, word[0], Vector2(x, size.y - 22 + drop), 29) + 8.0
-		Ink.write(self, word[1], Vector2(x, size.y - 15 + drop), 20, Ink.BONE)
+		x += Ink.hint(self, word[0], Vector2(x, bottom - 23.0), 29, Ink.on_pad, tint) + 8.0
+		Ink.write(self, word[1], Vector2(x, bottom - 16.0), 20, Color(Ink.BONE, shown))
 		x += Ink.width(word[1], 20) + 24.0
 
 
@@ -803,7 +1015,7 @@ func _draw_prompt(bottom: float) -> float:
 	var wide := Ink.width(title, 28, Ink.tall) + 60.0
 	for line in lines:
 		wide = maxf(wide, Ink.width(line, 20))
-	wide += 118.0 if thing.kind == "relic" else 56.0
+	wide += 128.0 if thing.kind == "relic" else 62.0
 	var high := 62.0 + lines.size() * 24.0
 	var box := Rect2((size.x - wide) / 2.0, bottom - high, wide, high)
 	Ink.strip(self, "slip", box, 24)
@@ -832,17 +1044,34 @@ func _draw_state(bottom: float) -> float:
 	return bottom
 
 
-## What a boss says to you: a slip of paper at the top edge, between the jar and the map, where nobody fights.
+## What a boss says to you: a slip of paper at the top edge.
 func _draw_caption() -> void:
 	if world.caption.is_empty():
 		return
-	var most := size.x - 2.0 * 300.0
-	var letters := Ink.fitting(world.caption.text, most - 60.0, 25)
-	var wide := maxf(Ink.width(world.caption.text, letters), 150.0) + 60.0
-	var box := Rect2((size.x - wide) / 2.0, 6, wide, 70)
+	var most := _room_above()
+	var letters := Ink.fitting(world.caption.text, most.y - most.x - 60.0, 25)
+	var lines := PackedStringArray([world.caption.text])
+	var aside := _foe() != null  # then it stands in the upper left corner, beside his name, and hides nobody in the middle
+	if aside:
+		letters = 20
+		lines = Ink.broken(world.caption.text, 290.0, letters).split("\n")
+		for narrower in range(280, 140, -10):  # as many lines, but no last one with a single word
+			var other := Ink.broken(world.caption.text, narrower, letters).split("\n")
+			if other.size() > lines.size():
+				break
+			lines = other
+	elif letters < 20:  # too small to read in a fight: two lines
+		letters = 20
+		lines = Ink.broken(world.caption.text, minf(Ink.width(world.caption.text, letters) * 0.6, most.y - most.x - 60.0), letters).split("\n")
+	var wide := 150.0
+	for line in lines:
+		wide = maxf(wide, Ink.width(line, letters))
+	wide += 60.0
+	var box := Rect2(most.x if aside else clampf((size.x - wide) / 2.0, most.x, most.y - wide), 6.0, wide, (60 if aside else 46) + 24 * lines.size())
 	Ink.strip(_caption, "slip", box, 24)
-	Ink.write_middle(_caption, world.caption.who, box.position + Vector2(wide / 2.0, 24), 18, Ink.BLOOD, Ink.tall)
-	Ink.write_middle(_caption, world.caption.text, box.position + Vector2(wide / 2.0, 50), letters)
+	Ink.write_middle(_caption, world.caption.who, box.position + Vector2(wide / 2.0, 29 if aside else 24), 18, Ink.BLOOD, Ink.tall)
+	for i in lines.size():
+		Ink.write_middle(_caption, lines[i], box.position + Vector2(wide / 2.0, (55 if aside else 50) + 24 * i), letters)
 
 
 func _draw_news(bottom: float) -> void:
@@ -862,16 +1091,32 @@ func _draw_news(bottom: float) -> void:
 			Ink.write_middle(self, lines[i], at + Vector2(0, 24.0 * i), Ink.fitting(longest, wide - 40.0, 22), Color(Ink.BLOOD if title else Ink.INK, shown))
 
 
+## From where to where the top edge is free: up to the map.
+func _room_above() -> Vector2:
+	return Vector2(8.0, size.x - 290.0)
+
+
+## How far down a boss's health reaches.
+func _top() -> float:
+	return BOSS if _foe() != null else 0.0
+
+
 ## The name of a place drips in from the top edge.
 func _draw_banner() -> void:
 	if world.banner_left <= 0.0 or world.over != "":
 		return
-	var drop := -130.0 * (1.0 - ease(clampf(minf(world.banner_left * 2.0, (4.0 - world.banner_left) * 4.0), 0.0, 1.0), 0.4))
-	var wide := clampf(maxf(Ink.width(world.banner.to_upper(), 36, Ink.tall), Ink.width(world.banner_tip, 20)) + 130.0, 330.0, 580.0)
-	var tip := Ink.fitting(world.banner_tip, wide - 110.0, 20)
-	Ink.strip(self, "stain_top", Rect2((size.x - wide) / 2.0, drop - 4, wide, 100 if world.banner_tip != "" else 66), 70)
+	var top := _top()
+	var drop := top - (130.0 + top) * (1.0 - ease(clampf(minf(world.banner_left * 2.0, (4.0 - world.banner_left) * 4.0), 0.0, 1.0), 0.4))
+	var most := _room_above()
+	var wide := clampf(maxf(Ink.width(world.banner.to_upper(), 36, Ink.tall), Ink.width(world.banner_tip, 20)) + 130.0, 330.0, minf(580.0, most.y - most.x))
+	var middle := clampf(size.x / 2.0, most.x + wide / 2.0, most.y - wide / 2.0)
+	var tip := Ink.broken(world.banner_tip, wide - 140.0, 20).split("\n") if world.banner_tip != "" and (top == 0.0 or world.banner_tip != world.strata.boss_name) else PackedStringArray()  # his name stands above it already
+	if tip.size() > 1:  # lines of about the same length, or the last word stands alone
+		var even := Ink.broken(world.banner_tip, Ink.width(world.banner_tip, 20) / tip.size() * 1.15, 20).split("\n")
+		if even.size() == tip.size():
+			tip = even
+	Ink.strip(self, "stain_top", Rect2(middle - wide / 2.0, drop - 4 - minf(top, 24.0), wide, minf(top, 24.0) + (66 if tip.is_empty() else 66 + 34 * tip.size())), 70)
 	var room := wide - 80.0
-	if _player.tier("mold") > 0:  # the long names end before its tufts
-		room = minf(room, size.x - 2.0 * (MoldSaves.ROW.x + MoldSaves.APART * _player.tier("mold") - 8.0))
-	Ink.poster(self, world.banner, Vector2(size.x / 2.0, 43 + drop), Ink.fitting(world.banner.to_upper(), room, 36, Ink.tall), Ink.BONE, true)
-	Ink.write_middle(self, world.banner_tip, Vector2(size.x / 2.0, 70 + drop), tip, Ink.PALE)
+	Ink.poster(self, world.banner, Vector2(middle, 43 + drop), Ink.fitting(world.banner.to_upper(), room, 36, Ink.tall), Ink.BONE, true)
+	for i in tip.size():
+		Ink.write_middle(self, tip[i], Vector2(middle, 70 + 22 * i + drop), 20, Ink.PALE)

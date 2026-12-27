@@ -31,7 +31,7 @@ REJECTED/NEEDS CLARIFICATION BEFORE ACTION
   download; ask first).
 PRIMARY RISKS
 - Difficulty is tuned against a bot, not a person.
-- The storybook lettering borrows fonts from the PC; without them a plainer one shows.
+- The lettering ships with the game since BETA 1.3; no text of ours is borrowed from the PC any more, only letters a player types that the hand has not got.
 REQUEST INTERPRETATION
 - "Polygonal, voxel based sounds like it could be the right wording. Just not tiles": one
   continuous surface with faceted, polygon-shaped banks. The rules still use a hidden grid.

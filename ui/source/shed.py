@@ -80,7 +80,7 @@ def sprayer(p, x, y, on):
     tank = curve([(x - 44, y - 44), (x - 46, y - 122), (x - 36, y - 140), (x - 18, y - 146), (x - 2, y - 138), (x + 4, y - 120), (x + 2, y - 44)])
     body(p, tank, COPPER, 74, on=on)
     glass = curve([(x + 10, y - 44), (x + 10, y - 114), (x + 16, y - 126), (x + 32, y - 126), (x + 40, y - 114), (x + 40, y - 44)])
-    body(p, glass, "9dbb5c", 74, on=on)
+    body(p, glass, "96d6d4", 74, on=on)
     p.pen([(x + 17, y - 108), (x + 16, y - 66)], 3.4, BONE if on else INK)
     for b in (-116, -76):
         p.pen([(x - 47, y + b), (x + 42, y + b + 2)], 4.6, taper=(0, 0))
@@ -193,7 +193,7 @@ def back():
     """Hooks for four tools on the left, a shelf at 386 for two machines on the right, earth for the writing from 582 on.
     The paper above, the earth below and the irons under the shelf are those of the potting bench."""
     r = np.random.default_rng(77)
-    bench = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pictures", "bench_back.png")).convert("RGB"), np.float32)
+    bench = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench_back.png")).convert("RGB"), np.float32)
     wall = np.zeros((H, W, 3), np.float32)
     lay = lambda under, color, alpha: under * (1 - alpha[..., None]) + np.array(color, np.float32) * alpha[..., None]
     # boards, none quite like the next; never two knots on one level, or the wall has eyes

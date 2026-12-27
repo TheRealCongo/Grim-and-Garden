@@ -84,7 +84,7 @@ func _gallery(which: Array) -> void:
 			print("%d passed, %d FAILED" % [passed, failures])
 			continue
 		var killer := id.trim_prefix("after_")
-		var run := {"gave_up": id == "crow", "killer": "" if id == "crow" else killer, "line": Epitaphs.KILLERS.get(killer, [Epitaphs.GAVE_UP])[0], "number": 7, "difficulty": Ledger.DIFFICULTIES.keys()[which.find(id) % 4], "seeds": 14, "headline": "Hole filled at last", "facts": [["Time below", "4:12"], ["Growths", "3"]],
+		var run := {"gave_up": id == "crow", "killer": "" if id == "crow" else killer, "line": Epitaphs.KILLERS.get(killer, [Epitaphs.GAVE_UP])[0], "number": 7, "difficulty": Ledger.DIFFICULTIES.keys()[which.find(id) % 4], "seeds": 14, "headline": "Hole filled at last", "facts": [["Time below", "4:12"], ["Wax seals", "3"], ["Growths", "11"], ["Relics", "6"], ["Seed", "MILDRED1888W"]],
 			"hook": "3 more seeds buy the Whetted Shovel at the potting bench.", "family": ["rotten", "bloom", "burrow"][which.find(id) % 3], "spend": false}
 		if id.begins_with("after_"):
 			var at: int = range(Content.STRATA.size()).filter(func(i): return Content.STRATA[i].boss == killer)[0]
@@ -249,15 +249,21 @@ func _newcomer() -> void:
 	Input.action_release("play_dead")
 	await wait(0.8)
 	player.pack.bloom = 45.0
+	player.tea = 1.0
 	world.spawn("turnip", player.position + Vector2(170, 60))
 	world.enemies[-1].alert = true
 	player.hp = 90.0
 	await wait(1.1)
-	check(hud._lesson == "spray", "a turnip and a full jar explain the spray")
+	check(hud._lesson == "spray", "a turnip and some tea explain the spray")
 	await picture("first_7_spray")
 	Input.action_press("spray")
-	await wait(0.4)
+	await wait(1.3)
 	Input.action_release("spray")
+	player.hp = 90.0
+	player.grace_left = 5.0
+	await wait(1.1)
+	check(player.tea <= 0.0 and hud._lesson == "dry", "a dry tank explains where tea comes from (%s, %.1f)" % [hud._lesson, player.tea])
+	await picture("first_7b_dry")
 	player.hp = 40.0
 	player.grace_left = 5.0
 	await wait(1.1)
@@ -265,16 +271,19 @@ func _newcomer() -> void:
 	await picture("first_8_dead")
 	clear.call()
 	player.pack.bloom = 0.0
+	Ledger.add("refilled")
 	Ledger.add("runs")  # or, still standing at the start, you would be shown the trail
 	world.time = hud.HELP_TIME + 0.5
 	await wait(2.4)
 	check(hud._lesson == "seals", "with nothing else going on: where the seals are")
 	await picture("first_9_seals")
-	for id in ["scooped", "compostings", "sprayed", "fooled", "seals", "runs"]:
+	for id in ["scooped", "compostings", "sprayed", "refilled", "fooled", "seals", "runs"]:
 		Ledger.add(id, 40)
 	world.add_pile(player.position + Vector2(90, 0), 40.0, "bloom")
 	await wait(2.4)
 	check(hud._lesson == "", "who has done it all is left alone")
+	player.tea = 1.0
+	hud._dry = false
 	for i in 6:
 		hud._teach(9.0)
 		Ledger.open("")
@@ -868,8 +877,8 @@ func _hud() -> void:
 	var pause: Control = world.get_node("HudLayer/Hud").screen
 	await click(middle(pause.planks.carry))
 	check(focus() == pause.cells[0], "What you carry leads into the table")
-	check(pause.cells.size() == 12 + 18 + 5 + 8 and pause.cells.all(func(cell): return Ink.picture("relic_" + cell.id) != null or Ink.picture(cell.id) != null), "everything there is has its place and its picture")
-	check(pause.cells.filter(func(cell): return cell.count > 0).size() == 12 + 5 + 5 + player.world.progress.UPGRADES.keys().filter(func(id): return player.perk(id) > 0).size(), "what you have is not grey")
+	check(pause.cells.size() == Content.MUTATIONS.size() + Content.RELICS.size() + Content.CURSED.size() + Content.SYNERGIES.size() + player.world.progress.UPGRADES.size() and pause.cells.all(func(cell): return Ink.picture("relic_" + cell.id) != null or Ink.picture(cell.id) != null), "everything there is has its place and its picture")
+	check(pause.cells.filter(func(cell): return cell.count > 0).size() == Content.MUTATIONS.size() + 5 + Content.SYNERGIES.size() + player.world.progress.UPGRADES.keys().filter(func(id): return player.perk(id) > 0).size(), "what you have is not grey")
 	for cell in pause.cells:
 		for text: String in pause._about(cell):
 			check(text.length() > 3 and "%d" not in text and "%s" not in text, "it says what it is")

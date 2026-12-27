@@ -1,8 +1,8 @@
-"""python make_sfx.py player|vermin|world|boss|heap|descent|gerald|menu|loops|rescue   makes that group
+"""python make_sfx.py player|vermin|world|boss|heap|descent|gerald|menu|loops|rescue|growths   makes that group
 python make_sfx.py json   writes sound/sounds.json from all of them"""
 import sys
 from sfx_core import *
-GROUPS = ("player", "vermin", "world", "boss", "heap", "descent", "gerald", "menu", "loops", "rescue")
+GROUPS = ("player", "vermin", "world", "boss", "heap", "descent", "gerald", "menu", "loops", "rescue", "growths")
 
 
 ORDER = {"clock_tick": "alternate", "seed_count": "climb"}

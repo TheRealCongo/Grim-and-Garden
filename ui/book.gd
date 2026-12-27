@@ -23,16 +23,20 @@ const LEFT := 584.0  # where the writing on the page begins
 const WIDE := 556.0
 const MIDDLE := 862.0
 const MOVES := {"up": "Walk up", "down": "Walk down", "left": "Walk left", "right": "Walk right", "walk": "Walk", "aim": "Aim", "shovel": "Shovel", "dash": "Dash", "scoop": "Scoop mulch",
-	"spray": "Spray mulch", "play_dead": "Play dead", "use": "Take, open", "throw": "Throw a gourd", "turn": "Turn the view", "turn_back": "Turn it back", "pause": "Pause"}
+	"spray": "Spray tea", "play_dead": "Play dead", "use": "Take, open", "throw": "Throw a gourd", "drink": "Drink from the flask", "turn": "Turn the view", "turn_back": "Turn it back", "pause": "Pause"}
 const TABS := {"settings": {"picture": "Picture", "screen": "Screen", "sound": "Sound", "playing": "Playing"}, "controls": {"keys": "Keyboard and mouse", "pad": "Controller"}}
 const TOP := 224.0  # where the first line of a page stands
 const STEP := 50.0
 const CLOSE := 45.0  # where there are eight of them
 const PATIENCE := 8.0  # seconds a line waits for its new button
-const CELL := 46.0  # a place in the table of what you carry
+const CELL := 38.5  # how wide a place in the table of what you carry is
+const ROW := 12  # places side by side
+const TABLE := Vector2(676, 172)  # its corner; what each kind is called stands left of it
+const TABLE_END := 454.0
 const HEADINGS := {"carry": "What you carry", "controls": "Controls", "settings": "Settings", "abandon": "Give up this grave?"}
 
 var title := ""
+var below := ""  # a line under it
 var player: Node2D  # whose belongings to list, or null on the title
 var page := ""
 var first := ""  # the page it opens on
@@ -47,7 +51,7 @@ var ask_now: Control  # the button for it
 var _looking := false  # it was pressed, so its answer belongs on the page
 var answers := []
 var cells := []  # the table of what you carry
-var _headings := []  # [what, first cell, cell after the last, where]
+var _headings := []  # [what, first cell, cell after the last, how many there can be]
 var _asking: Binding = null  # the line that waits for a new button
 var _asked := 0.0  # for how long already
 var _said := ""  # what became of the last change
@@ -226,8 +230,9 @@ func _fill_controls() -> void:
 	for side: String in ["keys", "pad"]:
 		var actions: Array = Keys.DEFAULTS[side].keys()
 		var rows := ceili(actions.size() / 2.0)
+		var step := minf(316.0 / rows, 45.0)
 		for i in actions.size():
-			var line := Binding.new(actions[i], MOVES[actions[i]], side, Rect2(596 + 276 * (i / rows), 216 + (i % rows) * 45, 262, 42))
+			var line := Binding.new(actions[i], MOVES[actions[i]], side, Rect2(596 + 276 * (i / rows), 216 + (i % rows) * step, 262, step - 3.0))
 			line.pressed.connect(_ask.bind(line))
 			_put(side, line)
 		var reset := Plank.new("Reset to default", Rect2(755, 534, 220, 46), 0.015)
@@ -328,6 +333,7 @@ func _draw() -> void:
 	Ink.draw(self, "earth", Vector2.ZERO)
 	Ink.draw(self, "sheet", PAGE)
 	Ink.poster(self, title, Vector2(214, 122), 62, Ink.BONE, true)
+	Ink.write_middle(self, below, Vector2(214, 151), 20, Ink.PALE)
 	Ink.poster(self, HEADINGS[page], Vector2(MIDDLE, 142), 42, Ink.INK, true)
 	match page:
 		"carry": _draw_carry()
@@ -360,27 +366,35 @@ func _draw_tabs() -> void:
 	Ink.write_middle(self, word, Vector2(MIDDLE, 608), Ink.fitting(word, 540, 19))
 
 
-## A table of everything there is to have, each kind under its heading.
+## A table of everything there is to have, each kind beside its name.
 func _fill_carry() -> void:
-	var found: Array = Content.RELICS.keys() + Content.CURSED.keys()
-	_add_cells("Grown on you", Content.MUTATIONS.keys(), Vector2(LEFT, 192), player.mutations, Content.places())
-	_add_cells("On your belt", found, Vector2(LEFT, 262), player.relics, player.LOOPS)
-	_add_cells("Two that work together", Content.SYNERGIES.keys(), Vector2(LEFT + 7 * CELL, 332), player.synergies)
-	_add_cells("From the potting bench", player.world.progress.UPGRADES.keys(), Vector2(LEFT, 402), [])
+	_add_cells("Growths", Content.MUTATIONS.keys(), player.mutations, Content.places())
+	_add_cells("Relics", Content.RELICS.keys() + Content.CURSED.keys(), player.relics, player.LOOPS)
+	_add_cells("Pairs", Content.SYNERGIES.keys(), player.synergies)
+	_add_cells("Bench", player.world.progress.UPGRADES.keys(), [])
 	for cell in cells.slice(0, Content.MUTATIONS.size()):
 		cell.count = player.tier(cell.id)
 		cell.most = player.TIERS
 	for cell in cells.slice(_headings[-1][1]):
 		cell.count = player.perk(cell.id)
 		cell.most = player.world.progress.UPGRADES[cell.id].levels
+	var rows := 0
+	for heading: Array in _headings:
+		rows += ceili((heading[2] - heading[1]) / float(ROW))
+	var high := minf((TABLE_END - TABLE.y - 8.0 * (_headings.size() - 1)) / rows, 46.0)  # and 8 between two kinds
+	var y := TABLE.y
+	for heading: Array in _headings:
+		heading.append(y)
+		for i in heading[2] - heading[1]:
+			cells[heading[1] + i].place(Rect2(TABLE + Vector2(i % ROW * CELL, y - TABLE.y + i / ROW * high), Vector2(CELL, high)))
+		y += ceili((heading[2] - heading[1]) / float(ROW)) * high + 8.0
 
 
-func _add_cells(heading: String, ids: Array, at: Vector2, have: Array, most := ids.size()) -> void:
-	_headings.append([heading, cells.size(), cells.size() + ids.size(), at, most])
-	for i in ids.size():
-		var row := i / 12
-		var cell := Cell.new(ids[i], Rect2(at + Vector2(i % 12 * CELL, row * 70.0), Vector2(CELL, CELL)))
-		cell.count = have.count(ids[i])
+func _add_cells(heading: String, ids: Array, have: Array, most := ids.size()) -> void:
+	_headings.append([heading, cells.size(), cells.size() + ids.size(), most])
+	for id: String in ids:
+		var cell := Cell.new(id, Rect2(TABLE, Vector2(CELL, CELL)))
+		cell.count = have.count(id)
 		add_child(cell)
 		cells.append(cell)
 
@@ -390,19 +404,19 @@ func _draw_carry() -> void:
 		var mine := 0
 		for cell in cells.slice(heading[1], heading[2]):
 			mine += 1 if cell.count > 0 else 0
-		Ink.write(self, heading[0], heading[3] + Vector2(4, -6), 18, Ink.BLOOD)
-		Ink.write(self, "%d of %d" % [mine, heading[4]], heading[3] + Vector2(14 + Ink.width(heading[0], 18), -6), 16, Color(Ink.INK, 0.9))
+		Ink.write(self, heading[0], Vector2(LEFT + 4, heading[4] + 20), 21, Ink.BLOOD)
+		Ink.write(self, "%d of %d" % [mine, heading[3]], Vector2(LEFT + 4, heading[4] + 38), 16, Color(Ink.INK, 0.9))
 	draw_polyline(PackedVector2Array([Vector2(LEFT + 4, 461), Vector2(MIDDLE - 60, 459), Vector2(LEFT + WIDE - 8, 462)]), Color(Ink.INK, 0.4), 1.5, true)
 	var chosen := get_viewport().gui_get_focus_owner()
 	if chosen not in cells:
-		Ink.write_column(self, "Point at anything to read what it does. What you have not got yet is grey.\nScoop up mulch, then play dead to compost it: that is how things grow on you.", Vector2(MIDDLE, 500), 520, 20)
+		Ink.write_column(self, "Point at anything to read what it does. What you have not got yet is grey.\nScoop up mulch, then play dead: it becomes health, growth and tea for your sprayer.", Vector2(MIDDLE, 500), 520, 20)
 		return
 	Ink.icon(self, chosen.id, Vector2(LEFT + 38, 510), 68.0, Color.WHITE if chosen.count > 0 else Cell.GREY)
 	var about := _about(chosen)
 	Ink.write(self, about[0], Vector2(LEFT + 86, 490), 24, Ink.BLOOD)
 	var y := 514.0
 	for text: String in [about[1], about[2]]:
-		draw_multiline_string(Ink.plain, Vector2(LEFT + 86, y), text, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 96.0, 19, -1, Ink.INK if y == 514.0 else Color(Ink.INK, 0.9))
+		Ink.write_lines(self, text, Vector2(LEFT + 86, y), WIDE - 96.0, 19, Ink.INK if y == 514.0 else Color(Ink.INK, 0.9))
 		y += Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, WIDE - 96.0, 19).y + 6.0
 
 
@@ -416,8 +430,15 @@ func _about(cell: Cell) -> Array:
 		return ["%s, %s" % [grown.name, Content.PLACES[grown.place].to_lower()], _sentence(Content.does(id, cell.count)), next]
 	if Content.SYNERGIES.has(id):
 		var both: Dictionary = Content.SYNERGIES[id]
-		var needs: Array = both.needs.map(func(need): return Content.MUTATIONS.get(need, Content.RELICS.get(need)).name + (" (have it)" if need in player.relics or player.tier(need) >= player.JOINS_IN else " (at tier 2)" if Content.MUTATIONS.has(need) else ""))
-		return [both.name, _sentence(both.text), "At work, because you have " + " and ".join(both.needs.map(func(need): return Content.MUTATIONS.get(need, Content.RELICS.get(need)).name)) + "." if cell.count > 0 else "Needs " + " and ".join(needs) + "."]
+		var all: Array = player.Pairs.halves(player, player.relics)
+		var needs: Array = both.needs.map(func(need):
+			var ways: Array = need if need is Array else [need]
+			var mine: Array = ways.filter(func(way): return player.Pairs.has_half(way, player.grown(), all, player.JOINS_IN))
+			if not mine.is_empty():
+				return [player.Pairs.name_of(mine[0]), true]
+			return [" or ".join(ways.map(func(way): return player.Pairs.name_of(way))) + (" (at tier 2)" if Content.MUTATIONS.has(ways[-1]) else ""), false])
+		var names: Array = needs.map(func(need): return need[0] + (" (have it)" if need[1] and cell.count == 0 else ""))
+		return [both.name, _sentence(both.text), ("At work, because you have " if cell.count > 0 else "Needs ") + " and ".join(names) + "."]
 	if player.world.progress.UPGRADES.has(id):
 		var ware: Dictionary = player.world.progress.UPGRADES[id]
 		return [ware.name, _sentence(ware.text), ("Bought. It stays for every run." if cell.most == 1 else "Level %d of %d. The levels add up and stay for every run." % [cell.count, cell.most]) if cell.count > 0 else "Not bought yet. The potting bench sells it for seeds."]

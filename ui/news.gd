@@ -2,8 +2,8 @@ extends Control
 ## The Daily Compost: what is new in this version, and the older issues behind it. It lies on the title once after every
 ## update, and again whenever somebody clicks the version number. What it says is in ui/news.json, the newest issue
 ## first. An issue with a lot to say is several entries with the same version, one for each page.
-## "What really changed" turns it over: there the same file's `changes` stand in plain words, every version one after the other. An entry with
-## `waiting` is the version being made. Players never see it; for the release it gets its number and loses that word.
+## "What really changed" turns it over: there the same file's `changes` stand in plain words, every version one after the other. What has
+## `waiting`, on either side, is the version being made. Players never see it; for the release it gets its number and loses that word.
 
 signal leave
 
@@ -26,8 +26,10 @@ const LIST_COLUMN := 412.0
 const LIST_SIZE := 18
 const DASH := 16.0  # how far a line of the list stands in
 
+static var published := OS.has_feature("template")  # as players have it. The tests look at both
+
 var _printed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-var issues: Array = _printed.issues
+var issues: Array = _printed.issues.filter(func(issue): return not (published and issue.has("waiting")))
 var open := 0
 var sheets := _set_list(_printed.changes)  # the pages of the back: {version, waiting, columns: [[{text, y, title}]]}
 var sheet := 0
@@ -82,12 +84,11 @@ func leaf(way: int) -> void:
 	queue_redraw()
 
 
-## To the other side, at the same version. From the newest issue to the top of the list, where the version being made lies.
+## To the other side, at the same version.
 func turn_over() -> void:
 	turned = not turned
 	if turned:
-		var newest: bool = issues[open].version == issues[0].version
-		sheet = 0 if newest else maxi(sheets.find_custom(func(page): return page.version == issues[open].version), 0)
+		sheet = maxi(sheets.find_custom(func(page): return page.version == issues[open].version), 0)
 	else:
 		open = maxi(issues.find_custom(func(issue): return issue.version == sheets[sheet].version), 0)
 	buttons.turn.label = "Front page" if turned else "What really changed"
@@ -99,7 +100,7 @@ func turn_over() -> void:
 func _set_list(changes: Array) -> Array:
 	var pages := []
 	for entry: Dictionary in changes:
-		if entry.has("waiting") and OS.has_feature("template"):
+		if entry.has("waiting") and published:
 			continue
 		var column := 2
 		var y := 0.0
@@ -180,7 +181,7 @@ func _draw_list(page: Dictionary) -> void:
 				continue
 			var at := Vector2(x + DASH, line.y + Ink.plain.get_ascent(LIST_SIZE))
 			draw_line(Vector2(x + 1.0, at.y - 5.0), Vector2(x + 9.0, at.y - 6.0), Ink.INK, 2.0, true)
-			draw_multiline_string(Ink.plain, at, line.text, HORIZONTAL_ALIGNMENT_LEFT, LIST_COLUMN - DASH, LIST_SIZE, -1, Ink.WRITTEN)
+			Ink.write_lines(self, line.text, at, LIST_COLUMN - DASH, LIST_SIZE, Ink.WRITTEN)
 			var named: int = line.text.find(": ")
 			if named > 0 and named < 40 and "." not in line.text.left(named):  # what the line is about, once more in red
 				Ink.write(self, line.text.left(named + 1), at, LIST_SIZE, Ink.BLOOD)
@@ -208,5 +209,5 @@ func _picture(id: String, caption: String) -> float:
 func _story(story: Dictionary, x: float, y: float) -> float:
 	var large := Ink.fitting(story.title, COLUMN, 23, Ink.tall)
 	Ink.write(self, story.title, Vector2(x, y + 14.0), large, Ink.BLOOD, Ink.tall)
-	draw_multiline_string(Ink.plain, Vector2(x, y + 38.0), story.text, HORIZONTAL_ALIGNMENT_LEFT, COLUMN, 19, -1, Ink.WRITTEN)
+	Ink.write_lines(self, story.text, Vector2(x, y + 38.0), COLUMN, 19, Ink.WRITTEN)
 	return y + 38.0 + Ink.plain.get_multiline_string_size(story.text, HORIZONTAL_ALIGNMENT_LEFT, COLUMN, 19).y + 8.0

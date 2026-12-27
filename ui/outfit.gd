@@ -3,6 +3,8 @@ extends RefCounted
 
 const Ink := preload("res://ui/ink.gd")
 const Ledger := preload("res://ledger.gd")
+const Model := preload("res://world3d/model.gd")
+const Figures := preload("res://world3d/figures.gd")
 
 const USUAL: Array[String] = ["undertaker"]
 const FEET := Vector2(240, 880)  # where the doll stands on the sheet its pieces were cut from
@@ -50,6 +52,9 @@ static func in_order(outfit: Array[String], characters: Dictionary, column: int,
 
 ## He himself on a menu, as Ink.character() draws anybody.
 static func undertaker(canvas: CanvasItem, outfit: Array[String], pose: String, clock: float, row: int, at: Vector2, size: float) -> void:
+	if outfit.all(Model.has):
+		Figures.draw(canvas, outfit, pose, clock, row, at, size)
+		return
 	var sheet := Ink._sheet(outfit[0])
 	var column := 0
 	if not sheet.is_empty():

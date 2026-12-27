@@ -168,7 +168,7 @@ func _scoop() -> void:
 func _spray() -> void:
 	await _open(15)
 	await _clearing()
-	player.pack.bloom = 70.0
+	player.tea = player.tea_max()
 	var side := _way(Vector2(1, 0.1))
 	_put("grub", side * 130.0)
 	_put("turnip", side.rotated(0.35) * 165.0)
@@ -178,23 +178,24 @@ func _spray() -> void:
 	await _snap("spray", _here() + Vector2(75, 0), 420)
 
 
-## He lies there, and in the corner the jar empties into the heart and the root.
+## He lies there, and in the belt the mulch becomes health, growth and tea.
 func _compost() -> void:
 	await _open(16)
 	await _clearing()
 	player.hp = 30.0
 	player.pack.bloom = 90.0
+	player.tea = 1.4
 	Input.action_press("play_dead")
-	await frames(170)
-	await _snap("compost", _here() + Vector2(-15, -20), 380)
+	await frames(125)  # any longer, and something grows on him
+	await _snap("compost", _here() + Vector2(-15, 28), 380)
 	world.get_node("HudLayer").show()
 	await frames(5)
 	await RenderingServer.frame_post_draw
-	var hud := root.get_texture().get_image().get_region(Rect2i(0, 0, 712, 236))
+	var hud := root.get_texture().get_image().get_region(Rect2i(236, 1204, 1020, 236))  # tanks, health and root, out of the belt
 	hud.convert(Image.FORMAT_RGB8)
-	hud.resize(440, 146, Image.INTERPOLATE_LANCZOS)
+	hud.resize(510, 118, Image.INTERPOLATE_LANCZOS)
 	var picture := Image.load_from_file("%s/compost.jpg" % folder)
-	picture.blit_rect(hud, Rect2i(0, 0, 440, 146), Vector2i.ZERO)
+	picture.blit_rect(hud, Rect2i(0, 0, 510, 118), Vector2i(0, picture.get_height() - 118))
 	picture.save_jpg("%s/compost.jpg" % folder, 0.92)
 
 

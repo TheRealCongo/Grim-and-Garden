@@ -3,6 +3,7 @@ extends Control
 ## Everything else stands still meanwhile. The vines creep in, and the two you leave wither.
 
 signal chose(id: String)  # "" for none of them
+signal refused  # and three others, please: Fussy Appetite
 
 const Ink := preload("res://ui/ink.gd")
 const Content := preload("res://content.gd")
@@ -13,18 +14,20 @@ const Replacing := preload("res://ui/replacing.gd")
 const READY_AFTER := 0.65  # before this nothing can be picked: you came here with a finger on a button
 const LEAVES := 0.75  # seconds from the pick to the end
 const HEADINGS := ["Something wants out", "You feel a sprout coming on", "Rot has its rewards", "That itch again"]
+const AGAIN := "Fussy, are we?"  # over the next three
 
 var cards: Array[Card] = []
 var clock := 0.0
 var leave: Plank
+var back: Plank = null  # sends them back, as long as he may
 var question: Replacing  # what sits there already would go: is that what you want?
 var picked := -1  # the last one is to leave them all
 var _left := LEAVES
 var _heading := ""
 
 
-func _init(ids: Array, player: Node2D) -> void:
-	_heading = HEADINGS[player.growths() % HEADINGS.size()]
+func _init(ids: Array, player: Node2D, others := false) -> void:
+	_heading = AGAIN if others else HEADINGS[player.growths() % HEADINGS.size()]
 	for i in ids.size():
 		var middle := 640.0 + (i - (ids.size() - 1) / 2.0) * 335.0
 		var card := Card.new(ids[i], Rect2(middle - 155.0, 168.0, 310.0, 430.0), [-0.025, 0.012, 0.03][i % 3], _then(ids[i], player), str(i + 1), player.next_tier(ids[i]))
@@ -32,6 +35,12 @@ func _init(ids: Array, player: Node2D) -> void:
 		cards.append(card)
 	leave = Plank.new("Leave all three", Rect2(480.0, 630.0, 320.0, 60.0))
 	leave.pressed.connect(_pick.bind(ids.size()))
+	if player.refusals > 0:
+		leave.position.x -= 184.0
+		back = Plank.new("Send them back (%d left)" % player.refusals, Rect2(650.0, 630.0, 350.0, 60.0), 0.015)
+		back.pressed.connect(func():
+			if picked < 0 and clock >= READY_AFTER:
+				refused.emit())
 
 
 ## What else it would change, a line for each.
@@ -53,6 +62,13 @@ func _ready() -> void:
 		cards[i].focus_neighbor_right = cards[i].get_path_to(cards[(i + 1) % cards.size()])
 	add_child(leave)
 	leave.focus_neighbor_top = leave.get_path_to(cards[cards.size() / 2])
+	if back != null:
+		add_child(back)
+		leave.focus_neighbor_right = leave.get_path_to(back)
+		back.focus_neighbor_left = back.get_path_to(leave)
+		back.focus_neighbor_top = back.get_path_to(cards[-1])
+		cards[-1].focus_neighbor_bottom = cards[-1].get_path_to(back)
+		cards[0].focus_neighbor_bottom = cards[0].get_path_to(leave)
 	cards[cards.size() / 2].grab_focus()
 	Ink.sound("page_turn", 0.6)
 
@@ -90,8 +106,12 @@ func _pick(which: int) -> void:
 
 
 func _show_cards(there: bool) -> void:
-	for plank: Plank in cards + [leave]:
+	for plank: Plank in cards + _planks():
 		plank.visible = there
+
+
+func _planks() -> Array:
+	return [leave] if back == null else [leave, back]
 
 
 ## Keeping it leads back to the three cards, as if nothing had been asked.
@@ -122,7 +142,8 @@ func _process(delta: float) -> void:
 	clock += delta
 	for i in cards.size():
 		cards[i].up = maxf(cards[i].up, clampf((clock - 0.12 * i) / 0.45, 0.0, 1.0))
-	leave.modulate.a = clampf((clock - 0.5) / 0.3, 0.0, 1.0) if picked < 0 else clampf(_left / 0.3, 0.0, 1.0)
+	for plank: Plank in _planks():
+		plank.modulate.a = clampf((clock - 0.5) / 0.3, 0.0, 1.0) if picked < 0 else clampf(_left / 0.3, 0.0, 1.0)
 	if picked >= 0:
 		_left -= delta
 		if _left <= 0.0:

@@ -186,7 +186,7 @@ func _draw_known(band: Dictionary, y: float, i: int) -> void:
 	var wide := size.x - 226.0
 	var x := 186.0 if left else 26.0
 	Ink.write(self, "Grave %d" % band.to, Vector2(x, y + 54), 32, Ink.BONE, Ink.tall)
-	draw_multiline_string(Ink.plain, Vector2(x, y + 82), words[int(band.to) / 10 % words.size()], HORIZONTAL_ALIGNMENT_LEFT, wide, 22, -1, YELLOW)
+	Ink.write_lines(self, words[int(band.to) / 10 % words.size()], Vector2(x, y + 82), wide, 22, YELLOW)
 
 
 func picture(by: String) -> Texture2D:

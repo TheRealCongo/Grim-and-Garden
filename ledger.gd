@@ -147,6 +147,8 @@ static func save_file() -> void:
 ## Every book is written like this, the bench's too: beside the old one first, and only a finished one takes its place. Whatever ends the game
 ## in the middle of it, one of the two is whole. False if there was no room, or nobody may write there.
 static func write(to: String, text: String) -> bool:
+	if not FileAccess.file_exists(to) and FileAccess.file_exists(to + HALF) and not _put_in_place(to):  # that one is all there is: not to be written into
+		return false
 	var file := FileAccess.open(to + HALF, FileAccess.WRITE)
 	if file == null:
 		return false
@@ -154,12 +156,18 @@ static func write(to: String, text: String) -> bool:
 	file.close()
 	if not whole or FileAccess.get_file_as_string(to + HALF) != text:  # a full disk
 		return false
-	for i in patience:  # a virus scanner may have its hands on it. Short, for it is in the middle of the game; read() finds the new one in any case
+	_put_in_place(to)  # if not, read() finds the new one
+	return true
+
+
+## The new book takes the place of the old one. On Windows the old one goes first, and may be gone even if this comes to nothing.
+static func _put_in_place(to: String) -> bool:
+	for i in patience:  # a virus scanner may have its hands on it. Short, for it is in the middle of the game
 		if i > 0:
 			OS.delay_msec(10)
 		if DirAccess.rename_absolute(to + HALF, to) == OK:
-			break
-	return true
+			return true
+	return false
 
 
 static func is_there(file: String) -> bool:
@@ -173,10 +181,13 @@ static func is_free(file: String) -> bool:
 
 
 ## What is in a book, or null. A whole new one beside it could not take its place the last time and knows more, whatever became of the old one; half
-## a new one is nothing. A book that cannot be read is put aside, because the next save would write over it.
+## a new one is nothing, and one from before the old one was last written (by a version that did not know of it) has nothing to say. A book that cannot be read is put aside, because the next save would write over it.
 static func read(from: String) -> Variant:
 	shut = false
-	for file: String in [from + HALF, from]:
+	var books: Array[String] = [from + HALF, from]
+	if books.all(FileAccess.file_exists) and FileAccess.get_modified_time(from) > FileAccess.get_modified_time(from + HALF):
+		books.reverse()
+	for file in books:
 		if not FileAccess.file_exists(file):
 			continue
 		var page := FileAccess.open(file, FileAccess.READ)

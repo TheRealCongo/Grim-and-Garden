@@ -16,10 +16,12 @@ RUNNER = os.path.join(os.path.dirname(HERE), "hd.sh")
 OUT = os.environ.get("STRENGTH_RESULTS") or os.path.join(HERE, "tests", "strength_results.jsonl")
 BOSSES = ["duke", "widow", "morell", "count"]
 BENCH = [80, 120, 200, 280]  # seeds spent at the potting bench by the time people meet each of them
-PLACES = dict(tunnel="head", worm="head", thorns="shoulders", pumpkin="shoulders", spore_burst="back", comfy_rot="belly", mold="belly", claw="shovel", festering="shovel", sap="spray", paws="spray", roots="feet")
+PLACES = dict(tunnel="head", worm="head", thorns="shoulders", pumpkin="shoulders", spore_burst="back", comfy_rot="belly", mold="belly", claw="shovel", festering="shovel", sap="spray", paws="spray", roots="feet",
+    lullaby="head", nightshade="head", boiling="back", volunteers="back", hedgehog="back", puncture="belly", good_arm="shovel", snapdragons="coat", undertow="coat", unmade_bed="feet")
 # How much a sensible player wants each: my reading of the numbers
-TASTE = dict(claw=1., mold=.9, roots=.8, paws=.75, tunnel=.65, sap=.6, spore_burst=.6, pumpkin=.6, festering=.55, comfy_rot=.4, thorns=.25, worm=.15)
-RELICS = dict(weeds=.9, dandelion=.85, jar_lid=.8, nail=.75, gourd=.75, truffle=.6, gloves=.5, spats=.5, salts=.5, locket=.45, pallor=.4, pack=.4, button=.2, wick=.2)
+TASTE = dict(claw=1., mold=.9, roots=.8, paws=.75, tunnel=.65, sap=.6, spore_burst=.6, pumpkin=.6, festering=.55, comfy_rot=.4, thorns=.25, worm=.15,
+    volunteers=.7, snapdragons=.55, undertow=.5, hedgehog=.45, nightshade=.45, puncture=.45, boiling=.4, lullaby=.4, good_arm=.4, unmade_bed=.35)
+RELICS = dict(weeds=.9, dandelion=.85, jar_lid=.8, nail=.75, gourd=.75, truffle=.6, gloves=.5, spats=.5, salts=.5, wheel=.5, locket=.45, letters=.4, front=.4, spare_coat=.4, pallor=.4, pack=.4, bell=.35, button=.2, wick=.2)
 CURSED = dict(tooth=.9, candle=.4, glutton=.35, hourglass=.15)
 
 

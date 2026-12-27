@@ -4,6 +4,7 @@ extends "res://tests/ui_shots.gd"
 ##   godot --path . --fixed-fps 60 --disable-vsync -s tests/ui_post.gd -- <picture folder> <port of the fake relay> <its file>
 
 const Report := preload("res://ui/report.gd")
+const Seeds := preload("res://seeds.gd")
 const NameCard := preload("res://ui/name_card.gd")
 const News := preload("res://ui/news.gd")
 const UpdateCard := preload("res://ui/update_card.gd")
@@ -234,7 +235,8 @@ func _form_in_a_run() -> void:
 	Report.address = relay + "/ok"
 	var world := Bot.open(self)
 	await wait(0.2)
-	world.start(11)
+	Seeds.next = "BIGWORM7"
+	world.start()
 	await wait(0.3)
 	await key(KEY_ESCAPE)
 	await wait(0.4)
@@ -247,7 +249,7 @@ func _form_in_a_run() -> void:
 	await wait(0.3)
 	var form: Control = pause.get_child(-1)
 	check(form.get_script() == Report and paused, "the pause screen has the form too")
-	check(form.about.world == world.strata.name and form.about.seed == str(world.level.dug_from), "and it knows the world and its seed")
+	check(form.about.world == world.strata.name and form.about.seed == "BIGWORM7", "and it knows the world and its seed")
 	await type("pppr Pressing p here, and r.")
 	check(form.field.text == "pppr Pressing p here, and r." and hud.screen == pause, "p does not end the pause while you write")
 	await picture("p_form_run")
@@ -261,10 +263,9 @@ func _form_in_a_run() -> void:
 	check(not paused and hud.screen == null, "and Escape still ends the pause")
 	# the seed makes the same land again
 	var tiles: PackedByteArray = world.level.tiles.duplicate()
-	var from: int = world.level.dug_from
 	world.start(99)
 	check(world.level.tiles != tiles, "another grave is another land")
-	world.rng.state = from
+	Seeds.next = "BIGWORM7"
 	world.start()
 	check(world.level.tiles == tiles, "the seed in the report digs the same land again")
 	world.free()
@@ -386,6 +387,8 @@ func _news() -> void:
 	check(paper.get_script() == News and focus() == paper.buttons.close, "after an update: first the name, then the paper")
 	check(paper.issues[paper.open].version == Ledger.version(), "this version's issue")
 	await picture("p_news_0")
+	while not paper.buttons.back.disabled:  # the version being made lies on top, here and never for players
+		await click(middle(paper.buttons.back))
 	for i in paper.issues.size():
 		check(paper.open == i, "issue %d is open" % i)
 		await wait(0.1)
@@ -428,6 +431,12 @@ func _news() -> void:
 	title.add_child(paper)
 	await wait(0.1)
 	check(paper.ends.max() <= News.BOTTOM, "it fits without the form too")
+	News.published = true
+	paper = News.new()
+	title.add_child(paper)
+	await wait(0.1)
+	check((paper.issues + paper.sheets).all(func(page): return not page.get("waiting", false)) and paper.open == 0 and paper.issues[0].version == Ledger.version(), "players do not see what is still being made")
+	News.published = false
 	Report.dev = true
 	title.queue_free()
 	await wait(0.1)
@@ -445,7 +454,7 @@ func _changes(paper: Control) -> void:
 	check(paper.buttons.turn.label == "Front page", "and says how to get back")
 	var printed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(News.FILE))
 	for issue: Dictionary in printed.issues:
-		check(printed.changes.any(func(entry): return entry.version == issue.version and not entry.has("waiting")), issue.version + " has its list")
+		check(printed.changes.any(func(entry): return entry.version == issue.version and entry.has("waiting") == issue.has("waiting")), issue.version + " has its list")
 	var waiting: Array = printed.changes.filter(func(entry): return entry.has("waiting"))
 	check(waiting.size() <= 1 and (waiting.is_empty() or printed.changes[0] == waiting[0]), "at most one is still being made, and lies on top")
 	for entry: Dictionary in printed.changes:

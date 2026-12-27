@@ -7,6 +7,7 @@ const Ink := preload("res://ui/ink.gd")
 const Plank := preload("res://ui/plank.gd")
 const Ledger := preload("res://ledger.gd")
 const Content := preload("res://content.gd")
+const Pairs := preload("res://pairs.gd")
 const Gerald := preload("res://gerald.gd")
 const OwnDig := preload("res://ui/own_dig.gd")
 const Fights := preload("res://fights.gd")
@@ -30,7 +31,8 @@ const HOUSES := [["turnip", 5], ["briarling", 4], ["private", 4], ["heapling", 4
 const GENTRY := {"duke": "Abdicated.", "widow": "Reunited, in a way.", "morell": "Discharged.", "count": "Composted. He asked for it."}
 
 const FIGHTS := 6  # spread: his fights with the four at the bottom
-const LAST := 7  # spread: always his own dig
+const GROWN := 7  # spread: everything that can grow on him or hang on his belt
+const LAST := 8  # spread: always his own dig
 const ENDED := {"won": "came back up from", "lost": "stayed in", "gave_up": "gave up in", "left": "walked out of"}
 ## In Gerald's hand: who lay down beside him, one line for each time. From the tenth on he has asked for a name.
 const GUESTS := ["A man with a shovel", "The same man?", "Tall turnip, wilted", "Him again", "A wasp. Brief", "Delivery. Refused", "Somebody's uncle", "Shovel man", "Must ask his name"]
@@ -40,6 +42,8 @@ const BY := {"turnip": "a turnip", "wasp": "a wasp", "grub": "a grub", "puffer":
 	"hog": "a truffle hog", "sergeant": "a sergeant", "heapling": "a heapling", "teapot": "a teapot", "tailcoat": "a tailcoat", "butler": "a butler", "geyser": "a geyser", "eye": "the Eye", "wire": "a tripwire", "cocoon": "a cocoon", "gun": "a gun", "pendulum": "a pendulum",
 	"host": "a host", "loom": "a loom stone", "horn": "the horn", "beam": "the limelight", "seed": "being a seed"}
 const LINES := 12  # fights on one page
+const THING := Vector2(59, 50)  # a place in the tables of growths and relics, eight in a row
+const FAMILIES := {"rotten": "Rot", "bloom": "Bloom", "burrow": "Burrow"}
 const AGAIN := [0.4, 0.09, 0.012]  # seconds until a held key moves on, then between two lines, and after a while
 ## How people spell who only heard it. The first that fits, but never the first letter.
 const HEARD := [["ph", "f"], ["ck", "k"], ["ng", "gn"], ["ee", "ea"], ["ei", "ie"], ["ie", "ei"], ["sh", "sch"], ["k", "ck"], ["c", "k"], ["y", "ie"], ["i", "y"]]
@@ -54,6 +58,9 @@ var first := 0  # the one on top of the page
 var _records := {}  # boss -> won, lost, left, best, usual
 var _held := 0.0  # seconds up or down has been held on that page
 var _wait := 0.0
+var things := {}  # everything on the pages about growths and relics -> its place there
+var chosen := ["", ""]  # which one the writing on each of the two is about
+var _last_chosen := ""
 
 
 ## Writing on the page that can be pressed.
@@ -82,6 +89,7 @@ func _init() -> void:
 	dig.size = Vector2(WIDE + 26.0, 532)
 	dig.visible = false
 	add_child(dig)
+	_lay_out_things()
 	for boss: String in Ledger.BOSSES:
 		_records[boss] = Fights.tally(boss).merged({"best": Fights.best(boss), "usual": Fights.usual(boss)})
 
@@ -135,6 +143,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif spread == FIGHTS and (event.is_action("ui_down") and first < _most() or event.is_action("ui_up") and first > 0):
 		get_viewport().set_input_as_handled()  # up and down belong to the list as long as there is more of it that way
+	elif spread == GROWN and (event.is_action("ui_down") and things.keys().find(_last_chosen) < things.size() - 1 or event.is_action("ui_up") and things.keys().find(_last_chosen) > 0):
+		get_viewport().set_input_as_handled()
+	elif spread == GROWN and event is InputEventMouse:
+		_point(make_input_local(event).position)
 	elif spread == FIGHTS and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_leaf(3 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3)
 	elif spread == LAST and dig.takes(event):
@@ -146,7 +158,7 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_turning = move_toward(_turning, 0.0, delta / TURN)
 	dig.visible = spread == LAST and _turning == 0.0
-	var way := int(signf(Input.get_axis("ui_up", "ui_down"))) if spread == FIGHTS and _turning == 0.0 else 0
+	var way := int(signf(Input.get_axis("ui_up", "ui_down"))) if spread in [FIGHTS, GROWN] and _turning == 0.0 else 0
 	if way == 0:
 		_held = 0.0
 		_wait = 0.0
@@ -161,7 +173,11 @@ func _process(delta: float) -> void:
 
 ## So many fights down the list, or up.
 func _leaf(by: int) -> void:
-	first = clampi(first + by, 0, _most())
+	if spread == GROWN:
+		var all := things.keys()
+		_choose(all[clampi(all.find(_last_chosen) + by, 0, all.size() - 1)])
+	else:
+		first = clampi(first + by, 0, _most())
 
 
 func _most() -> int:
@@ -205,6 +221,8 @@ func _page(number: int, base: Transform2D) -> void:
 		11: _day_rules(base)
 		FIGHTS * 2: _records_page(base)
 		FIGHTS * 2 + 1: _last_fights(base)
+		GROWN * 2: _growths(base)
+		GROWN * 2 + 1: _relics(base)
 		LAST * 2: _own_dig(base)
 		LAST * 2 + 1: draw_rect(Rect2(dig.position - RIGHT, dig.size), Color("6d5560"))  # until the page lies flat
 		_: _house(number - 2, base)
@@ -451,6 +469,114 @@ func _last_fights(base: Transform2D) -> void:
 		draw_line(Vector2(WIDE - 3, 92), Vector2(WIDE - 3, low), Color(Ink.INK, 0.35), 3.0, true)
 		draw_line(Vector2(WIDE - 3, top), Vector2(WIDE - 3, top + high), RED, 7.0, true)
 	_remark("%d to %d of %s" % [first + 1, first + LINES, thousands(fights.size())] if more else "The first one on the books." if fights.size() == 1 else "All since this book was opened.", 520)
+
+
+## Growths on the left, a row or more for each family; relics on the right, the cursed ones at the end.
+func _lay_out_things() -> void:
+	var y := 88.0
+	for family: String in FAMILIES:
+		var ids := Content.MUTATIONS.keys().filter(func(id): return Content.MUTATIONS[id].family == family)
+		for i in ids.size():
+			things[ids[i]] = Rect2(Vector2(i % 8, i / 8) * THING + Vector2(0, y), THING)
+		y += ceili(ids.size() / 8.0) * THING.y + 22.0
+	var found := Content.RELICS.keys()
+	for i in found.size():
+		things[found[i]] = Rect2(Vector2(i % 8, i / 8) * THING + Vector2(RIGHT.x - LEFT.x, 88), THING)
+	var row := ceili(found.size() / 8.0)
+	var cursed := Content.CURSED.keys()
+	for i in cursed.size():
+		things[cursed[i]] = Rect2(Vector2(8 - cursed.size() + i, row - 1) * THING + Vector2(RIGHT.x - LEFT.x, 88), THING)
+	chosen = [things.keys()[0], found[0]]
+	_last_chosen = chosen[0]
+
+
+func _choose(id: String) -> void:
+	if id == _last_chosen:
+		return
+	_last_chosen = id
+	chosen[0 if Content.MUTATIONS.has(id) else 1] = id
+	Ink.sound("menu_move")
+
+
+func _point(at: Vector2) -> void:
+	for id: String in things:
+		if things[id].has_point(at - LEFT):
+			_choose(id)
+
+
+## One of them in its table; what the writing is about has a frame round it.
+func _thing(id: String, off: float) -> void:
+	var box: Rect2 = things[id]
+	box.position.x -= off
+	if id in chosen:
+		var lit := 1.0 if id == _last_chosen else 0.4
+		draw_colored_polygon(PackedVector2Array([box.position + Vector2(3, 2), Vector2(box.end.x - 4, box.position.y + 1), box.end - Vector2(2, 2), Vector2(box.position.x + 5, box.end.y - 1)]), Color(Ink.RUST, 0.22 * lit))
+		draw_polyline(PackedVector2Array([box.position + Vector2(3, 2), Vector2(box.end.x - 4, box.position.y + 1), box.end - Vector2(2, 2), Vector2(box.position.x + 5, box.end.y - 1), box.position + Vector2(3, 2)]), Color(RED, lit), 2.0, true)
+	Ink.icon(self, id, box.get_center(), 43.0)
+
+
+func _growths(base: Transform2D) -> void:
+	_heading("What grows on me", base)
+	for id: String in things:
+		if Content.MUTATIONS.has(id):
+			_thing(id, 0.0)
+	for family: String in FAMILIES:
+		var head: Rect2 = things[Content.MUTATIONS.keys().filter(func(id): return Content.MUTATIONS[id].family == family)[0]]
+		Ink.write(self, FAMILIES[family], head.position + Vector2(4, -5), 19, RED)
+	var id: String = chosen[0]
+	var info: Dictionary = Content.MUTATIONS[id]
+	var y := _about(id, info.name, "%s. %s" % [Content.PLACES[info.place], _times("Grew", Ledger.count("grew_" + id))], 330.0)
+	for tier in [1, 2, 3]:
+		Ink.write(self, str(tier), Vector2(8, y + 1), 25, RED, Ink.tall)
+		y = _told(Content.does(id, tier), 34.0, y, 18) + 6.0
+
+
+func _relics(base: Transform2D) -> void:
+	_heading("What I took along", base)
+	Ink.write(self, "Relics", Vector2(4, 83), 19, RED)
+	for id: String in things:
+		if not Content.MUTATIONS.has(id):
+			_thing(id, RIGHT.x - LEFT.x)
+	var first_curse: Rect2 = things[Content.CURSED.keys()[0]]
+	var id: String = chosen[1]
+	var cursed: bool = Content.CURSED.has(id)
+	draw_line(first_curse.position - Vector2(RIGHT.x - LEFT.x + 4, -6), Vector2(first_curse.position.x - RIGHT.x + LEFT.x - 4, first_curse.end.y - 6), Color(RED, 0.8), 2.0, true)
+	Ink.write(self, "cursed", Vector2(first_curse.position.x - RIGHT.x + LEFT.x + 4, first_curse.end.y + 14), 19, RED)
+	var info: Dictionary = Content.CURSED[id] if cursed else Content.RELICS[id]
+	var y := _about(id, info.name, _times("Taken", Ledger.count("took_" + id)), 330.0)
+	y = _told(info.text, 0.0, y, 21) + 12.0
+	for pair: Dictionary in Content.SYNERGIES.values():
+		var others: Array = pair.needs.filter(func(need): return id not in _any_of(need))
+		if others.size() < pair.needs.size():
+			y = _told("Pair with %s: %s" % [" and ".join(others.map(func(need): return _either(_any_of(need).map(Pairs.name_of)))), pair.name], 0.0, y, 19, QUIET) + 6.0
+
+
+static func _either(names: Array) -> String:
+	return names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " or " + names[-1]
+
+
+static func _any_of(need: Variant) -> Array:
+	return need if need is Array else [need]
+
+
+## Its picture, its name and a line below. Returns where the text goes on.
+func _about(id: String, name: String, below: String, y: float) -> float:
+	draw_line(Vector2(0, y - 32), Vector2(WIDE, y - 33), Color(Ink.INK, 0.5), 1.5, true)
+	Ink.icon(self, id, Vector2(34, y + 2), 62.0)
+	Ink.write(self, name, Vector2(78, y), Ink.fitting(name, WIDE - 78.0, 29, Ink.tall), Ink.INK, Ink.tall)
+	Ink.write(self, below, Vector2(78, y + 24), 19, QUIET)
+	return y + 60.0
+
+
+## Writes from the left and returns where the next line would be.
+func _told(text: String, x: float, y: float, size: int, color := Ink.INK) -> float:
+	text = text.left(1).to_upper() + text.substr(1) + "."
+	Ink.write_lines(self, text, Vector2(x, y), WIDE - x, size, color)
+	return y + Ink.plain.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, WIDE - x, size).y
+
+
+static func _times(what: String, n: int) -> String:
+	return "%s %s" % [what, "once" if n == 1 else "%s times" % thousands(n)] if n > 0 else "No tally yet"
 
 
 static func how_it_ended(fight: Dictionary) -> String:

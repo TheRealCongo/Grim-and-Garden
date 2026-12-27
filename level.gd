@@ -27,7 +27,7 @@ const EVENING := ["The First Evening", "The trees had not been delivered yet."]
 enum {WALL, FLOOR, CRACKED, THORNS, SHUT, TREE, FENCE, POOL}
 
 var strata: Dictionary = Content.STRATA[0]
-var dug_from := 0  # the dice this land was made with: world.rng.state = this, then world.start(), makes it again
+var dug_from := 0  # the dice this land was made with: generate() makes it again with a `state` like this
 static var ROUND := range(8).map(func(i): return Vector2.from_angle(TAU * i / 8.0))
 static var CLOCK := range(12).map(func(i): return Vector2.from_angle(TAU * i / 12.0))
 

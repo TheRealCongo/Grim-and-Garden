@@ -119,6 +119,8 @@ import importlib.util as _iu
 if _iu.find_spec("wardrobe2"): from wardrobe2 import more; more(globals())
 if _iu.find_spec("wardrobe3"): from wardrobe3 import more; more(globals())
 if _iu.find_spec("wardrobe4"): from wardrobe4 import more; more(globals())
+GROWTHS = []          # what grows on him, see wardrobe5.py
+if _iu.find_spec("wardrobe5"): from wardrobe5 import more; more(globals())
 CLOSED = dict(gardener_smock=(.085,-.36),cook_apron=(.095,-.40),groom_tails=(9.,-9.),old_livery=(9.,-9.))          # how far forward his legs may cut the cloth, and down to where; none of the four shows his own tie
 PLAIN = lathe(slim(.92),"shirt",26,.012,8,sm=2,ell=EL)
 def holes_in(D, lim):
@@ -144,7 +146,7 @@ def piece(nm, D):
     return [(U.SHOVEL if nm=="shovel" else _made[nm],D["shovel"])]+holes(bare(D)+slimcoat(D))
 MOVES = ANIMS+[('grabbed',24,15)]; flat('claw','#3a2724')          # pulled under: one direction only, shared by all eight
 def blobs(): return {**{a:[(0.,0.,.30)]*n for a,n,_ in ANIMS}, 'grabbed':[(0.,(R[0,3]+.45*max(0,math.sin(math.radians(cleft.path(i)[1]))))*.5*PPU,(.30+.14*ease((i-6)/3))*max(0.,1-max(0.,(i-15)/4.))) for i in range(24) for R in (cleft.root(i),)]}
-def key(nm): return "undertaker_bare" if nm=="bare" else "wear_"+nm
+def key(nm): return "undertaker_bare" if nm=="bare" else ("grow_" if nm in GROWTHS else "wear_")+nm
 if __name__=="__main__":
     a = args(); names = a[0].split(","); every = tuple(range(8)); t0 = time.time()
     test = eval(a[2]) if len(a)>2 and a[1]=="test" else None; only = a[1].split(",") if len(a)>1 and not test else None; N = {m:c for m,c,_ in MOVES}

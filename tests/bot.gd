@@ -6,7 +6,7 @@ const View := preload("res://view.gd")
 const Tools := preload("res://tools.gd")
 const FOOTING := 78.0  # how far from a foe he likes to be: the reach of the shovel, and a little less
 const ACTIONS := ["left", "right", "up", "down", "aim_left", "aim_right", "aim_up", "aim_down",
-	"shovel", "spray", "scoop", "use", "throw", "dash", "play_dead"]
+	"shovel", "spray", "scoop", "use", "throw", "drink", "dash", "play_dead"]
 const DODGE_CHANCE := 0.6  # a person does not dodge everything
 const REACTION := 0.25  # seconds until a new circle on the ground is noticed at all
 
@@ -17,6 +17,8 @@ var explores := true  # false: heads for the Duke by the shortest way, skipping 
 var judged := {}
 var resting := false
 var goal_name := ""
+var _jet_first := 0.0  # since when he has been waiting for geysers
+var _jet_seen := -INF  # and when he last did
 var heading := []  # where it is walking to, and by which next point
 var _tap := false
 var _plan := Callable()  # what to do each tick until the next look round
@@ -87,6 +89,8 @@ func step(world: Node2D) -> void:
 	release_all()
 	pick(world)
 	look_down(world, 8.0)
+	if world.player.flask > 0 and world.player.max_hp() - world.player.hp >= world.JAR_HEAL:
+		Input.action_press("drink")
 	_tap = not _tap
 	var player = world.player
 	if player.seed_left > 0.0:
@@ -126,12 +130,10 @@ func play_build(world: Node2D, style := "") -> void:
 	if not goal_name.begins_with("fight"):
 		return
 	var foe = _foe if style == "spray" and is_instance_valid(_foe) else world.boss
-	if player.worn.get("cost", 0.0) > 0.0 and is_instance_valid(foe) and (player.grew("sap") or "weeds" in player.relics or "candle" in player.relics) and player.pack_total() >= 3.0 and foe.position.distance_to(player.position) < player.spray_reach():
-		# wet is wet: a drop now and then does it, and the rest of the jar heals
-		if foe.slow_left < 0.2 or (foe.get("soaked") != null and foe.soaked < 0.5):
-			Input.action_press("spray")
-	if style == "spray" and foe == _foe and is_instance_valid(foe) and not player.worn.has("pull") and player.pack_total() > player.pack_max() * 0.55 and player.hp > player.max_hp() * 0.6 and foe.position.distance_to(player.position) < player.spray_reach():
-		Input.action_press("spray")  # from as far as it reaches, and the last half of the jar is for healing
+	if player.tea > 0.0 and is_instance_valid(foe) and (player.grew("sap") or "weeds" in player.relics or "candle" in player.relics) and foe.position.distance_to(player.position) < player.spray_reach():
+		Input.action_press("spray")
+	if style == "spray" and foe == _foe and is_instance_valid(foe) and player.tea > 0.0 and foe.position.distance_to(player.position) < player.spray_reach():
+		Input.action_press("spray")  # from as far as it reaches
 	if style == "corpse":
 		_drop_dead(world)
 
@@ -369,7 +371,7 @@ func _rest(world: Node2D, threats: Array) -> bool:
 			blind_gap = minf(blind_gap, enemy.position.distance_to(player.position))
 	var full: bool = player.pack_total() >= player.pack_max() * 0.85
 	var hurt: bool = player.hp < player.max_hp() * 0.55
-	if not resting and player.pack_total() >= 25.0 and (hurt or full or (threats.is_empty() and player.pack_total() >= 45.0)) and blind_gap > 230.0:
+	if not resting and player.pack_total() >= 25.0 and (hurt or full or (threats.is_empty() and player.pack_total() >= (45.0 if player.worn.cost <= 0.0 or player.tea > player.tea_max() / 2.0 else 25.0))) and blind_gap > 230.0:
 		resting = true
 	elif resting and (player.pack_total() < 1.0 or blind_gap < 100.0):
 		resting = false
@@ -449,7 +451,10 @@ func _fight(world: Node2D, threats: Array) -> bool:
 	var armoured: bool = nearest.kind == "beetle" and not nearest.dazed
 	if armoured:
 		# Stand with a wall close behind and let it charge.
-		push("", -toward if gap < 300.0 else Vector2.ZERO)
+		if nearest.alert:
+			push("", -toward if gap < 300.0 else Vector2.ZERO)
+		else:  # with Nightshade it never sees him from there
+			_walk(world, nearest.position)
 		return true
 	var reach: float = player.held.reach - 32.0 + nearest.stats.radius
 	var in_sight: bool = world.level.in_sight(player.position, nearest.position)
@@ -459,7 +464,7 @@ func _fight(world: Node2D, threats: Array) -> bool:
 		Input.action_press("throw")
 	if player.worn.has("pull"):
 		_wheeze(world, nearest)
-	elif gap < 190.0 and player.pack_total() > (player.pack_max() * 0.55 if plays_dead else 5.0):
+	elif player.tea > 0.0 and gap < player.spray_reach() and in_sight:
 		Input.action_press("spray")
 	reach = minf(reach, maxf(FOOTING, player.held.get("handle", 0.0) + 60.0) + nearest.stats.radius)  # with a longer tool he stands no further off, or the duels would measure where he stands
 	if gap > reach - 14.0 or not in_sight:
@@ -691,7 +696,12 @@ func _walk(world: Node2D, to: Vector2) -> void:
 			var clock := fmod(world.time + geyser.phase, world.GEYSER_CYCLE)
 			if clock > 0.9:
 				goal_name = "wait for a geyser"
-				return
+				if world.time > _jet_seen + 1.0:
+					_jet_first = world.time
+				_jet_seen = world.time
+				if world.time < _jet_first + 2.0 * world.GEYSER_CYCLE:
+					return
+				break  # where they fire in a wave one of them is always about to: then it has to be run through
 	for pendulum in world.heap.pendulums if world.heap != null and world.here >= 0 and world.level.places[world.here].state == "" else []:
 		if pendulum.place != world.here:
 			continue

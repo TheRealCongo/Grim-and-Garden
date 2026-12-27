@@ -1,5 +1,5 @@
 extends Node2D
-## The undertaker: shovel, dash, scoop, spray and play dead, all fed by one compost pack. What he holds and what he has on his
+## The undertaker: shovel, dash, scoop, spray and play dead. Mulch goes into the jar; playing dead turns it into health, growth and compost tea, and tea is what he sprays. What he holds and what he has on his
 ## back may be another tool out of the shed: its numbers are in tools.gd.
 
 const Strength := preload("res://strength.gd")
@@ -10,6 +10,7 @@ const Ledger := preload("res://ledger.gd")
 const Settings := preload("res://ui/settings.gd")
 const Sound := preload("res://sound.gd")
 const Tools := preload("res://tools.gd")
+const Pairs := preload("res://pairs.gd")
 
 const RADIUS := 16.0
 const BASE_HP := 100.0
@@ -34,9 +35,12 @@ const PACK_CLEARED := 0.7  # an overfull pack keeps smoking until it is down to 
 const SCOOP_REACH := 130.0
 const SCOOP_SLOW := 0.6
 const MOUTHFUL := 10.0  # an overfull jar takes nothing of a pile until this much of it fits in again
+const FALL_TIME := 0.25  # The Stage Fall: he has to drop this shortly before the blow
+const STAGED := 0.5  # what is left of it then
+const STAGED_TIME := 0.6
 const CRUMB := 0.5  # less than this is not left lying
 
-const COLD := 1.0  # seconds of Cold Mulch that interrupt a wind-up
+const COLD := 1.0  # seconds of Cold Tea that interrupt a wind-up
 const CHILLED := 0.5  # and how long that lasts
 const SWALLOW := 34.0  # from the horn of Old Wheezer
 const TWO_MOUTHS := 160.0  # how fast mulch still comes to him while the Count breathes in too
@@ -58,6 +62,7 @@ const RISE_TIME := 0.35
 const COMPOST_RATE := 24.0  # mulch per second
 const CHOICES := 3  # growths to pick from when the root is full
 const HEAL_PER_MULCH := 0.5
+const CRUST_PER_MULCH := 0.25  # whatever makes mulch heal better does nothing for the crust
 const TIERS := 3  # how often the same thing can grow on you
 const JOINS_IN := 2  # from this tier on a growth works together with others
 const LOOPS := 6  # on his belt, one for each relic
@@ -73,8 +78,15 @@ const MOLD_HP := 35.0
 const SPREE_TIME := 3.0
 const SPREE_MOST := 5  # kills in a row that heal more each time
 const SPATS_TIME := 1.5
+const ROLL_REACH := 40.0  # what the Hearse Wheel runs over
+const ROLL_LEAST := 5.0  # so much mulch has to go into the jar for another dash
+const ROLL_SPARES := 1.0  # and so much of the jar it leaves free
 const TWITCH := 0.85  # who gets up again sooner than he could without any relic has not gathered himself: Pumpkin Wake is weaker
 const DUG := 0.6  # nor does Tunnel Dash hurt the same one as much again so soon
+
+const QUIET := 3.0  # so long after a swing, a spray or a dash the Nightshade hides him again
+const VOLUNTEER := 25.0  # mulch for each
+const VOLUNTEER_TIME := 10.0
 
 const SEED_TIME := 10.0
 const SEED_SPEED := 340.0
@@ -86,6 +98,16 @@ var aim := Vector2.RIGHT  # where the pointer is: spray and gourds go there
 var facing := Vector2.DOWN  # where he looks: the way he last walked, or where he swings. The shovel hits there
 var pack := {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
 var choices := []  # what could grow on you now; everything waits until you `grow` one of them
+var refusals := 0  # Fussy Appetite: how often he may still send all three back in this grave
+var _refused: Array[String] = []  # the ones he has sent back from this offer
+var _tastes := []  # the families of this offer, the one he composted most of first
+var crust := 0.0  # what has set on him at full health: blows wear it down before they reach him
+var flask := 0  # full jars in the Hip Flask
+var staged := 0.0  # runs down after a Stage Fall that worked
+var _dropped := INF  # seconds since he pressed to play dead
+var _awake_since := -9  # the tick in which a menu was closed
+var tea := 0.0  # in the right tank, in seconds of spray
+var brewing := false  # some of it is just being made
 var composted := {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
 var used := {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}  # the same, over the whole run: the Count can taste it
 var mutations: Array[String] = []
@@ -104,6 +126,8 @@ var scooping := false
 var held := Tools.made("shovel", 0)  # the tool in his hand, with the steps he has bought: see tools.gd
 var worn := Tools.made("sprayer", 0)  # and the one on his back
 var swung := {"way": Vector2.DOWN, "reach": 0.0, "arc": 0.0, "round": false}  # the last swing as it hit, for the picture
+var quills := 0  # Hedgehog's Grudge: on his back
+var quiet_left := 0.0  # Nightshade: since he last did something one would notice
 var trap := {}  # the rake beside his corpse: {pos, left, sprung, under}
 var risen_left := 0.0  # the next cut goes all the way round
 var breathing := false  # Old Wheezer
@@ -114,12 +138,18 @@ var _hook_left := 0.0  # how far it still pulls
 var _walks := Vector2.ZERO
 var _early := false  # the next swing is ready before its time
 var _stabs := 0
+var mourned_left := 0.0  # Convincing: they take him for dead so long, whatever he does
+var _slops := 0  # swings with an overfull jar since he last let go
+var _fed := 0.0  # mulch composted since the last Volunteer got up
 var still_time := 0.0
 var rise_left := 0.0
 var dash_left := 0.0
 var dash_cooldown := 0.0
 var dash_direction := Vector2.RIGHT
 var dash_struck := []
+var dashed_from := Vector2.INF  # where his last dash in this world began
+var _rolled := 0.0  # mulch the Hearse Wheel has run over in this dash
+var _rung := false  # the Safety Bell has rung since he lay down
 var shovel_cooldown := 0.0
 const GOURD_TIME := 7.0
 const GOURD_THROW := 230.0
@@ -147,6 +177,11 @@ func _input(event: InputEvent) -> void:
 		_mouse_aim = true
 	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.4:
 		_mouse_aim = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		_awake_since = Engine.get_physics_frames()
 
 
 func equip(hand: String, back: String) -> void:
@@ -209,6 +244,18 @@ func pack_max() -> float:
 	return PACK + (POCKETS if "pack" in relics else 0.0) + bench("satchel")
 
 
+## What the right tank holds, in seconds of spray.
+func tea_max() -> float:
+	return Strength.now.tea_tank + bench("tank")
+
+
+## What so much mulch gives. Old Wheezer has nothing to put it in.
+func tea_from(mulch: float) -> float:
+	if worn.cost <= 0.0:
+		return 0.0
+	return mulch / 100.0 * Strength.now.tea_tank * Strength.now.tea_share[perk("brew")] * (0.5 if "glutton" in relics else 1.0)
+
+
 func pack_total() -> float:
 	return pack.rotten + pack.bloom + pack.burrow
 
@@ -217,9 +264,39 @@ func mutation_cost() -> float:
 	return Strength.now.full if growths() == TIERS * Content.places() else Strength.now.first + Strength.now.step * growths() + Strength.now.dear * maxi(growths() - Strength.now.dear_from, 0)
 
 
+## What the crust can take; 0 without one from the bench.
+func crust_max() -> float:
+	return bench("crust")
+
+
+## How many jars fit into the flask; 0 without one.
+func flask_max() -> int:
+	return int(bench("flask"))
+
+
+## A jar out of the flask. False when it is empty or he is whole.
+func drink() -> bool:
+	if flask == 0 or hp >= max_hp():
+		return false
+	flask -= 1
+	heal(world.JAR_HEAL)
+	Sound.play("jar_drunk")
+	return true
+
+
 ## True while sighted enemies take you for a corpse.
 func looks_dead() -> bool:
 	return lying and still_time >= SETTLE_TIME * worn.settle * (0.5 if "pallor" in relics else 1.0)
+
+
+## Vermin see and smell him only from half as far.
+func unnoticed() -> bool:
+	return grew("nightshade") and quiet_left <= 0.0
+
+
+## More than the jar wants to hold, whether or not that slows him.
+func overfull() -> bool:
+	return brimful or bloated
 
 
 func heal(amount: float) -> void:
@@ -240,6 +317,7 @@ func take_relic(id: String, instead := "") -> void:
 	relics.erase(instead)
 	relics.append(id)
 	Ledger.add("relics")
+	Ledger.add("took_" + id)
 	hp = minf(hp + (30.0 if id == "jar_lid" else 0.0), max_hp())
 	var info: Dictionary = Content.CURSED.get(id, Content.RELICS.get(id))
 	spend(maxf(pack_total() - pack_max(), 0.0))
@@ -265,12 +343,12 @@ func in_place_of(id: String) -> String:
 
 ## Which pairs work, with these growths and their tiers and these relics.
 static func pairs(growing: Dictionary, held: Array) -> Array:
-	return Content.SYNERGIES.keys().filter(func(id): return Content.SYNERGIES[id].needs.all(func(need): return need in held or growing.get(need, 0) >= JOINS_IN))
+	return Content.SYNERGIES.keys().filter(func(id): return Content.SYNERGIES[id].needs.all(func(need): return Pairs.has_half(need, growing, held, JOINS_IN)))
 
 
 ## The same as a line for a card: what that would wake and what it would end.
 func changes(growing: Dictionary, held: Array) -> String:
-	var then := pairs(growing, held)
+	var then := pairs(growing, Pairs.halves(self, held))
 	var says := []
 	for id: String in Content.SYNERGIES:
 		if (id in then) != (id in synergies):
@@ -279,7 +357,7 @@ func changes(growing: Dictionary, held: Array) -> String:
 
 
 func _match_synergies() -> void:
-	var now := pairs(grown(), relics)
+	var now := pairs(grown(), Pairs.halves(self, relics))
 	for id: String in now:
 		if id not in synergies:
 			tell("%s! %s" % [Content.SYNERGIES[id].name, Content.SYNERGIES[id].text])
@@ -293,6 +371,7 @@ func tell(text: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	brewing = false
 	if world.over != "" or world.pulled() > 0.0 or world.held():
 		return
 	dash_cooldown = maxf(dash_cooldown - delta, 0.0)
@@ -305,8 +384,14 @@ func _physics_process(delta: float) -> void:
 	_prick_left = maxf(_prick_left - delta, 0.0)
 	_woken += delta
 	glow = maxf(glow - delta, 0.0)
+	staged = maxf(staged - delta, 0.0)
+	_dropped += delta
 	news_left = maxf(news_left - delta, 0.0)
 	risen_left = maxf(risen_left - delta, 0.0)
+	quiet_left = maxf(quiet_left - delta, 0.0)
+	mourned_left = maxf(mourned_left - delta, 0.0)
+	if not Input.is_action_pressed("shovel"):
+		_slops = 0
 	spraying = false
 	breathing = false
 	scooping = false
@@ -321,11 +406,15 @@ func _physics_process(delta: float) -> void:
 		_get_up()
 		_update_aim(move)
 		_dash(move)
-	if _kept != "" and (Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("shovel") or _kept == "spray" and worn.cost > 0.0 and pack_total() <= 0.0):
+	if _kept != "" and (Input.is_action_just_pressed("dash") or Input.is_action_just_pressed("shovel") or _kept == "spray" and worn.cost > 0.0 and tea <= 0.0):
 		_kept = ""
 	for action in ["play_dead", "scoop", "spray"]:  # noticed here, or a tap in the middle of a dash would be lost
-		if Settings.now[action] == "press" and Input.is_action_just_pressed(action):
+		if Settings.now[action] == "press" and Input.is_action_just_pressed(action) and not (action == "spray" and worn.cost > 0.0 and tea <= 0.0):  # a dry tank ends nothing else
 			_kept = "" if _kept == action else action
+	if Input.is_action_just_pressed("play_dead") and _holds("play_dead"):  # with "press once" the second press gets him up
+		_dropped = 0.0
+	if Input.is_action_just_pressed("drink") and not lying and Engine.get_physics_frames() > _awake_since + 1:  # B may only have closed a menu
+		drink()
 
 	if hook != null and (Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0 or _holds("play_dead")):
 		hook = null
@@ -338,28 +427,34 @@ func _physics_process(delta: float) -> void:
 		_move(dash_direction * DASH_SPEED * delta)
 		if grew("tunnel"):
 			_dash_through()
+		if "wheel" in relics:
+			_roll_over()
+		world.sprouts.pass_by()
+		if "carried" in synergies:
+			world.pairs.pass_by()
+		if dash_left <= 0.0:
+			world.sprouts.pull_up()
 		return
 
 	if _holds("play_dead"):
+		var lay := lying
+		_rung = _rung and lying
 		lying = true
 		breath = 0.0
 		var dead_before := looks_dead()
 		still_time += delta
+		if not lay and tier("unmade_bed") == TIERS and world.sprouts.in_bed(position):  # who made it lies in it
+			still_time += SETTLE_TIME * worn.settle
 		if looks_dead():
 			if not dead_before:
-				Ledger.add("played_dead")
-				if pack_total() > 0.0:
-					Ledger.add("compostings")
-				if "pack" in relics:  # what does not fit into the jar itself, all at once
-					_compost(maxf(pack_total() - pack_max() + POCKETS, 0.0))
-				if held.has("springs") and trap.is_empty():  # once a nap, however often he flinches
-					_lay_trap()
+				_settle()
 			Ledger.add("lain", delta)
 			_compost(COMPOST_RATE * (1.0 + bench("urea") / 100.0) * delta)
 			if tier("worm") == TIERS:
 				_call_worms(delta)
 		if grew("thorns") and _prick_left <= 0.0:
 			_prick()
+		world.sprouts.lie(delta)
 		if not trap.is_empty():
 			_watch_trap()
 		return
@@ -380,9 +475,9 @@ func _physics_process(delta: float) -> void:
 			_breathe(delta)
 		elif breath > 0.0:
 			_puff()
-	elif _holds("spray") and pack_total() > 0.0:
+	elif _holds("spray") and tea > 0.0:
 		_spray(delta)
-	if Input.is_action_just_pressed("spray") and pack_total() <= 0.0 and worn.cost > 0.0:
+	if Input.is_action_just_pressed("spray") and tea <= 0.0 and worn.cost > 0.0:
 		Sound.play("spray_empty")
 	if Input.is_action_just_pressed("use") and not world.usable().is_empty():
 		world.use(world.usable())
@@ -408,17 +503,44 @@ func _dash(move: Vector2) -> void:
 	dash_direction = move.normalized() if move != Vector2.ZERO else facing
 	dash_left = DASH_TIME
 	dash_struck.clear()
+	dashed_from = position
+	_rolled = 0.0
 	dash_cooldown = DASH_COOLDOWN * by_tier("paws", 1.0, 0.6, 0.5, 0.33)
+	quiet_left = QUIET
+	world.sprouts.set_off()
 	if "spats" in relics:
 		spats_left = DASH_TIME + SPATS_TIME
 	if "truffle" in relics:
 		world.truffles.append({"pos": position, "left": 8.0})
 
 
+## Slow Puncture throws him the other way. It is a dash in everything but what it costs.
+func blown(way: Vector2) -> void:
+	dash_direction = way
+	dash_left = DASH_TIME
+	dash_struck.clear()
+	dashed_from = position
+	_rolled = 0.0
+
+
 ## Whether you are at it: the button is down, or with "press once" it was pressed and nothing has ended it since. Only one
 ## thing at a time goes on by itself.
 func _holds(action: String) -> bool:
 	return _kept == action if Settings.now[action] == "press" else Input.is_action_pressed(action)
+
+
+## From now on he looks dead.
+func _settle() -> void:
+	Ledger.add("played_dead")
+	if pack_total() > 0.0:
+		Ledger.add("compostings")
+	if "pack" in relics:  # what does not fit into the jar itself, all at once
+		_compost(maxf(pack_total() - pack_max() + POCKETS, 0.0))
+	if held.has("springs") and trap.is_empty():  # once a nap, however often he flinches
+		_lay_trap()
+	if "bell" in relics and not _rung and dashed_from != Vector2.INF:
+		_rung = true
+		world.ring_bell(dashed_from)
 
 
 func _get_up() -> void:
@@ -432,6 +554,14 @@ func _get_up() -> void:
 				enemy.hurt(Strength.now.wake[tier("pumpkin")] * gathered * power(), position.direction_to(enemy.position) * 400.0)
 		if "fungal_cap" in synergies:
 			world.clouds.append({"pos": position, "radius": WAKE_REACH, "left": 2.5, "dps": Strength.now.cap_cloud, "hurts": "vermin"})
+	if grew("unmade_bed") and looks_dead() and still_time >= world.sprouts.BED_AFTER:
+		world.sprouts.make_bed(position)
+	if looks_dead() and "spare_coat" in relics:
+		world.leave_coat(position)
+	if looks_dead() and "wrong_side" in synergies:
+		world.pairs.wake_up(position)
+	if looks_dead() and "haunting" in synergies:
+		world.pairs.haunt(position)
 	if held.has("rise") and still_time >= held.rise:
 		risen_left = held.rise_time
 	lying = false
@@ -467,7 +597,14 @@ func hurt(amount: float, attacker: Node2D, by := "", what := "") -> void:
 		return
 	grace_left = HIT_GRACE
 	hook = null
-	if "pallor" in relics and looks_dead() and not _shrugged:
+	if perk("fall") > 0 and lying and _dropped <= FALL_TIME:  # he was on his way down anyway
+		_dropped = INF
+		staged = STAGED_TIME
+		amount *= STAGED
+		if not looks_dead():
+			still_time = SETTLE_TIME * worn.settle
+			_settle()
+	elif "pallor" in relics and looks_dead() and not _shrugged:
 		_shrugged = true
 	else:
 		still_time = 0.0  # a corpse that flinches is not a corpse
@@ -475,7 +612,11 @@ func hurt(amount: float, attacker: Node2D, by := "", what := "") -> void:
 	if attacker != null and grew("thorns"):
 		attacker.hurt(THORN_DAMAGE * tier("thorns"), position.direction_to(attacker.position) * 160.0)
 	Sound.play("hurt")
-	_lose(amount, by, what)
+	quills = mini(quills + 1, int(by_tier("hedgehog", 0, 5, 8, 8)))
+	var whistles := grew("puncture") and overfull()
+	_lose(amount * (0.5 if whistles else 1.0), by, what)
+	if whistles and hp > 0.0 and world.over == "":
+		world.sprouts.whistle(attacker)
 
 
 ## Slow damage from spore clouds. It does not make you flinch.
@@ -488,6 +629,10 @@ func _lose(amount: float, by: String, what := "", seeps := false) -> void:
 	if immortal or world.is_safe():  # your thorns may have just beaten the boss
 		return
 	var harm: float = amount * world.progress.factor("damage")
+	if not seeps and crust > 0.0:  # a blow wears the crust down by half of its strength, and only what breaks through reaches him
+		var worn_off := floorf(harm / 2.0)
+		harm = 0.0 if worn_off <= crust else harm - 2.0 * crust
+		crust = maxf(crust - worn_off, 0.0)
 	if world.fight != null:
 		if what == "":
 			what = world.doing(by)
@@ -499,11 +644,15 @@ func _lose(amount: float, by: String, what := "", seeps := false) -> void:
 		var more := tier("mold") - mold_used
 		Sound.play("mold_holds" if more > 0 else "mold_tears")
 		tell("Stubborn Mold keeps you standing: " + ("that was the last time" if more == 0 else "%d left" % more))
+		if "convincing" in synergies:
+			world.pairs.pass_away()
 	if hp <= 0.0:
 		hp = 0.0
 		if "dandelion" in relics and not dandelion_used:
 			dandelion_used = true
 			seed_left = SEED_TIME
+			if "funeral" in synergies:
+				world.pairs.bury(position, SEED_TIME)
 			lying = false
 			world.plant_soil()
 			tell("You drift off as a seed. Find the glowing soil!")
@@ -529,6 +678,7 @@ func _drift(delta: float) -> void:
 
 func resprout() -> void:
 	seed_left = 0.0
+	world.allies.assign(world.allies.filter(func(ally): return not ally.has("body")))  # he is back in it
 	hp = max_hp() * SEED_HP
 	grace_left = 1.5
 	world.shake = 8.0
@@ -542,6 +692,7 @@ func let_go() -> void:
 	trap = {}
 	spraying = false
 	breathing = false
+	brewing = false
 	breath = 0.0
 	risen_left = 0.0
 	_early = false
@@ -586,9 +737,9 @@ func shovel_damage() -> float:
 	return _sharpened(held.damage)
 
 
-## Whatever makes the shovel hit harder does the same for every other tool in his hand. All of it goes into one sum.
+## Whatever makes the shovel hit harder does the same for every other tool in his hand. All of it goes into one sum, and the Good Arm on top.
 func _sharpened(harm: float, brittle := false) -> float:
-	return harm * (power() + (Strength.now.nail if "nail" in relics else 0.0) + (Strength.now.tooth if "tooth" in relics else 0.0) + (Strength.now.weeds if brittle else 0.0))
+	return harm * Strength.now.arm[tier("good_arm")] * (power() + (Strength.now.nail if "nail" in relics else 0.0) + (Strength.now.tooth if "tooth" in relics else 0.0) + (Strength.now.weeds if brittle else 0.0))
 
 
 func shovel_time() -> float:
@@ -610,6 +761,7 @@ func _swing_shovel() -> void:
 	risen_left = 0.0
 	var landed := 0
 	var felled := 0
+	var noticed := tier("nightshade") < TIERS  # somebody saw it who lived to tell
 	hook = null
 	for enemy in world.enemies.duplicate():
 		if _in_cone(facing, enemy.position, enemy.stats.radius, reach, arc):
@@ -622,9 +774,17 @@ func _swing_shovel() -> void:
 			if held.has("crumb") and landed == 0:
 				_knock_loose(enemy)
 			landed += 1
+			var saw: bool = enemy.alert or enemy == world.boss
+			if grew("good_arm") and world.sprouts.throw(enemy, aim if _mouse_aim else facing, blow):
+				noticed = true
+				continue
+			if tier("nightshade") > 1 and not saw:
+				blow *= 2.0
+				Sound.play("unseen_blow", enemy.position)
 			enemy.venom += blow * Strength.now.venom[tier("festering")]
 			enemy.hurt(blow, position.direction_to(enemy.position) * maxf(held.push, 1.0), true)
 			felled += int(enemy.hp <= 0.0)
+			noticed = noticed or saw or enemy.hp > 0.0
 			if held.has("drag") and not enemy.get("asleep"):
 				if enemy.stands_firm():
 					_hook(enemy)
@@ -633,6 +793,12 @@ func _swing_shovel() -> void:
 				enemy.bleed = held.bleeds
 				enemy.bleed_left = held.bleed_time
 			world.shake = maxf(world.shake, 3.0)
+	if noticed or landed == 0:
+		quiet_left = QUIET
+	world.pairs.let_loose(aim if _mouse_aim else facing)
+	if grew("boiling") and overfull():
+		_slops += 1
+		world.sprouts.slop(aim if _mouse_aim else facing, _slops)
 	for pot in world.pots.duplicate():
 		if _in_cone(facing, pot, 14.0, reach, arc):
 			world.smash_pot(pot)
@@ -697,6 +863,21 @@ func _dash_through() -> void:
 				enemy.windup_left = 0.0 if enemy.title == "" and enemy != world.boss else enemy.windup_left
 
 
+## The Hearse Wheel: what he dashes over is in the jar, but never the last bit that would make it overfull: a dash gets him out of trouble
+## and may not slow him. Enough of it, and he may dash again, once for each dash.
+func _roll_over() -> void:
+	for pile in world.piles.duplicate():
+		if pile.pos.distance_to(position) < ROLL_REACH and world.level.in_sight(position, pile.pos):
+			var before := pack_total()
+			_draw_in(pile, INF, ROLL_SPARES)
+			_rolled += pack_total() - before
+	if _rolled >= ROLL_LEAST:
+		_rolled = -INF
+		Sound.play("wheel_rolls", position)
+		dash_cooldown = 0.0
+		glow = maxf(glow, 0.4)
+
+
 ## Every fifth stab that hits. The crumb is taken from the heap whoever is stabbed would leave, so nobody is worth more for it.
 func _knock_loose(enemy: Node2D) -> void:
 	_stabs += 1
@@ -747,8 +928,9 @@ func spray_reach() -> float:
 
 func _spray(delta: float) -> void:
 	spraying = true
+	quiet_left = QUIET
 	_look(aim)
-	spend(worn.cost * Strength.now.sap_cost[tier("sap")] * delta)
+	tea = maxf(tea - worn.cost * Strength.now.sap_cost[tier("sap")] * delta, 0.0)
 	var damage := spray_damage()
 	for enemy in world.enemies.duplicate():
 		if _in_cone(aim, enemy.position, enemy.stats.radius, spray_reach(), spray_arc()):
@@ -773,7 +955,7 @@ func wet(enemy: Node2D, time: float) -> void:
 		_light(enemy)
 
 
-## Cold Mulch: a second of it, and the wind-up is forgotten.
+## Cold Tea: a second of it, and the wind-up is forgotten.
 func _chill(enemy: Node2D, delta: float) -> void:
 	enemy.chill += delta
 	if enemy.chill >= COLD and enemy.windup_left > 0.0 and not enemy.is_heavy():
@@ -860,10 +1042,11 @@ func _scoop(delta: float) -> void:
 
 
 ## Brings a pile so much closer, and into the jar once it is there. True when some of it went in.
-func _draw_in(pile: Dictionary, step: float) -> bool:
+## `spare`: so much of the jar stays free.
+func _draw_in(pile: Dictionary, step: float, spare := 0.0) -> bool:
 	var worth := 2.0 if "glutton" in relics else 1.0  # what one mulch from a pile is in the jar
-	var room := pack_max() - pack_total()
-	if room <= 0.01 or brimful and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it while he sprays
+	var room := pack_max() - spare - pack_total()
+	if room <= 0.01 or brimful and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it
 		return false
 	pile.erase("raked")
 	pile.pos = pile.pos.move_toward(position, step)
@@ -879,7 +1062,7 @@ func _draw_in(pile: Dictionary, step: float) -> bool:
 		return true
 	if pile.has("lain"):  # in the Heap: it does not get up at once
 		pile.lain = 0.0
-	if not brimful:
+	if not brimful and spare == 0.0:
 		tell("The jar is full. The rest stays here.")
 	return true
 
@@ -901,29 +1084,81 @@ func spend(amount: float) -> Dictionary:
 	return taken
 
 
+## Mulch turns into health, growth and tea. What does not fit into the tank runs off, and the rest goes on as before.
 func _compost(mulch: float) -> void:
 	var taken := spend(mulch)
+	var brewed := minf(tea_from(taken.rotten + taken.bloom + taken.burrow), maxf(tea_max() - tea, 0.0))
+	tea += brewed
+	brewing = brewing or brewed > 0.0
 	var health := HEAL_PER_MULCH * by_tier("roots", 1.0, 1.5, 1.8, 2.2) * (0.5 if "glutton" in relics else 1.0) * (1.0 + bench("gut") / 100.0)
+	if grew("unmade_bed") and world.sprouts.in_bed(position):
+		health *= Strength.now.bed_heals
 	for family in taken:
 		composted[family] += taken[family]
 		used[family] += taken[family]
-		heal(taken[family] * health)
+		var good: float = taken[family] * health
+		var spare := clampf((hp + good - max_hp()) / good, 0.0, 1.0) if good > 0.0 else 0.0  # the share of it that he has no use for sets into a crust
+		crust = maxf(crust, minf(crust + taken[family] * spare * CRUST_PER_MULCH, crust_max()))
+		heal(good)
+		_fed += taken[family]
+	if grew("volunteers"):
+		_call_volunteers()
+	else:
+		_fed = 0.0
 	if choices.is_empty() and composted.rotten + composted.bloom + composted.burrow >= mutation_cost():
 		_sprout()
 
 
+## A small turnip gets up on your side for every so much mulch. While as many are up as can be, the next one waits.
+func _call_volunteers() -> void:
+	var up: int = world.allies.filter(func(ally): return ally.has("turnip")).size()
+	var most := int(by_tier("volunteers", 0, 1, 3, 3))
+	while _fed >= VOLUNTEER and up < most:
+		_fed -= VOLUNTEER
+		up += 1
+		world.allies.append({"pos": world.level.slide(position, Vector2.from_angle(TAU * up / 3.0) * 46.0, 12.0), "left": VOLUNTEER_TIME, "bite": 0.0, "turnip": true})
+		Sound.play("turnip_up", world.allies[-1].pos)
+	_fed = minf(_fed, VOLUNTEER)
+
+
 ## Offers three growths, new ones or the next tier of what you have: two from the family you composted most of and one from the next.
+## As long as something you have can still grow, one of the three is its next tier.
 ## Where a family is used up, the others fill in. Where something sits already, the new one would take its place.
 func _sprout() -> void:
 	offers += 1
-	var dice: RandomNumberGenerator = world.dice("growth %d" % offers)
-	var families := composted.keys()
-	families.sort_custom(func(a, b): return composted[a] > composted[b])
+	_tastes = composted.keys()
+	_tastes.sort_custom(func(a, b): return composted[a] > composted[b])
 	composted = {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
-	var left := families.map(func(family): return Content.MUTATIONS.keys().filter(func(id): return Content.MUTATIONS[id].family == family and tier(id) < TIERS and (id != "mold" or mold_used < next_tier(id))))
-	for from: int in [0, 0, 1, 2, 0, 1, 2, 0, 1, 1, 2, 2]:
-		if choices.size() < CHOICES and not left[from].is_empty():
-			choices.append(left[from].pop_at(dice.randi() % left[from].size()))
+	_refused.clear()
+	_offer(world.dice("growth %d" % offers))
+
+
+## What he has sent back comes last: only where nothing else is left. The next tier of something he has comes first.
+func _offer(dice: RandomNumberGenerator) -> void:
+	for again: bool in [false, true]:
+		var left := _tastes.map(func(family): return Content.MUTATIONS.keys().filter(func(id): return Content.MUTATIONS[id].family == family and tier(id) < TIERS and (id != "mold" or mold_used < next_tier(id)) and (id in _refused) == again))
+		var deal := [0, 0, 1, 2, 0, 1, 2, 0, 1, 1, 2, 2]
+		for from in left.size() if not again else 0:
+			var growing: Array = left[from].filter(grew)
+			if not growing.is_empty():
+				choices.append(growing[dice.randi() % growing.size()])
+				left[from].erase(choices[-1])
+				deal.erase(from)  # this card is one of its family's
+				break
+		for from: int in deal:
+			if choices.size() < CHOICES and not left[from].is_empty():
+				choices.append(left[from].pop_at(dice.randi() % left[from].size()))
+
+
+## Fussy Appetite: none of these, three others please. False when there is nothing to send back, or he has done it often enough.
+func refuse() -> bool:
+	if refusals <= 0 or choices.is_empty():
+		return false
+	refusals -= 1
+	_refused.append_array(choices)
+	choices.clear()
+	_offer(world.dice("growth %d refused %d" % [offers, _refused.size() / CHOICES]))
+	return true
 
 
 ## A newcomer keeps the tier of what was there.
@@ -937,6 +1172,7 @@ func grow(id: String) -> void:
 	choices.clear()
 	if id == "":
 		return
+	Ledger.add("grew_" + id)
 	var info: Dictionary = Content.MUTATIONS[id]
 	var old := in_place_of(id)
 	var to := next_tier(id)
@@ -959,11 +1195,12 @@ func grow(id: String) -> void:
 ## Pockets take what the jar cannot hold.
 func _update_bloat(delta: float) -> void:
 	var mulch := pack_total()
-	brimful = mulch >= pack_max() - 0.01 or (brimful and mulch > pack_max() * PACK_CLEARED)
+	var share := 0.5 if "small_jar" in synergies else 1.0  # The Small Jar is overfull so soon
+	brimful = mulch >= pack_max() * share - 0.01 or (brimful and mulch > pack_max() * share * PACK_CLEARED)
 	if grew("comfy_rot"):
-		bloated = mulch >= PACK - 0.01 or (bloated and mulch > PACK * PACK_CLEARED)
+		bloated = mulch >= PACK * share - 0.01 or (bloated and mulch > PACK * share * PACK_CLEARED)
 	else:
-		bloated = brimful and "pack" not in relics
+		bloated = brimful and "pack" not in relics and share == 1.0
 	if bloated and not lying:
 		for enemy in world.enemies.duplicate():
 			if enemy.position.distance_to(position) <= gas_reach():

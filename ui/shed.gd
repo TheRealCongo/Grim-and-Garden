@@ -132,7 +132,7 @@ class Step extends Ware:
 			Ink.write(self, "yours", Vector2(278 - Ink.width("yours", 21), 33), 21, Ink.LEAF)
 		else:
 			price(step.seeds, step.seeds <= progress.seeds, 276, 33, Ink.WRITTEN)
-		draw_multiline_string(Ink.plain, Vector2(18, 57), step.text, HORIZONTAL_ALIGNMENT_LEFT, 266, 18, -1, Ink.WRITTEN)
+		Ink.write_lines(self, step.text, Vector2(18, 57), 266, 18, Ink.WRITTEN)
 
 
 var progress: RefCounted
@@ -261,7 +261,7 @@ func take(hook: Hook) -> void:
 
 ## A tool, or the next step of the one that is his.
 func buy(ware: Ware) -> void:
-	var why := _why_not(ware)
+	var why: String = progress.SHUT if progress.is_shut() else _why_not(ware)
 	if why != "":
 		_refuse(ware, why)
 		return

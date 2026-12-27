@@ -37,6 +37,7 @@ static var _shown := {}  # what the window was last told
 static var _cards := []
 static var _asked_cards := false
 static var _unread := false  # another program had its hands on the file: nothing is written over it before it has been read
+static var _since := {}  # what he has changed all the same: it goes on top once it has been read
 static var _trying := ""  # the engine we are about to start again with, until its first pictures are there
 
 
@@ -44,6 +45,7 @@ static func open(file: String) -> void:
 	path = file
 	now = DEFAULTS.duplicate()
 	_unread = false
+	_since = {}
 	var saved: Variant = null
 	if path != "" and Ledger.is_there(path):
 		saved = Ledger.read(path)
@@ -67,11 +69,18 @@ static func open(file: String) -> void:
 
 ## Changes one thing, now and for good.
 static func change(what: String, value: Variant) -> void:
+	_choose(what, value)
+	if _unread:
+		_since.erase(what)  # the latest comes last
+		_since[what] = value
+	apply()
+	save_file()
+
+
+static func _choose(what: String, value: Variant) -> void:
 	_take(what, value)
 	if what == "graphics":
 		now.resolution = PRESETS[now.graphics].resolution
-	apply()
-	save_file()
 
 
 static func _take(what: String, value: Variant) -> void:
@@ -96,7 +105,11 @@ static func preset(what: String) -> Variant:
 
 static func save_file() -> void:
 	if _unread and Ledger.is_free(path):
+		var since := _since
 		open(path)
+		for what: String in since:
+			_choose(what, since[what])
+		apply()
 	if path != "" and not _unread:
 		Ledger.write(path, JSON.stringify(now.merged({"buttons": Keys.chosen, "chip": chip, "trying": _trying, "alt": true}), "\t"))
 

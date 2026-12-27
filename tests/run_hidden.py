@@ -3,11 +3,13 @@
     python tests/run_hidden.py <timeout seconds> <program> [arguments...]
 
 It runs at idle priority. For a speed measurement on a quiet PC, set KEEP_PRIORITY=1.
+Whatever ends with a crash or is stopped from outside leaves a line with its real code in silent_ends.txt in the temporary folder.
 """
 import ctypes
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from ctypes import wintypes
 
@@ -64,6 +66,11 @@ def main() -> int:
     for handle in (info.thread, info.process):
         kernel32.CloseHandle(handle)
     user32.CloseDesktop(desktop)
+    if code.value > 255:  # a shell shows 127 for all of these: a crash and a stop from outside look the same there
+        word = f"{time.strftime('%Y-%m-%d %H:%M:%S')} ended with 0x{code.value:08X}: {subprocess.list2cmdline(command)}"
+        print(word)
+        with open(os.path.join(tempfile.gettempdir(), "silent_ends.txt"), "a", encoding="utf-8") as file:
+            file.write(word + "\n")
     return code.value
 
 

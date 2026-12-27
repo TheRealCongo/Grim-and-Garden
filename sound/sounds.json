@@ -4995,5 +4995,332 @@
 		"wait": 1.25,
 		"seconds": 3.46,
 		"when": "the end of count: I was only resting."
+	},
+	"gob_lands": {
+		"group": "growths",
+		"takes": [
+			"gob_lands_1.wav",
+			"gob_lands_2.wav",
+			"gob_lands_3.wav",
+			"gob_lands_4.wav"
+		],
+		"volume_db": -5,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.36,
+		"when": "_run_gobs(): a hot gob of mulch lands, up to three times a second"
+	},
+	"slop_wave": {
+		"group": "growths",
+		"takes": [
+			"slop_wave_1.ogg",
+			"slop_wave_2.ogg",
+			"slop_wave_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.95,
+		"when": "slop(): every third swing without letting go, a whole wave of hot mulch"
+	},
+	"puncture": {
+		"group": "growths",
+		"takes": [
+			"puncture_1.ogg",
+			"puncture_2.ogg",
+			"puncture_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "whistle(): a blow goes into the swollen waistcoat and the wind whistles out"
+	},
+	"vermin_dozes": {
+		"group": "growths",
+		"takes": [
+			"vermin_dozes_1.ogg",
+			"vermin_dozes_2.ogg",
+			"vermin_dozes_3.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.93,
+			1.07
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.85,
+		"when": "doze(): vermin falls asleep on its feet"
+	},
+	"flower_bites": {
+		"group": "growths",
+		"takes": [
+			"flower_bites_1.wav",
+			"flower_bites_2.wav",
+			"flower_bites_3.wav",
+			"flower_bites_4.wav"
+		],
+		"volume_db": -5,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.24,
+		"when": "lie(): the Snapdragons bite, once a second while he lies there"
+	},
+	"turnip_up": {
+		"group": "growths",
+		"takes": [
+			"turnip_up_1.ogg",
+			"turnip_up_2.ogg",
+			"turnip_up_3.ogg"
+		],
+		"volume_db": -5,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "_call_volunteers(): a small turnip pulls itself out of the earth"
+	},
+	"bed_holds": {
+		"group": "growths",
+		"takes": [
+			"bed_holds_1.ogg",
+			"bed_holds_2.ogg",
+			"bed_holds_3.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "_run_beds(): vermin steps into the flower bed and is held"
+	},
+	"unseen_blow": {
+		"group": "growths",
+		"takes": [
+			"unseen_blow_1.ogg",
+			"unseen_blow_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.72,
+		"when": "_swing_shovel(): Nightshade doubles the first blow against somebody who has not noticed him; on top of the ordinary hit"
+	},
+	"arm_throws": {
+		"group": "growths",
+		"takes": [
+			"arm_throws_1.ogg",
+			"arm_throws_2.ogg",
+			"arm_throws_3.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "throw(): the shovel catches vermin in full flight and sends it off"
+	},
+	"undertow": {
+		"group": "growths",
+		"takes": [
+			"undertow_1.ogg",
+			"undertow_2.ogg",
+			"undertow_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "pull_up(): the dash ends and vermin come sliding after"
+	},
+	"quills_out": {
+		"group": "growths",
+		"takes": [
+			"quills_out_1.wav",
+			"quills_out_2.wav",
+			"quills_out_3.wav"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "set_off(): all his quills leave his back at once"
+	},
+	"quills_back": {
+		"group": "growths",
+		"takes": [
+			"quills_back_1.wav",
+			"quills_back_2.wav",
+			"quills_back_3.wav"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.55,
+		"when": "pass_by(): the quills are pulled out of vermin again"
+	},
+	"safety_bell": {
+		"group": "growths",
+		"takes": [
+			"safety_bell_1.ogg",
+			"safety_bell_2.ogg"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.96,
+		"when": "ring_bell(): the Safety Bell rings where his last dash began, once each time he lies down"
+	},
+	"return_to_sender": {
+		"group": "growths",
+		"takes": [
+			"return_to_sender_1.wav",
+			"return_to_sender_2.wav",
+			"return_to_sender_3.wav"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.5,
+		"when": "_send_back() and _bat_shell() with Return to Sender: one flies back as three; on top of the batted sound"
+	},
+	"wheel_rolls": {
+		"group": "growths",
+		"takes": [
+			"wheel_rolls_1.ogg",
+			"wheel_rolls_2.ogg",
+			"wheel_rolls_3.ogg"
+		],
+		"volume_db": -4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.75,
+		"when": "_roll_over(): the Hearse Wheel has run over enough mulch for another dash"
+	},
+	"coat_lies": {
+		"group": "growths",
+		"takes": [
+			"coat_lies_1.ogg",
+			"coat_lies_2.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.85,
+		"when": "leave_coat(): he gets up and the coat stays where it is"
+	},
+	"front_turns": {
+		"group": "growths",
+		"takes": [
+			"front_turns_1.wav",
+			"front_turns_2.wav",
+			"front_turns_3.wav"
+		],
+		"volume_db": 0.8,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.5,
+		"when": "_run_darts() and _run_blasts() with the Starched Front: something bounces off his shirt in a dash"
+	},
+	"tea_drips": {
+		"group": "growths",
+		"takes": [
+			"tea_drips_1.wav",
+			"tea_drips_2.wav",
+			"tea_drips_3.wav",
+			"tea_drips_4.wav",
+			"tea_drips_5.wav",
+			"tea_drips_6.wav",
+			"tea_drips_7.wav",
+			"tea_drips_8.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.34,
+		"when": "_drip(): one drop of compost tea falls into the tank on his back, while he lies there and brews; sound.gd says when"
+	},
+	"tea_full": {
+		"group": "growths",
+		"takes": [
+			"tea_full_1.wav",
+			"tea_full_2.wav",
+			"tea_full_3.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "_drip(): the tank is full, once until some of it has been used"
 	}
 }

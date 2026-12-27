@@ -72,7 +72,7 @@ static func fits(moment: String, run: Dictionary) -> bool:
 		"playing dead": return run.lying
 		"cursed": return run.cursed
 		"under a minute": return run.time < 60.0
-		"twenty minutes": return run.time >= 1200.0
+		"twenty minutes": return run.time >= 1200.0 and run.time < 1500.0
 		"never played dead": return not run.played_dead
 		"full jar": return run.jar >= 1.0
 		"gourd unused": return run.gourd and not run.threw

@@ -5,6 +5,9 @@ signal leave
 
 const Ink := preload("res://ui/ink.gd")
 const Plank := preload("res://ui/plank.gd")
+const Tag := preload("res://ui/tag.gd")
+const SeedCard := preload("res://ui/seed_card.gd")
+const Seeds := preload("res://seeds.gd")
 const Ledger := preload("res://ledger.gd")
 const Progress := preload("res://progress.gd")
 
@@ -14,6 +17,7 @@ var progress: RefCounted
 var shelves: RefCounted  # what a hardcore grave would begin with
 var stones := {}
 var back: Plank
+var seed_tag := Tag.new("", Rect2(846, 648, 226, 48), -0.015)  # for whoever may choose the land
 var picked := ""
 
 
@@ -57,6 +61,7 @@ static func ask(parent: Control, the_progress: RefCounted, then: Callable) -> Co
 			Ledger.save_file()
 			then.call())
 	screen.leave.connect(func():
+		Seeds.next = ""
 		screen.queue_free()
 		if is_instance_valid(before):
 			before.grab_focus())
@@ -78,6 +83,9 @@ func _init(the_progress: RefCounted) -> void:
 	back = Plank.new("Back", Rect2(1090, 644, 156, 56), 0.025)
 	back.pressed.connect(leave.emit)
 	add_child(back)
+	seed_tag.pressed.connect(_choose_seed)
+	add_child(seed_tag)
+	_name_seed()
 
 
 func _ready() -> void:
@@ -85,19 +93,33 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	var list: Array = stones.values()
 	for i in list.size():
-		_lead(list[i], list[i - 1], list[(i + 1) % list.size()], back)
-	_lead(back, back, back, list[-1])
+		_lead(list[i], list[i - 1], list[(i + 1) % list.size()], back, seed_tag)
+	_lead(seed_tag, seed_tag, seed_tag, list[-1], back)
+	_lead(back, back, back, seed_tag, list[-1])
 	stones[progress.difficulty].grab_focus()
 
 
 ## All ways are named, so that the keys never reach the buttons below this screen.
-func _lead(from: Control, left: Control, right: Control, over: Control) -> void:
+func _lead(from: Control, left: Control, right: Control, over: Control, below: Control) -> void:
 	from.focus_neighbor_left = from.get_path_to(left)
 	from.focus_neighbor_right = from.get_path_to(right)
 	from.focus_previous = from.focus_neighbor_left
 	from.focus_next = from.focus_neighbor_right
 	from.focus_neighbor_top = from.get_path_to(over)
-	from.focus_neighbor_bottom = from.get_path_to(over)
+	from.focus_neighbor_bottom = from.get_path_to(below)
+
+
+## Beat the Count, and you may say which land it is.
+func _choose_seed() -> void:
+	if Seeds.is_open():
+		Ink.lay_over(self, SeedCard.new(), _name_seed)
+	else:
+		Ink.sound("menu_refused")
+		seed_tag.shudder = 1.0
+
+
+func _name_seed() -> void:
+	seed_tag.label = "Seed " + Seeds.next if Seeds.next != "" else "Enter Seed"
 
 
 func _exit_tree() -> void:
@@ -106,6 +128,8 @@ func _exit_tree() -> void:
 
 func _input(event: InputEvent) -> void:
 	Ink.notice(event)
+	if get_child(-1).is_in_group("over"):
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		Ink.sound("menu_back")
@@ -125,7 +149,11 @@ func _draw() -> void:
 	for id: String in stones:
 		Ink.write_column(self, Ledger.DIFFICULTIES[id].text, Vector2(191 + i * 300, 506), 252, 21, Ink.BONE if id == picked else Ink.PALE)
 		i += 1
-	if back.has_focus() or picked == "":
+	if seed_tag.has_focus():
+		Ink.write(self, _about_seed(), Vector2(66, 604), 23, Ink.BONE)
+	if not Seeds.is_open():
+		Ink.draw(self, "lock", seed_tag.position + Vector2(-34, 2), 0.7)
+	if back.has_focus() or seed_tag.has_focus() or picked == "":
 		return
 	var info: Dictionary = Ledger.DIFFICULTIES[picked]
 	if picked == "hardcore":
@@ -150,6 +178,12 @@ func _draw_numbers(info: Dictionary, y: float) -> float:
 		Ink.write(self, pair[0], Vector2(x, y - 1), 21, Ink.BONE)
 		x += Ink.width(pair[0], 21) + 40.0
 	return x
+
+
+func _about_seed() -> String:
+	if not Seeds.is_open():
+		return "Beat Count Compost once, and you may choose the land you dig in."
+	return "The same seed is the same land. For this grave only." if Seeds.next != "" else "Type in the seed of a grave, and you dig in the same land again."
 
 
 func _kept() -> String:

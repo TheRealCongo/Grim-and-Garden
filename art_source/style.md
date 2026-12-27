@@ -106,6 +106,23 @@ Scripts: `wardrobe4.py` (rake, scythe, trowel, Old Wheezer), `wardrobe_order.py`
 - `x_shed_back` takes paper, earth and irons from `bench_back.png` and paints the boards itself: worn like the bench, but duller than the tools.
 - Two knots on one level in the shed wall are eyes.
 
+## The next ten growths (2026-12-25)
+
+Scripts: `wardrobe5.py` (the ten), `growth_props.py` (the long quill, the puffs, the flower bed), `relics.py` (all relics), `wardrobe_order.py over`, `tools_check.py`.
+
+- Order of work: `wardrobe.py hedgehog,boiling,...`, `wardrobe_order.py over hedgehog,boiling,...`, `wardrobe_pack.py grow_<id>`.
+- **Where a growth goes:** only the body and a slim coat are cut out of these sheets, because hats, coats and tools differ. So a growth is laid *between* his layers. `over` in `sprites.json` has one digit per picture, like `order`: straight over the body (0), the coat (1), the hat (2) or the tool (3). A growth on his back (hedgehog, boiling, volunteers) also never goes under Old Wheezer. This needs him drawn in layers: with one of the ten he is drawn from `undertaker_bare`, `wear_coat`, `wear_hat`, `wear_shovel` even in his usual clothes. Laid on top of everything they lie over his hat from the front.
+- **Quills:** `grow_hedgehog` itself is the short bristles. The long ones are one picture, the prop `quill` (upright, anchor = root). `quills` in the entry has one line of numbers per row: for every column eight times `root x, root y, tip x, tip y, over`, from his anchor, in sheet pixels (number `(column * 8 + quill) * 5`). Turn the picture from root to tip and stretch it in length only (root to tip is 65 px in the picture); `over` 1 = after everything, 0 = before the body. The first five are tier 1. The same picture flies and sticks in vermin.
+- Every growth starts inside him, under cloth or hair. That is why there is no edge.
+- Growths on his head sit on one side only, opposite the shovel: so the whole layer is before or behind any hat.
+- **Steam:** not in the sheets of `grow_boiling` and `grow_puncture`, so that it can show only while he boils or leaks. One picture, the prop `puffs`: three clouds side by side, 64 px each (`cells`), anchor = middle of a cloud. `puffs` in the entry has one line of numbers per row: for every column and every column of steam (Boiling Over two, the larger first; Slow Puncture one) `start x, start y, end x, end y, over`, from his anchor, in sheet pixels (number `(column * n + k) * 5`). End minus start is the way it leaves and how far. `over` 1 = after everything, 0 = before the body.
+- How the check pictures lay it (`puffs()` in `tools_check.py`): three clouds one behind the other, u = 0..1 from start to end. Size 0.15 at the start, 0.95 at half way, 1 at 0.85, then quickly gone, times 1 and 0.78 for Boiling Over, 0.68 for Slow Puncture. Sideways it slows down (`1-(1-u)^1.6`), upwards it gets faster (`u^1.25`), with a small sway. No turning: the light stays top left. The clouds further on are drawn first.
+- Steam made of single balls is a string of pearls, steam made of a tube is a trunk. Clouds of five balls, small at the start.
+- Good Arm is a badger's paw that holds the tool: dark fur, one pale stripe, four short claws round the handle that all bend the same way, a dark sleeve that ends above the elbow. The shovel is cut out of this sheet, so it is laid over the tool (`over`) and the handle still runs through the grip; checked with rake, scythe and trowel too. Claws spread out sideways and pale strips of cloth made it a bird's wing.
+- Clear pixels of these sheets carry no colour (`small()` in `wardrobe_pack.py`), which makes the files a tenth to a quarter smaller. Godot adds the edge colour on import.
+- Caps with stripes and no stalk are a jester's hat. The stalk has to be seen.
+- **As models (Dec 26):** `models/export.py -- wear:hedgehog,...` writes `models/grow_<name>.mdl`. The two heads of Snapdragons and the eight long quills are models of their own (`grow_snapdragons_1`, `_2`, `grow_quill_1` to `_8`), so that he wears as many as he has. The sheets, `over` and `quills` are not in the game: real depth does that. Lying down needed three changes: daisies on his soles, Undertow's left claw on the shovel, Good Arm's paw outside his hat.
+
 ## The Greenhouse (2026-12-24)
 
 Scripts: `room.py` (builds and renders the room), `room_light.py` (night, glass, lamp light, the lit things, the keys).

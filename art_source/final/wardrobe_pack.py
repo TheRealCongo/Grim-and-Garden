@@ -5,6 +5,10 @@ import sys, os, json, types
 from unittest.mock import MagicMock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 FRAME, ANCHOR = [340,365], [170,269]          # as in the undertaker's own entry
+def small(f):
+    """the same picture in a smaller file: clear pixels all alike (Godot itself puts the edge colour under them on import, fix_alpha_border), rows filtered"""
+    import numpy as np; from PIL import Image
+    a = np.array(Image.open(f)); a[a[...,3]==0] = 0; Image.fromarray(a).save(f+".tmp","PNG",compress_level=9); os.replace(f+".tmp",f)
 def order():
     class _NS: pass
     b = MagicMock(); b.types.NodeSocket = _NS; sys.modules["bpy"] = b; m = types.ModuleType("mathutils"); m.Matrix = MagicMock(); sys.modules["mathutils"] = m
@@ -45,3 +49,5 @@ if __name__=="__main__":
             if n=="wear_wheezer": o.pop("order")
             e.update(o); return e
         exec(compile(src,"packer.py","exec"),{"__name__":"__main__","__file__":os.path.join(os.path.dirname(os.path.abspath(__file__)),"packer.py"),"fit":fit})
+        if sys.argv[1].startswith("grow_"):
+            import gg; [small(os.path.join(gg.ART,f)) for f in json.load(open(os.path.join(gg.ART,"sprites.json")))["characters"][sys.argv[1]]["pages"]]

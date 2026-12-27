@@ -135,11 +135,15 @@ var effects: Effects
 var stretch := Vector2.ONE  # how the next body gives under a blow
 var draw_time := 0.0  # milliseconds the last frame took to draw
 
+const Model := preload("res://world3d/model.gd")
 const Outfit := preload("res://ui/outfit.gd")
 const Picture := preload("res://picture.gd")
 const Settings := preload("res://ui/settings.gd")
 const TORN_PAGE := preload("res://ui/pages/found.png")
-const GROWN := ["roots", "comfy_rot", "mold", "spore_burst", "tunnel", "claw", "thorns", "sap", "pumpkin", "festering", "paws", "worm"]  # which lies over which
+const GROWN := ["roots", "comfy_rot", "mold", "spore_burst", "tunnel", "claw", "thorns", "sap", "pumpkin", "festering", "paws", "worm",
+	"hedgehog", "boiling", "volunteers", "undertow", "unmade_bed", "snapdragons", "puncture", "good_arm", "lullaby", "nightshade"]  # which lies over which
+const STEAM := {"boiling": [1.0, 0.78], "puncture": [0.68]}  # how large the clouds of each leak are
+var _steam := {}  # growth -> for each of the eight sides: start x, y, end x, y and before or behind him, for every frame and leak
 var _sprouting: Array[String] = []  # files being loaded while you pick
 var outfit: Array[String] = ["undertaker"]  # the sheets he is drawn from, one over the other: see ui/outfit.gd
 
@@ -270,7 +274,7 @@ static func _all_art() -> Dictionary:
 			var listed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/sprites.json"))
 			for group in _listed:
 				for id in listed.get(group, {}):
-					if _files(listed[group][id]).all(func(file): return ResourceLoader.exists("res://art/" + file)):
+					if Model.has(id) or _files(listed[group][id]).all(func(file): return ResourceLoader.exists("res://art/" + file)):
 						_listed[group][id] = listed[group][id]
 	return _listed
 
@@ -284,7 +288,7 @@ static func fetch(strata: Dictionary, more: Array = []) -> bool:
 		var all := _all_art()
 		var files := more.duplicate()
 		for id in _cast(strata, Outfit.layers(all.characters)):
-			if all.characters.has(id):
+			if all.characters.has(id) and not Model.has(id):
 				files.append_array(_files(all.characters[id]).map(_page))
 		for id in all.props:
 			files.append("res://art/" + all.props[id].file)
@@ -1514,7 +1518,7 @@ func _fetch_way_down() -> void:
 	if world.progress.strata + 1 >= Content.STRATA.size():
 		return
 	for id: String in ["crack", "grab_" + Content.STRATA[world.progress.strata + 1].boss]:
-		if sheets.has(id) or not art.characters.has(id):
+		if sheets.has(id) or not art.characters.has(id) or Model.has(id):
 			continue
 		var files := _files(art.characters[id]).map(_page)
 		for file: String in files:  # one step a frame, so that none of them is felt
@@ -1699,8 +1703,26 @@ func _draw() -> void:
 		standing.append([_depth(_in_view[enemy]), _draw_enemy, enemy])
 	for dart in world.darts:
 		standing.append([_depth(_dart_at(dart)), _draw_dart, dart])
+	if art.props.has("unmade_bed"):
+		for bed in world.sprouts.beds:  # whoever is held in it stands in front of it
+			standing.append([_depth(bed.pos) - world.sprouts.BED, func(lies): _draw_prop("unmade_bed", lies.pos), bed])
+	for gob in world.sprouts.gobs:
+		standing.append([_depth(gob.pos), _draw_gob, gob])
+	for one in world.pairs.along:
+		if one.has("dart"):
+			standing.append([_depth(one.dart.pos), _draw_dart, one.dart.merged({"owner": world.player}, true)])  # his now, so gold
+	for quill in world.sprouts.quills:
+		standing.append([_depth(quill.pos), _draw_quill, quill])
+	if art.props.has("puffs"):
+		for cloud in world.clouds:
+			if cloud.has("steam"):
+				standing.append([_depth(cloud.pos), _draw_steam_over, cloud])
 	for gourd in world.gourds:
 		standing.append([_depth(gourd.to) + 40.0, _draw_gourd, gourd])
+	for coat in world.coats:
+		standing.append([_depth(coat.pos), _draw_spare_coat, coat])
+	if not world.bell.is_empty():
+		standing.append([_depth(world.bell.pos), _draw_lure.bind("relic_bell"), world.bell])
 	for ally in world.allies:
 		if _shows(_dug_at(ally)):
 			standing.append([_depth(_dug_at(ally)), _draw_ally, ally])
@@ -2014,18 +2036,25 @@ func _draw_ground_marks() -> void:
 			draw_arc(_shown(enemy), enemy.stats.radius + 12.0, enemy.guard.angle() - 1.4, enemy.guard.angle() + 1.4, 20, Color(0.75, 0.72, 0.8, 0.6), 5.0)
 	if world.heap != null:
 		_draw_heap_marks()
+	if not art.props.has("unmade_bed"):
+		for bed in world.sprouts.beds:
+			_draw_bed(bed.pos)
 	for cloud in world.clouds:
 		if cloud.get("tea", false):
 			_lay_discs()
 			draw_circle(cloud.pos, cloud.radius, Color(0.42, 0.2, 0.06, 0.5 * minf(cloud.left * 2.0, 1.0)))
 			draw_arc(cloud.pos, cloud.radius, 0, TAU, 32, Color(0.95, 0.66, 0.35, 0.7 * minf(cloud.left * 2.0, 1.0)), 2.5)
 			continue
+		if cloud.has("steam"):
+			_disc(cloud.pos, cloud.radius, Color(0.34, 0.3, 0.1, 0.45 * minf(cloud.left * 2.0, 1.0)))
+			_disc(cloud.pos, cloud.radius * (0.5 + 0.4 * fmod(world.time * 0.9, 1.0)), Color(0.9, 0.92, 0.8, 0.25 * (1.0 - fmod(world.time * 0.9, 1.0))))
+			continue
 		var color := Color(0.72, 0.8, 0.2, 0.3) if cloud.hurts == "player" else Color(0.35, 0.9, 0.6, 0.25)
 		_disc(cloud.pos, cloud.radius, color)
 	_lay_discs()
 	for blast in world.blasts:
 		_danger_circle(blast.pos, blast.radius, 1.0 - blast.left / blast.time)
-		if blast.has("from") and blast.left < player.held.late:  # now it can be batted back
+		if blast.has("from") and blast.left < (world.FRONT_LATE if "front" in player.relics else player.held.late):  # now it can be sent back
 			draw_arc(blast.pos, 30.0, 0, TAU, 24, Color(1.0, 0.85, 0.4, 0.9), 4.0)
 	for enemy in world.enemies:
 		if _in_view.has(enemy):
@@ -2347,13 +2376,80 @@ func _draw_gourd(gourd: Dictionary) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## A bone mole on your side: a ghostly mound with a lantern-yellow glint.
+## Earth and daisies where he has lain.
+func _draw_bed(at: Vector2) -> void:
+	_disc(at, world.sprouts.BED, Color("2c1d14", 0.8))
+	_disc(at, world.sprouts.BED * 0.8, Color("46301f", 0.9))
+	for i in 9:
+		var flower: Vector2 = at + Vector2.from_angle(i * 2.4) * world.sprouts.BED * (0.25 + 0.075 * i)
+		for petal in 5:
+			_disc(flower + Vector2.from_angle(TAU * petal / 5.0) * 5.0, 3.6, Color("e9e2cf"))
+		_disc(flower, 3.2, Color("d39a35"))
+
+
+func _draw_gob(gob: Dictionary) -> void:
+	var at := iso(gob.pos) + Vector2(0, -26)
+	var back := -iso(gob.way).normalized()
+	var drops: Array[Vector2] = [at + back * 25.0 + Vector2(0, 3.0), at + back * 14.0, at]  # it loses some on the way
+	for i in 3:
+		draw_circle(drops[i], [5.0, 8.5, 12.5][i], Color("1a120c"))
+	for i in 3:
+		draw_circle(drops[i], [3.2, 6.6, 10.4][i], Color("7d8a34"))
+	draw_circle(at + Vector2(1.5, 2.5), 6.5, Color("65702a"))
+	draw_circle(at + Vector2(-1.0, -1.5), 6.0, Color("7d8a34"))
+	draw_circle(at + Vector2(-3.5, -4.5), 2.4, Color("c9cf86"))
+
+
+func _draw_quill(quill: Dictionary) -> void:
+	var at := iso(quill.pos) + Vector2(0, -26)
+	var way: Vector2 = iso(quill.way).normalized()
+	if art.props.has("quill"):
+		_draw_spike(at - way * 20.0, way, 1.2)
+		return
+	draw_line(at - way * 16.0, at + way * 16.0, Color("1a120c"), 7.0)
+	draw_line(at - way * 14.0, at + way * 14.0, Color("d9c7a0"), 3.5)
+	draw_line(at + way * 6.0, at + way * 14.0, Color("4a382a"), 3.5)
+
+
+## Somebody on your side: a bone mole, a ghostly mound with a lantern-yellow glint; a small turnip; or his own body, while he is out of it.
 func _draw_ally(ally: Dictionary) -> void:
+	if ally.has("body"):
+		var goes: float = ally.pos.x + ally.pos.y
+		_draw_undertaker(_dug_at(ally), {"facing": rad_to_deg(ally.get("way", 0.0)), "walked": goes / 60.0, "moving": true}, "shovel" if ally.bite > 0.1 else "walk", clampf(1.0 - ally.bite * 2.0, 0.0, 0.99) if ally.bite > 0.1 else -1.0, Color(0.75, 0.85, 0.95, minf(ally.left * 2.0, 1.0)))
+		return
+	if ally.has("turnip"):
+		var walked: float = ally.pos.x + ally.pos.y
+		var rests: bool = world.player.lying and world.player.tier("volunteers") == world.player.TIERS
+		_draw_character("turnip", _dug_at(ally), {"facing": rad_to_deg(ally.get("way", 0.0)), "walked": walked / 60.0, "moving": true}, "hurt" if rests else "attack" if ally.bite > 0.25 else "walk", 0.5 if rests else -1.0, Color(0.85, 1.15, 0.8, minf(ally.left, 1.0)), Color("a07a9a"), 26.0, 0.0, 0.0, 0.7)
+		return
 	var tint := Color(0.75, 1.1, 0.95, minf(ally.left, 1.0))
 	if art.characters.has("mole"):
 		_draw_character("mole", _dug_at(ally), {"facing": rad_to_deg(sin(_dug_at(ally).x * 0.01) * PI), "walked": 0.0, "moving": false}, "attack" if ally.bite > 0.25 else "idle", -1.0, tint, Color("f0e8d0"), 40.0, 0.0)
 	else:
 		_draw_prop("mulch_burrow", _dug_at(ally) + Vector2(sin(world.time * 26.0 + _dug_at(ally).x) * 3.0, 0), tint, 1.3)
+
+
+## One of his long quills: where its root is, where it points, how long.
+func _draw_spike(root: Vector2, way: Vector2, size: float) -> void:
+	draw_set_transform(root, way.angle() + PI / 2.0, Vector2.ONE)
+	_draw_sprite("quill", Vector2.ZERO, Color.WHITE, size)
+	draw_set_transform(Vector2.ZERO)
+
+
+## The coat he has left lying: the one he wears, on the ground as it lay on him.
+func _draw_spare_coat(coat: Dictionary) -> void:
+	var id: String = "wear_" + Outfit.Ledger.wearing.get("coat", "coat")
+	var tint := Color(1, 1, 1, minf(coat.left * 3.0, 1.0))
+	if _sheet(id).is_empty():
+		_draw_prop("relic_spare_coat", coat.pos, tint)
+	else:
+		_draw_character(id, coat.pos, {"facing": 155.0 - rad_to_deg(turn), "walked": 0.0, "moving": false}, "lie", 0.999, tint, Color("7a4568"), 20.0)
+
+
+## The bell that vermin are looking at: the same picture as the relic, and it shakes.
+func _draw_lure(lure: Dictionary, id: String) -> void:
+	var shaken := Vector2(sin(world.time * 40.0) * 4.0, 0) if id == "relic_bell" else Vector2.ZERO
+	_draw_prop(id, lure.pos + shaken, Color(1, 1, 1, minf(lure.left * 3.0, 1.0)))
 
 
 func _draw_dart(dart: Dictionary) -> void:
@@ -3158,7 +3254,48 @@ func _draw_player(player: Node2D) -> void:
 	elif player.lying and player.looks_dead():
 		tint = Color(0.72, 0.85, 0.72)
 	_draw_saved(player, seen, pose, progress)
+	_draw_leaks(player, seen, pose, progress, 0)
 	_draw_undertaker(_shown(player), seen, pose, progress, tint)
+	_draw_leaks(player, seen, pose, progress, 1)
+
+
+## Overfull, Boiling Over steams from the jar and Slow Puncture leaks at the patch: three clouds one behind the other, from where
+## they come out to where they are gone. `side` 0 draws those behind him, 1 those before him.
+func _draw_leaks(player: Node2D, seen: Dictionary, pose: String, progress: float, side: int) -> void:
+	if not player.bloated or not art.props.has("puffs"):
+		return
+	for id: String in STEAM:
+		if id not in player.mutations or not art.characters.has("grow_" + id):
+			continue
+		var layer: Dictionary = art.characters["grow_" + id]
+		var cell := _cell(layer, seen, pose, progress)
+		if not _steam.has(id):
+			_steam[id] = layer.puffs.map(func(line): return line.split_floats(","))
+		var ways: PackedFloat64Array = _steam[id][cell.y]
+		for k in STEAM[id].size():
+			var i: int = (cell.x * STEAM[id].size() + k) * 5
+			if int(ways[i + 4]) != side:
+				continue
+			var parts := range(3).map(func(j): return fmod((j + world.time * 0.9 + k * 0.4) / 3.0, 1.0))
+			for j: int in [0, 1, 2]:
+				var u: float = parts[j]
+				var there := Vector2(lerpf(ways[i], ways[i + 2], 1.0 - pow(1.0 - u, 1.6)) + 4.0 * sin(u * 9.0), lerpf(ways[i + 1], ways[i + 3], pow(u, 1.25)))
+				_draw_puff(j, iso(_shown(player)) + there * ART_SCALE, u, STEAM[id][k])
+
+
+## One of three small clouds: `u` is how far it is between coming (0) and being gone (1).
+func _draw_puff(which: int, at: Vector2, u: float, size: float) -> void:
+	var cloud := Vector2(art.props.puffs.size[1], art.props.puffs.size[1])
+	var box := cloud * ART_SCALE * size * (lerpf(0.15, 0.95, u / 0.5) if u < 0.5 else lerpf(0.95, 1.0, (u - 0.5) / 0.35) if u < 0.85 else lerpf(1.0, 0.1, (u - 0.85) / 0.15))
+	draw_texture_rect_region(textures.puffs, Rect2(at - box / 2.0, box), Rect2(Vector2(cloud.x * which, 0.0), cloud), Color(1, 1, 1, 0.9))
+
+
+## A hot puddle steams at four places, one after the other. The last half second it only dries.
+func _draw_steam_over(puddle: Dictionary) -> void:
+	for i in 4:
+		var u := fmod(world.time * 0.7 + i * 0.27, 1.0)
+		var foot := iso(puddle.pos + Vector2.from_angle(i * 1.7 + 0.4) * puddle.radius * (0.25 + 0.15 * i))
+		_draw_puff(i % 3, foot + Vector2(3.0 * sin(u * 8.0 + i), -34.0 * u), u, 0.75 * minf(puddle.left * 2.0, 1.0))
 
 
 ## Stubborn Mold has caught a killing blow: a light runs round him once. It is his own picture behind him, a little aside: only
@@ -3199,15 +3336,21 @@ func _grown(mutations: Array) -> Array:
 	for id: String in GROWN:
 		if id in mutations:
 			var layer := "grow_worm_pocket" if id == "worm" and "wear_hat" not in outfit and outfit != Outfit.USUAL else "grow_" + id
-			if art.characters.has(layer):
+			if id == "snapdragons":  # each head by itself: the second one comes with the second step
+				layers.append_array(["grow_snapdragons_1", "grow_snapdragons_2"].slice(0, clampi(world.player.tier(id), 1, 2)))
+			elif art.characters.has(layer):
 				layers.append(layer)
+			if id == "hedgehog":  # and as many long quills as he has
+				var quills: Variant = world.player.get("quills")
+				for k in 8 if quills == null else mini(quills, 8):
+					layers.append("grow_quill_%d" % (k + 1))
 	return layers
 
 
 ## The cards are on the table and the world waits: loads what may grow next, so that growing it does not make the game stutter.
 func sprout_ahead(choices: Array) -> void:
 	for id: String in _grown(choices):
-		if not sheets.has(id):
+		if not sheets.has(id) and not Model.has(id):
 			for file in _files(art.characters[id]):
 				if _page(file) not in _sprouting:  # a new grave may have closed the cards before
 					ResourceLoader.load_threaded_request(_page(file))
@@ -3390,6 +3533,12 @@ func _draw_enemy(enemy: Node2D) -> void:
 		pose = "hurt"
 	elif seen.moving:
 		pose = "walk"
+	if enemy.thrown:  # through the air, head over heels
+		pose = "hurt"
+		progress = 0.5
+	elif enemy.sleep_left > 0.0:  # frame 12 of standing about is where they all blink: that, for as long as it takes
+		pose = "idle"
+		progress = 0.7
 	if enemy.kind == "morell" and enemy.mode == "honours":
 		pose = "salute"
 	if enemy.flat:  # a heap again, as before it got up
@@ -3428,6 +3577,8 @@ func _draw_enemy(enemy: Node2D) -> void:
 		tint = Color(1.8, 1.6, 1.5) if enemy.kind != "count" else Color(1.3, 1.22, 1.18)  # so much of him, hit so often
 	if enemy.burn_left > 0.0:
 		tint *= Color(1.6, 0.88, 0.48).lerp(Color(1.15, 0.6, 0.35), 0.5 + 0.5 * sin(world.time * 23.0))
+	elif enemy.slow_left > 0.0 and enemy.soaked > 0.0:  # wet with tea; poisoned as well, it is between the two
+		tint *= (Color(0.68, 0.94, 1.2) if enemy.poison_left <= 0.0 else Color(0.66, 1.0, 0.9)) if enemy.kind != "count" else Color(0.88, 0.97, 1.06)
 	elif enemy.slow_left > 0.0 or enemy.poison_left > 0.0:
 		tint *= Color(0.7, 1.0, 0.6) if enemy.kind != "count" else Color(0.92, 1.0, 0.86)  # he is poisoned most of the time, and has colours of his own
 	if enemy.kind == "count":  # so large that he would hide you: he thins out while you are behind him
@@ -3435,10 +3586,16 @@ func _draw_enemy(enemy: Node2D) -> void:
 		tint.a = 1.0 - 0.5 * smoothstep(105.0, 65.0, absf(behind.x)) * smoothstep(4.0, 26.0, behind.y) * smoothstep(290.0, 230.0, behind.y)
 	var lift := 22.0 if enemy.kind == "wasp" and not art.characters.has("wasp") else 0.0
 	var at := _shown(enemy)
+	if enemy.thrown:
+		lift = 30.0
+		seen.facing = world.time * 900.0
 	if enemy.kind == "tailcoat" and not enemy.dazed:  # nobody in it: it hangs in the air and swings, which no coat rack does
 		var swing: float = world.time * 2.6 + enemy.get_instance_id() % 7
 		lift = 9.0 + 5.0 * sin(swing * 2.0)
 		at += flat(Vector2(7.0 * sin(swing), 0))
+	for i in enemy.quills:  # stuck in it: its body hides how deep
+		var out := Vector2.from_angle(-PI / 2.0 + (i - (enemy.quills - 1) / 2.0) * 0.42)
+		_draw_spike(iso(at) + (out * 1.5 + Vector2.UP) * enemy.stats.radius * enemy.grown, out, 1.0)
 	if _is_round(enemy):
 		_draw_round_turnip(enemy, at, seen, tint)
 	else:
@@ -3448,6 +3605,8 @@ func _draw_enemy(enemy: Node2D) -> void:
 		stretch = Vector2.ONE
 	if enemy.seal:
 		_draw_carried_seal(enemy)
+	if enemy.sleep_left > 0.0:
+		_draw_snoring(iso(_shown(enemy)) - Vector2(0, enemy.stats.radius * 2.6))
 	if enemy.dazed:
 		var high: float = 192.0 if enemy.kind == "widow" else enemy.stats.radius * 2.6  # she stands taller than she is wide
 		var head := iso(_shown(enemy)) - Vector2(0, high)
@@ -3489,9 +3648,13 @@ func _draw_carried_seal(enemy: Node2D) -> void:
 	draw_circle(head, 21.0, Color(0.08, 0.05, 0.08, 0.55))
 	Ink.draw(self, "wax", head - Vector2(13, 13), 1.0)
 	if "asleep" in enemy and enemy.asleep:
-		for i in 3:
-			var rise := fmod(world.time * 0.45 + i / 3.0, 1.0)
-			draw_string(Ink.plain, head + Vector2(26.0 + 16.0 * rise, 12.0 - 34.0 * rise), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 18 + int(12.0 * rise), Color(0.95, 0.92, 0.82, sin(PI * rise)))
+		_draw_snoring(head)
+
+
+func _draw_snoring(head: Vector2) -> void:
+	for i in 3:
+		var rise := fmod(world.time * 0.45 + i / 3.0, 1.0)
+		draw_string(Ink.plain, head + Vector2(26.0 + 16.0 * rise, 12.0 - 34.0 * rise), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 18 + int(12.0 * rise), Color(0.95, 0.92, 0.82, sin(PI * rise)))
 
 
 ## The frame of a sheet that fits what somebody is doing: its column, and the row for the way he faces.

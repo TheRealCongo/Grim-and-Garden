@@ -22,8 +22,19 @@ const UPGRADES := {
 		"steps": ["+6% speed; gas and scooping slow you half as much", "+6% speed; you step over tripwires"]},
 	"map": {"name": "Surveyor's Map", "text": "landmarks start on the map", "levels": 1, "prices": [12], "gives": [1]},
 	"keepsake": {"name": "Keepsake Box", "text": "start with a choice of two relics", "levels": 1, "prices": [25], "gives": [1]},
+	"crust": {"name": "Crust", "text": "composting at full health sets into a crust of up to 15, then 25, then 35. Blows hit it first and only half as hard", "levels": 3, "prices": [20, 30, 40], "gives": [15, 25, 35],
+		"steps": ["mulch at full health: a crust of up to 15 against blows", "a crust of up to 25", "a crust of up to 35"]},
+	"flask": {"name": "Hip Flask", "text": "healing jars you do not need yet go into the flask, one a level. Drinking one heals 35", "levels": 3, "prices": [20, 30, 40], "gives": [1, 2, 3],
+		"steps": ["keeps a healing jar you do not need yet", "keeps two of them", "keeps three of them"]},
+	"fall": {"name": "The Stage Fall", "text": "play dead just before a blow lands: it hurts half as much, and you look dead at once", "levels": 1, "prices": [35], "gives": [1]},
+	"fussy": {"name": "Fussy Appetite", "text": "once a grave, then twice, you may send three growths back for three others", "levels": 2, "prices": [15, 35], "gives": [1, 2],
+		"steps": ["once a grave, send three growths back for three others", "twice a grave"]},
+	"brew": {"name": "Let It Steep", "text": "for the Sprayer: playing dead makes more tea of the same mulch. With all five levels 100 mulch make 4 seconds of it, not 1.6", "levels": 5, "prices": [10, 15, 20, 25, 30], "gives": [52, 64, 76, 88, 100],
+		"steps": ["for the Sprayer: 100 mulch make 2.1 seconds of tea", "100 mulch make 2.6 seconds of tea", "100 mulch make 3 seconds of tea", "100 mulch make 3.5 seconds of tea", "100 mulch make 4 seconds of tea"]},
+	"tank": {"name": "Bigger Tank", "text": "for the Sprayer: each level, the tank holds 1 second more of tea", "levels": 2, "prices": [15, 25], "gives": [1, 2]},
 }
 
+const SHUT := "Another program had its hands on your shelves. Try again."
 const SHELVES := 3  # which shelves a file was written with; 1.0 and 1.1 did not say. 2 still had the Practised Corpse
 const CORPSE_PAID := [4, 12, 24, 40]  # what so many levels of that had cost in all. As many of the Urea are at least as fast
 
@@ -161,6 +172,15 @@ func save_file() -> void:
 		_write(path)
 
 
+## Whether another program still had its hands on the shelves. Asking tries once more, and even if that works nothing is for sale this time: what he
+## has seen until now were not his own shelves.
+func is_shut() -> bool:
+	var was := _unread
+	if was:
+		save_file()
+	return was
+
+
 ## Now that it can be opened: what is in it, and what has been found in the meantime on top.
 func _read_late() -> void:
 	var found := {"seeds": seeds, "runs": runs, "keys": keys.duplicate(), "tools": tools, "strata": strata}
@@ -203,6 +223,8 @@ func gives(id: String) -> int:
 
 
 func buy(id: String) -> bool:
+	if is_shut():
+		return false
 	var cost := price(id)
 	if cost == 0 or cost > seeds:
 		return false
@@ -254,7 +276,7 @@ func can_buy_tool(id: String) -> bool:
 
 ## Buys the tool, or its next step.
 func buy_tool(id: String) -> bool:
-	if not can_buy_tool(id):
+	if is_shut() or not can_buy_tool(id):
 		return false
 	seeds -= tool_price(id)
 	tools[id] = steps(id) + 1 if owns(id) else 0

@@ -59,7 +59,7 @@ static func what_goes_along(the_world: Node2D) -> Dictionary:
 		"graphics": "%s, %d%%" % [Settings.CHOICES.graphics[Settings.now.graphics], roundi(Settings.now.resolution * 100.0)],
 		"engine": str(Settings.CHOICES.engine.get(Settings.engine(), "none")),
 		"card": RenderingServer.get_video_adapter_name(),
-		"seed": "none" if the_world == null else str(the_world.level.dug_from),
+		"seed": "none" if the_world == null else the_world.seed_text if the_world.seed_text != "" else str(the_world.level.dug_from),
 	}
 
 

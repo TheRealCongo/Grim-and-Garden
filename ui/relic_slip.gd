@@ -28,6 +28,6 @@ func _draw() -> void:
 	Ink.write_middle(self, _key, box.position + Vector2(48, 114), 19)
 	Ink.write(self, about.name, box.position + Vector2(92, 32), Ink.fitting(about.name, 264.0, 23), Ink.BLOOD if Content.CURSED.has(id) else Ink.INK)
 	var text: String = "Used up." if _spent else about.text.left(1).to_upper() + about.text.substr(1) + "."
-	draw_multiline_string(Ink.plain, box.position + Vector2(92, 54), text, HORIZONTAL_ALIGNMENT_LEFT, 266.0, 17, -1, Ink.INK)
+	Ink.write_lines(self, text, box.position + Vector2(92, 54), 266.0, 17, Ink.INK)
 	if _then != "":
 		Ink.write(self, _then, box.position + Vector2(92, 120), Ink.fitting(_then, 264.0, 17), Ink.BLOOD)

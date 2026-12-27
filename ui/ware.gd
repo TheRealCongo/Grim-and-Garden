@@ -39,7 +39,7 @@ func _draw() -> void:
 	var able: bool = price <= progress.seeds
 	var x := size.x / 2.0
 	if lit > 0.0:
-		Ink.draw(self, "hole", Vector2(x - 91.0 * lit, REST - 4.0 - 166.0 * lit), 0.83 * lit)
+		Ink.draw(self, "hole", Vector2(x - 83.0 * lit, REST - 4.0 - 151.0 * lit), 0.755 * lit)
 	var lift := maxf(lit, 0.35 if is_hovered() else 0.0)
 	var grown := 0.78 + 0.03 * lift + 0.22 * sin(stamp * PI) - 0.05 * kick
 	draw_set_transform(Vector2(x, REST - 3.0 * lift), shudder * sin(shudder * 40.0) * 0.08, Vector2.ONE * grown)

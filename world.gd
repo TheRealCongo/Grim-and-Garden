@@ -19,7 +19,10 @@ const Pages := preload("res://pages.gd")
 const Portraits := preload("res://portraits.gd")
 const Sound := preload("res://sound.gd")
 const Scouts := preload("res://scouts.gd")
+const Sprouts := preload("res://sprouts.gd")
+const Pairs := preload("res://pairs.gd")
 const Daily := preload("res://daily.gd")
+const Seeds := preload("res://seeds.gd")
 const Rescue := preload("res://rescue.gd")
 const Keys := preload("res://keys.gd")
 const Settings := preload("res://ui/settings.gd")
@@ -80,6 +83,13 @@ const FLAG_TIME := 14.0
 const RAKE_SPEED := 620.0
 const HORN_CLEARS := 5.0  # clouds go so much faster while Old Wheezer breathes them in
 const PUFF_TIME := 0.9
+const BAT_NEAR := 40.0  # a shell that comes down this close to him can be batted wherever he aims
+const FRONT_LATE := 0.45  # the Starched Front meets a shell in the last moments of its flight, as the Shovel does
+const POST_FAN := 0.22  # radians: with Return to Sender two more thorns fly beside the batted one
+const POST_APART := 150.0  # and two more shells land so far left and right: far enough that one vermin gets only one of them
+const LURED := 3.0  # seconds a bell or a coat is more interesting than he is
+const BELL_REACH := 500.0
+const COAT_REACH := 420.0
 const SHELL_ON := 190.0  # with Flat Side a batted shell hops on so far
 const TEA_TIME := 4.0  # a puddle of tea stays hot
 
@@ -136,11 +146,13 @@ var geysers: Array[Dictionary] = []  # {pos, phase}
 var blasts: Array[Dictionary] = []   # {pos, radius, left, time, damage, cloud}
 var clouds: Array[Dictionary] = []   # {pos, radius, left, dps, hurts}
 var truffles: Array[Dictionary] = []  # {pos, left}
+var bell := {}  # {pos, left}: the Safety Bell, while it rings
+var coats: Array[Dictionary] = []  # {pos, left}: the Spare Coat, never more than one
 var darts: Array[Dictionary] = []    # {pos, way, damage, left, owner}: thorns in the air; owner is the player once batted
 var wires: Array[Dictionary] = []    # {a, b}
 var cocoons: Array[Dictionary] = []  # {pos, fuse, hatch}: fuse runs once hit, hatch only for the Widow's own
 var gourds: Array[Dictionary] = []   # {from, to, left}: in the air
-var allies: Array[Dictionary] = []   # {pos, left, bite}: bone moles on your side
+var allies: Array[Dictionary] = []   # {pos, left, bite}: bone moles on your side, or with `turnip` a Volunteer
 var looms: Array[Dictionary] = []    # {pos, phase, shot, quiet}: a stone, horn or gun; quiet once you hit it with its own thorn
 var watchers: Array[Dictionary] = []  # {pos, turn, lit, out}: lantern caps; lit counts up while they see you, out while they are dark
 var targets: Array[Vector2] = []     # iron dummies only a shell can break
@@ -149,11 +161,14 @@ var soil := Vector2.ZERO  # where a dandelion seed can resprout
 var time := 0.0
 var asking := {}  # a relic he wants with his belt full: which one goes back? See swap()
 var daily := ""  # the date, if this is a Daily Grave
+var seed_text := ""  # what this grave is dug from, see seeds.gd. "" in a Daily Grave, and where start() was given a number
 var time_above := 0.0  # and the seconds it took to get this far down
 var fight: Fights = null  # against the boss, from the moment he wakes. See fights.gd
 var over := ""  # "", "won", "lost" or "descended": dragged below, and waiting for go_down() or go_home()
 var heap: Heap = null  # the rules of the last strata, while you are in it
 var gerald: Gerald = null
+var pairs: Pairs = null  # what two things on him do together
+var sprouts: Sprouts = null  # what has grown on him and flies or lies about
 var scouts: Scouts = null  # what the boss sends after you
 var rescue: Rescue = null  # who walks in on the last fight
 var gerald_gave := false  # his present for this run
@@ -197,21 +212,20 @@ var _groups := 0
 
 
 ## Digs the land for the next run beside the game, on the title or while this one lies on the losing screen: most take a
-## third of a second, but one in twenty is thrown away so often that it takes two. `from`: the dice of the world that will
-## ask for it, so that it comes out as start() would have made it; 0 for a new game. Call it as often as you like.
-static func prepare(the_strata: Dictionary, from := 0) -> void:
-	if not is_prepared() or (not _made.is_empty() and _made.from == from and _made.land.strata == the_strata):
+## third of a second, but one in twenty is thrown away so often that it takes two. `below`: the seed of the grave that goes on
+## down there; "" for a new grave, which has the seed that was typed, or a random one. Call it as often as you like.
+static func prepare(the_strata: Dictionary, below := "") -> void:
+	var asked := below if below != "" else Seeds.next
+	if not is_prepared() or (not _made.is_empty() and _made.asked == asked and _made.land.strata == the_strata):
 		return
 	_drop_made()
 	var land := Level.new()
 	land.strata = the_strata
 	land.with_portrait = Portraits.is_missing(the_strata.boss)
+	var text := asked if asked != "" else Seeds.random()
 	var dice := RandomNumberGenerator.new()
-	if from == 0:
-		dice.randomize()
-	else:
-		dice.state = from
-	_made = {"land": land, "dice": dice, "from": from, "task": WorkerThreadPool.add_task(land.generate.bind(dice))}
+	dice.seed = Daily.dice(text, Content.STRATA.find(the_strata))
+	_made = {"land": land, "dice": dice, "asked": asked, "text": text, "task": WorkerThreadPool.add_task(land.generate.bind(dice))}
 
 
 static func is_prepared() -> bool:
@@ -234,7 +248,8 @@ func _ready() -> void:
 	start(-1 if daily == "" else Daily.dice(daily, 0))
 
 
-## Builds a new grotto. The same seed always gives the same one. `faller`: the undertaker who comes down from the last one.
+## Builds a new grotto. The same number always gives the same one. Without one it is dug from `seed_text`: what was typed or a random one in a
+## new grave, and the same one all the way down. `faller`: the undertaker who comes down from the last one.
 func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	if run_seed >= 0:
 		rng.seed = run_seed
@@ -242,8 +257,9 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 		if child != faller:
 			actors.remove_child(child)
 			child.queue_free()
-	for list: Array in [enemies, piles, pots, things, geysers, blasts, clouds, truffles, plants, regions_seen, darts, wires, cocoons, looms, gourds, allies, watchers, targets]:
+	for list: Array in [enemies, piles, pots, things, geysers, blasts, clouds, truffles, plants, regions_seen, darts, wires, cocoons, looms, gourds, allies, watchers, targets, coats]:
 		list.clear()
+	bell = {}
 	boss = null
 	fight = null
 	time_above = time_above + time if faller != null else 0.0
@@ -276,26 +292,38 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	strata = Content.STRATA[progress.strata]
 	var hangs := daily == "" and Portraits.is_missing(strata.boss)  # nothing in a Daily Grave comes home
 	var made := _drop_made()
-	if not made.is_empty() and (made.land.with_portrait != hangs or run_seed >= 0 or arena or made.land.strata != strata or made.from not in [0, rng.state]):
+	if run_seed >= 0 or arena:
+		seed_text = ""
+	elif faller == null:
+		seed_text = Seeds.next if Seeds.next != "" else made.text if made.get("asked") == "" else Seeds.random()
+		Seeds.next = ""
+	if seed_text != "":
+		rng.seed = Daily.dice(seed_text, progress.strata)
+	if not made.is_empty() and (made.text != seed_text or made.land.strata != strata or made.land.with_portrait != hangs):
 		made = {}
 	level = Level.new() if made.is_empty() else made.land
 	level.strata = strata
 	level.with_portrait = hangs
 	scouts = Scouts.new(self)
+	sprouts = Sprouts.new(self)
+	pairs = Pairs.new(self)
 	heap = Heap.new(self) if strata.boss == "count" else null
 	rescue = Rescue.new(self) if strata.boss == "count" else null
 	if faller != null:
 		player.let_go()
+		player.dashed_from = Vector2.INF
 		player.hp = maxf(player.hp, player.max_hp() * FALL_HP)
 	else:
 		player = Player.new()
 		player.world = self
 		player.equip(progress.carries("hand"), progress.carries("back"))
 		player.hp = player.max_hp()
+		player.refusals = int(player.bench("fussy"))
 		actors.add_child(player)
 		if progress.level("satchel") > 1:
 			for family: String in player.pack:
 				player.pack[family] = player.pack_max() / 4.0 / player.pack.size()
+		player.tea = player.tea_max() * Strength.now.tea_start if player.worn.cost > 0.0 else 0.0
 	if gerald != null:
 		gerald.hush()
 	left_over.clear()
@@ -325,6 +353,8 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 		gerald_sulks = false
 		if progress.level("keepsake") > 0 and faller == null:
 			offer_relics(player.position + Vector2(-60, -60), Content.RELICS)
+			for thing in things.slice(-2):
+				thing.box = true
 	if daily != "":
 		Ledger.dug_daily(daily, "left", progress.strata + 1, 0, time_above)
 	secrets_total = level.tiles.count(Level.CRACKED) - (0 if level.portrait.is_empty() else 1) + level.places.filter(func(place): return place.type == "nook").size()
@@ -381,7 +411,7 @@ func _place(mark: Dictionary) -> void:
 		"c": cocoons.append({"pos": at, "fuse": -1.0, "hatch": -1.0, "place": mark.place})
 		"|": wires.append({"a": mark.ends[0], "b": mark.ends[1]})
 		"Z": looms.append({"pos": at, "phase": mark.ring * 5 % 6 * LOOM_CYCLE / 6.0, "shot": true, "quiet": false})
-		"W": watchers.append({"pos": at, "turn": rng.randf() * TAU, "lit": 0.0, "out": 0.0})
+		"W": watchers.append({"pos": at, "turn": _dice_at(at).randf() * TAU, "lit": 0.0, "out": 0.0})
 		"V": targets.append(at)
 		"Y": heap.tables.append({"pos": at, "eaten": 0.0})
 		"Q": heap.pendulums.append({"a": mark.ends[0], "b": mark.ends[1], "phase": mark.ring * 0.25, "place": mark.place})
@@ -396,42 +426,53 @@ func _place(mark: Dictionary) -> void:
 
 ## One find behind a crack. There are two to a room, but never two offers of relics.
 func _place_secret(at: Vector2) -> void:
-	var find := rng.randi_range(0, 3)
+	var thrown := _dice_at(at)
+	var find := thrown.randi_range(0, 3)
 	if find == 0 and things.any(func(thing): return thing.kind == "relic" and thing.pos.distance_to(at) < 4.0 * TILE):
 		find = 1
 	match find:
 		0: offer_relics(at, Content.RELICS)
 		1: things.append({"kind": "jar", "pos": at})
-		_: add_pile(at, 40.0, ["rotten", "bloom", "burrow"][rng.randi_range(0, 2)])
+		_: add_pile(at, 40.0, ["rotten", "bloom", "burrow"][thrown.randi_range(0, 2)])
 
 
-## The dice for what is on offer. In a Daily Grave each offer has its own, so that whoever has done the same is offered the same.
+## The dice for what is on offer. In a Daily Grave and wherever there is a seed each offer has its own, so that whoever has done the same is
+## offered the same.
 func dice(offer: String) -> RandomNumberGenerator:
-	if daily == "":
+	if daily + seed_text == "":
 		return rng
 	var own := RandomNumberGenerator.new()
-	own.seed = (daily + "/" + offer).hash()
+	own.seed = (daily + seed_text + "/" + offer).hash()
 	return own
+
+
+## And for what else is only rolled while a world is laid out. Under a seed it may not depend on how strong the vermin before it had to be.
+func _dice_at(at: Vector2) -> RandomNumberGenerator:
+	return rng if seed_text == "" else dice("%d %s" % [progress.strata, Level.tile_of(at)])
 
 
 ## Two relics, of which you may take one, or with `both` the pair. `place`: whose they are, if not of the place where they lie.
 func offer_relics(at: Vector2, pool: Dictionary, both := false, place := level.place_at(at)) -> void:
 	var thrown := dice("relics %d %s" % [progress.strata, [place, pool == Content.CURSED] if place >= 0 else Level.tile_of(at)])
-	var offered := things.filter(func(thing): return thing.kind == "relic").map(func(thing): return thing.id)
-	var choices := pool.keys().filter(func(id): return id not in player.relics and id not in offered)
+	var offered := things.filter(func(thing): return thing.kind == "relic" and (seed_text == "" or not thing.has("box"))).map(func(thing): return thing.id)
+	var all := pool.keys()
+	if seed_text != "":  # all of them in a row before any is left out, so that what he has already only changes its own turn
+		for i in range(all.size() - 1, 0, -1):
+			all.append(all.pop_at(thrown.randi() % (i + 1)))
+	var choices := all.filter(func(id): return id not in player.relics and id not in offered)
 	if choices.size() < 2:
-		choices = pool.keys().filter(func(id): return id not in player.relics)
+		choices = all.filter(func(id): return id not in player.relics)
 	if player.dandelion_used:  # it flies once a run, wherever it is now
 		choices.erase("dandelion")
 	if choices.is_empty():  # you own them all: a spare is worth mulch
-		choices = pool.keys()
+		choices = all
 	_groups += 1
 	var spots := _side_by_side(at)
 	for spot in spots:
 		if choices.is_empty():
 			break
 		_groups += 1 if both else 0
-		var id: String = choices.pop_at(thrown.randi() % choices.size())
+		var id: String = choices.pop_front() if seed_text != "" else choices.pop_at(thrown.randi() % choices.size())
 		things.append({"kind": "relic", "id": id, "pos": spot, "group": _groups, "cursed": pool == Content.CURSED, "place": level.place_at(at)})
 
 
@@ -559,8 +600,9 @@ func _clear_away(fallen: Enemy) -> void:
 		add_pile(enemy.position, enemy.stats.mulch * enemy.worth, enemy.stats.family)
 		enemy.hp = 0.0
 		enemy.queue_free()
-	for list: Array in [enemies, blasts, clouds, truffles, darts, cocoons, gourds, allies, watchers]:
+	for list: Array in [enemies, blasts, clouds, truffles, darts, cocoons, gourds, allies, watchers, coats]:
 		list.clear()
+	bell = {}
 	if player.seed_left > 0.0:
 		player.resprout()
 
@@ -759,9 +801,12 @@ func _physics_process(delta: float) -> void:
 			_run_clouds(delta)
 			_run_raked(delta)
 			_run_truffles(delta)
+			_run_lures(delta)
 			_run_darts(delta)
 			_run_looms()
 			_run_gourds(delta)
+			sprouts.run(delta)
+			pairs.run(delta)
 			_pick_up()
 		return
 	if gerald != null:
@@ -774,11 +819,14 @@ func _physics_process(delta: float) -> void:
 	_run_clouds(delta)
 	_run_raked(delta)
 	_run_truffles(delta)
+	_run_lures(delta)
 	_run_darts(delta)
 	_run_wires()
 	_run_cocoons(delta)
 	_run_looms()
 	_run_gourds(delta)
+	sprouts.run(delta)
+	pairs.run(delta)
 	_run_watchers(delta)
 	for geyser in geysers:
 		if geyser.pos.distance_to(player.position) < 27.0 and geyser_state(geyser) == "on":
@@ -789,9 +837,17 @@ func _physics_process(delta: float) -> void:
 ## What you only have to walk over.
 func _pick_up() -> void:
 	for thing in things:
-		if thing.kind == "jar" and player.hp < player.max_hp() and thing.pos.distance_to(player.position) < 34.0:
-			player.heal(JAR_HEAL)
-			Sound.play("jar_drunk")
+		if thing.kind == "jar" and thing.pos.distance_to(player.position) < 34.0:
+			var spare: bool = player.max_hp() - player.hp < JAR_HEAL and player.flask < player.flask_max()  # all of it would not go into him
+			if not spare and player.hp >= player.max_hp():
+				continue
+			if spare:
+				player.flask += 1
+				player.tell("Into the flask. %d of %d." % [player.flask, player.flask_max()])
+				Sound.play("scoop_mulch")
+			else:
+				player.heal(JAR_HEAL)
+				Sound.play("jar_drunk")
 			things.erase(thing)
 			break
 		if thing.kind == "page" and thing.pos.distance_to(player.position) < 40.0:
@@ -997,6 +1053,9 @@ func add_blast(at: Vector2, radius: float, delay: float, damage: float, by: Stri
 
 func _run_blasts(delta: float) -> void:
 	for blast in blasts.duplicate():
+		if "front" in player.relics and player.dash_left > 0.0 and blast.has("from") and blast.left < FRONT_LATE and blast.pos.distance_to(player.position) < BAT_NEAR:
+			_bat_shell(blast, player.position.direction_to(blast.owner.position if is_instance_valid(blast.owner) else blast.from), true)
+			continue
 		blast.left -= delta * tempo()
 		if blast.left > 0.0:
 			continue
@@ -1060,6 +1119,39 @@ func _burst(at: Vector2) -> void:
 			enemy.hurt(30.0 * player.power(), at.direction_to(enemy.position) * 120.0)
 
 
+## The Safety Bell rings there, and everybody near it or near him goes to look, the blind ones too.
+func ring_bell(at: Vector2) -> void:
+	bell = {"pos": at, "left": LURED}
+	Sound.play("safety_bell", at)
+	for enemy in enemies:
+		if minf(enemy.position.distance_to(at), enemy.position.distance_to(player.position)) < BELL_REACH:
+			var after_him := enemy.alert
+			if enemy.lure(at, LURED) and after_him:
+				Ledger.add("fooled")
+
+
+## The Spare Coat lies there. Only who can see it cares.
+func leave_coat(at: Vector2) -> void:
+	coats.assign([{"pos": at, "left": LURED}])
+	Sound.play("coat_lies", at)
+	for enemy in enemies:
+		if enemy.stats.sighted and enemy.position.distance_to(at) < COAT_REACH and level.in_sight(enemy.position, at):
+			enemy.lure(at, LURED)
+
+
+func _run_lures(delta: float) -> void:
+	for coat in coats.duplicate():
+		coat.left -= delta
+		if coat.left <= 0.0:
+			coats.erase(coat)
+			if pairs.on("empty_coat"):
+				pairs.burst_coat(coat.pos)
+	if not bell.is_empty():
+		bell.left -= delta
+		if bell.left <= 0.0:
+			bell = {}
+
+
 # ---------------------------------------------------------------- the Bramble Catacombs
 
 func shoot(from: Vector2, way: Vector2, damage: float, owner: Node2D, by: String, bounces := 0) -> void:
@@ -1107,9 +1199,16 @@ func _run_darts(delta: float) -> void:
 						enemy.pierce()
 					if dart.has("load"):
 						player.wet(enemy, player.SOAKED)
-					enemy.hurt(dart.damage * BATTED * player.power(), dart.way * 160.0, not dart.has("load"))
+					enemy.hurt(dart.damage * BATTED * player.power(), dart.way * 160.0, not dart.has("load") and not dart.get("dashed", false))
 					break
 		elif dart.pos.distance_to(player.position) < player.RADIUS + DART_RADIUS and not player.lying:  # they fly over a corpse
+			if player.dash_left > 0.0 and pairs.catch_dart(dart):
+				darts.erase(dart)
+				continue
+			if "front" in player.relics and player.dash_left > 0.0:
+				Sound.play("front_turns", dart.pos)
+				_send_back(dart, dart.pos.direction_to(dart.owner.position) if is_instance_valid(dart.owner) else -dart.way, true)
+				continue
 			darts.erase(dart)
 			player.hurt(dart.damage, null, dart.by, dart.get("what", ""))
 
@@ -1131,6 +1230,21 @@ func breathe_in(in_horn: Callable, delta: float) -> Array[String]:
 ## And what comes out of it again.
 func puff_out(what: String, way: Vector2) -> void:
 	darts.append({"pos": player.position + way * 30.0, "way": way, "damage": player.spray_damage() / BATTED / player.power(), "left": PUFF_TIME, "owner": player, "by": "", "bounces": 0, "spore": what == "spore", "load": what})
+
+
+## From now on this one is his, and with Return to Sender two more like it. `dashed`: off the Starched Front, which is no shovel.
+func _send_back(dart: Dictionary, way: Vector2, dashed := false) -> void:
+	dart.owner = player
+	dart.way = way
+	dart.left = 1.6
+	dart.through = not dashed and player.can("flat_side")
+	dart.dashed = dashed
+	if "letters" in player.relics:
+		Sound.play("return_to_sender", dart.pos)
+		for side: float in [-POST_FAN, POST_FAN]:
+			var more := dart.duplicate()
+			more.way = way.rotated(side)
+			darts.append(more)
 
 
 func _stops_dart(at: Vector2) -> bool:
@@ -1157,17 +1271,14 @@ func swing_at(aim: Vector2, reach: float, arc: float) -> int:
 	var batted := 0
 	var in_swing := func(at: Vector2, room: float) -> bool:
 		return at.distance_to(player.position) < reach + room and absf(aim.angle_to(at - player.position)) < arc / 2.0
-	for dart in darts:
+	for dart in darts.duplicate():
 		if dart.owner != player and in_swing.call(dart.pos, 26.0):
-			dart.owner = player
-			dart.way = aim
-			dart.left = 1.6
-			dart.through = player.can("flat_side")
+			_send_back(dart, aim)
 			batted += 1
 			Sound.play("thorn_batted", dart.pos)
 			shake = maxf(shake, 4.0)
 	for blast in blasts.duplicate():
-		if blast.has("from") and blast.left < player.held.late and (in_swing.call(blast.pos, 26.0) or blast.pos.distance_to(player.position) < 40.0):
+		if blast.has("from") and blast.left < player.held.late and (in_swing.call(blast.pos, 26.0) or blast.pos.distance_to(player.position) < BAT_NEAR):
 			_bat_shell(blast, aim)
 			batted += 1
 	for watcher in watchers.duplicate():
@@ -1279,7 +1390,7 @@ func _run_gourds(delta: float) -> void:
 			continue
 		gourds.erase(gourd)
 		Sound.play("shell_land" if gourd.has("shell") else "gourd_burst", gourd.to)
-		_boom(gourd.to, GOURD_REACH, GOURD_DAMAGE, SHELL_DAZE if gourd.has("shell") else 1.8, gourd.has("shell"))
+		_boom(gourd.to, GOURD_REACH, GOURD_DAMAGE, SHELL_DAZE if gourd.has("shell") else 1.8, gourd.has("shell") and not gourd.get("dashed", false))
 		_break_targets(gourd.to, GOURD_REACH)
 		if gourd.get("through", false):
 			gourds.append({"from": gourd.to, "to": level.slide(gourd.to, gourd.from.direction_to(gourd.to) * SHELL_ON, 14.0), "left": GOURD_FLIGHT, "shell": true})
@@ -1292,6 +1403,10 @@ func _run_gourds(delta: float) -> void:
 			for side in [-30.0, 30.0]:
 				allies.append({"pos": gourd.to + Vector2(side, 0), "left": ALLY_TIME, "bite": 0.0})
 	for ally in allies.duplicate():
+		var turnip: bool = ally.has("turnip")
+		var walks: bool = turnip or ally.has("body")
+		if turnip and player.lying and player.tier("volunteers") == player.TIERS:  # they do as he does, and get up when he does
+			continue
 		ally.left -= delta
 		ally.bite -= delta
 		if ally.left <= 0.0:
@@ -1299,15 +1414,28 @@ func _run_gourds(delta: float) -> void:
 			continue
 		var prey: Enemy = null
 		for enemy in enemies:
+			if walks and (enemy.get("asleep") or enemy.get("buried") or not level.in_sight(ally.pos, enemy.position)):
+				continue
 			if enemy.position.distance_to(ally.pos) < (prey.position.distance_to(ally.pos) if prey != null else 420.0):
 				prey = enemy
 		if prey == null:
-			ally.pos = ally.pos.move_toward(player.position, ALLY_SPEED * delta * (1.0 if ally.pos.distance_to(player.position) > 70.0 else 0.0))
+			_send(ally, player.position, ALLY_SPEED * delta * (1.0 if ally.pos.distance_to(player.position) > 70.0 else 0.0))
 		elif prey.position.distance_to(ally.pos) > prey.stats.radius + 20.0:
-			ally.pos = ally.pos.move_toward(prey.position, ALLY_SPEED * delta)  # they dig, so nothing is in their way
+			_send(ally, prey.position, ALLY_SPEED * delta)
 		elif ally.bite <= 0.0:
 			ally.bite = 0.5
-			prey.hurt(Strength.now.mole_bite * player.power(), ally.pos.direction_to(prey.position) * 40.0)
+			if ally.has("body"):
+				pairs.pay(prey, Strength.now.body * player.power(), ally.pos.direction_to(prey.position) * 40.0)
+			else:
+				prey.hurt((Strength.now.helper_bite if turnip else Strength.now.mole_bite) * player.power(), ally.pos.direction_to(prey.position) * 40.0)
+
+
+## Moles dig, so nothing is in their way. Turnips walk.
+func _send(ally: Dictionary, to: Vector2, step: float) -> void:
+	var next: Vector2 = ally.pos.move_toward(to, step)
+	if next != ally.pos:
+		ally.way = (next - ally.pos).angle()
+	ally.pos = level.slide(ally.pos, next - ally.pos, 12.0) if ally.has("turnip") or ally.has("body") else next
 
 
 ## Seconds until this stone of the Loom shoots.
@@ -1356,8 +1484,8 @@ func _land_shell(blast: Dictionary) -> void:
 
 
 ## Back to whoever fired it, or onto an iron dummy, if you aim roughly that way; otherwise just far off.
-func _bat_shell(blast: Dictionary, aim: Vector2) -> void:
-	Sound.play("shell_batted", blast.pos)
+func _bat_shell(blast: Dictionary, aim: Vector2, dashed := false) -> void:
+	Sound.play("front_turns" if dashed else "shell_batted", blast.pos)
 	blasts.erase(blast)
 	shake = maxf(shake, 6.0)
 	var goals: Array[Vector2] = targets.duplicate()
@@ -1370,7 +1498,15 @@ func _bat_shell(blast: Dictionary, aim: Vector2) -> void:
 		if off < best and goal.distance_to(player.position) < BAT_REACH * 2.0:
 			best = off
 			to = goal
-	gourds.append({"from": blast.pos, "to": to, "left": GOURD_FLIGHT, "shell": true, "through": player.can("flat_side")})
+	gourds.append({"from": blast.pos, "to": to, "left": GOURD_FLIGHT, "shell": true, "through": not dashed and player.can("flat_side"), "dashed": dashed})
+	if "letters" in player.relics:
+		Sound.play("return_to_sender", blast.pos)
+		for side: float in [-1.0, 1.0]:
+			var more := gourds[-1].duplicate()
+			more.to = to
+			for step in 5:  # in one leap it would stop short at every wall
+				more.to = level.slide(more.to, blast.pos.direction_to(to).orthogonal() * side * POST_APART / 5.0, 14.0)
+			gourds.append(more)
 
 
 func _break_targets(at: Vector2, reach: float) -> void:
@@ -1533,6 +1669,8 @@ func smash_pot(at: Vector2) -> void:
 		for enemy in enemies.duplicate():
 			if enemy.position.distance_to(at) < POT_REACH + enemy.stats.radius and not enemy.get("asleep"):
 				enemy.hurt(POT_DAMAGE * player.power(), at.direction_to(enemy.position) * 200.0)
+	if pairs.on("help_wanted"):
+		pairs.hire(at)
 	if roll < 0.12:
 		things.append({"kind": "jar", "pos": at})
 	elif roll < 0.6:

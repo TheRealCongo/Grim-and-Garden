@@ -72,5 +72,5 @@ func _draw() -> void:
 	Ink.card(self, Rect2(374, 84, 532, 166))
 	Ink.icon(self, _new, Vector2(448, 167), 84.0)
 	Ink.write(self, about.name, Vector2(504, 144), Ink.fitting(about.name, 360.0, 28), Ink.BLOOD if cursed else Ink.INK)
-	draw_multiline_string(Ink.plain, Vector2(504, 170), about.text.left(1).to_upper() + about.text.substr(1) + ".", HORIZONTAL_ALIGNMENT_LEFT, 366.0, 19, -1, Ink.INK)
+	Ink.write_lines(self, about.text.left(1).to_upper() + about.text.substr(1) + ".", Vector2(504, 170), 366.0, 19, Ink.INK)
 	Ink.write_middle(self, "Six loops, six relics. Which one goes back into the ground for it? It stays there.", Vector2(640, 274), 21, Ink.PALE)

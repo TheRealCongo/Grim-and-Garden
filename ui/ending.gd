@@ -111,12 +111,18 @@ func _draw_epitaph(shown: float) -> void:
 	draw_set_transform_matrix(STONE)
 	var here := "Here lies " + Ledger.name_or_not()
 	Ink.write_middle(self, here, Vector2(-9, -52), Ink.fitting(here, 206, 22), Color(Ink.INK, shown * 0.95))
-	var size := epitaph_size(run.line)
-	var high := Ink.tall.get_multiline_string_size(run.line, HORIZONTAL_ALIGNMENT_CENTER, 216, size).y
+	var line := in_lines(run.line)
+	var size := epitaph_size(line)
+	var high := Ink.tall.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_CENTER, 216, size).y
 	var top := 42.0 - high / 2.0 + size * 0.8
-	Ink.write_column(self, run.line, Vector2(-6.5, top + 2.0), 216, size, Color(1, 1, 1, shown * 0.45), Ink.tall)  # cut into the stone
-	Ink.write_column(self, run.line, Vector2(-8, top), 216, size, Color("2c2438", shown), Ink.tall)
+	Ink.write_column(self, line, Vector2(-6.5, top + 2.0), 216, size, Color(1, 1, 1, shown * 0.45), Ink.tall)  # cut into the stone
+	Ink.write_column(self, line, Vector2(-8, top), 216, size, Color("2c2438", shown), Ink.tall)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Every sentence begins on a line of its own.
+static func in_lines(line: String) -> String:
+	return line.replace(". ", ".\n").replace("? ", "?\n").replace("! ", "!\n")
 
 
 ## As large as the stone allows.
@@ -129,7 +135,7 @@ static func epitaph_size(line: String) -> int:
 
 static func _longest(line: String, size: int) -> float:
 	var wide := 0.0
-	for word in line.split(" "):
+	for word in line.replace("\n", " ").split(" "):
 		wide = maxf(wide, Ink.width(word, size, Ink.tall))
 	return wide
 
@@ -192,7 +198,7 @@ func _draw_page() -> void:
 	var base := Transform2D(0.03 * (1.0 - shown) - 0.012, Vector2.ONE * _page_size, 0.0, PAGE + Vector2((1.0 - ease(shown, 0.3)) * 420.0 + 372.0 * (1.0 - _page_size), 0))
 	draw_set_transform_matrix(base)
 	Ink.draw(self, "page", Vector2.ZERO)
-	Ink.poster(self, "The Daily Compost", Vector2(186, 60), 33, Ink.INK, true, base)
+	Ink.poster(self, "The Daily Compost", Vector2(186, 60), Ink.fitting("THE DAILY COMPOST", 296, 33, Ink.tall), Ink.INK, true, base)
 	var daily: String = run.get("daily", "")
 	_draw_grave("Grave number %d, dug on" % run.number if daily == "" else "Grave of %s, dug on" % daily.substr(5).replace("-", "/"), Ledger.DIFFICULTIES[run.difficulty].name.to_upper())
 	var size := Ink.fitting(run.headline.to_upper(), 312, 40, Ink.tall)
@@ -212,8 +218,11 @@ func _draw_page() -> void:
 		Ink.write_column(self, "No seeds were found.\nNobody is surprised.", Vector2(186, 206), 300, 22)
 	for i in run.facts.size():
 		var part := _part(1.2 + i * 0.12, 0.2)
-		var y: float = 292.0 + i * 31.0
+		var y: float = 286.0 + i * 28.5
 		Ink.write(self, run.facts[i][0], Vector2(34, y), 21, Color(Ink.INK, part))
 		Ink.write(self, run.facts[i][1], Vector2(336 - Ink.width(run.facts[i][1], 24, Ink.tall), y), 24, Color(Ink.INK, part), Ink.tall)
-	Ink.write_column(self, run.hook, Vector2(178, 420), 292, 20, Color(Ink.BLOOD, _part(1.7, 0.3)))
+	var small := 20
+	while small > 15 and Ink.plain.get_multiline_string_size(run.hook, HORIZONTAL_ALIGNMENT_CENTER, 292, small).y > Ink.plain.get_height(small) * 2.5:
+		small -= 1  # a third line would lie on the torn edge
+	Ink.write_column(self, run.hook, Vector2(178, 426), 292, small, Color(Ink.BLOOD, _part(1.7, 0.3)))
 	draw_set_transform(Vector2.ZERO)

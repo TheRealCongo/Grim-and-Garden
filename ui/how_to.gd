@@ -28,8 +28,8 @@ const SLIDES := [
 		["dead", "Play dead", "play_dead", "Hold it and most vermin lose interest. It takes a moment to look dead, so get out of reach first."]]],
 	["What mulch is for", [
 		["scoop", "Scoop", "scoop", "Vermin leave mulch behind. Hold to scoop it into your jar. A full jar slows you down."],
-		["spray", "Spray", "spray", "Hold to spray your mulch where you aim. It burns vermin and slows them."],
-		["compost", "Compost", "play_dead", "Play dead with mulch in the jar and it turns into health. It is the main way to heal."]]],
+		["compost", "Compost", "play_dead", "Play dead, and mulch becomes health, growth and tea for the sprayer. It is the main way to heal."],
+		["spray", "Spray", "spray", "Hold to spray the tea where you aim. It burns vermin and slows them. Out of tea? Scoop, then play dead."]]],
 	["Getting stronger", [
 		["growths", "Growths", "", "Compost enough and pick one of three, by the colour of the mulch. If its place is taken, the old one goes, but you are asked first."],
 		["relics", "Relics", "use", "Two on offer, and you may take one. Your belt holds six. Like growths, they last until you die."]]],
@@ -174,4 +174,4 @@ func _draw_card(card: Array, middle: Vector2, lean: float, grown: float, frame: 
 		room -= wide + 12.0
 	Ink.poster(self, card[1], Vector2(PHOTO.position.x, 304), Ink.fitting(card[1].to_upper(), room, 30, Ink.tall), Ink.BLOOD, false, base)
 	var text: String = card[3] if card[0] != "shovel" else SWINGS["pad" if Ink.on_pad else Settings.now.swing]
-	draw_multiline_string(Ink.plain, Vector2(PHOTO.position.x, 338), text, HORIZONTAL_ALIGNMENT_LEFT, PHOTO.size.x, 22, -1, Ink.INK)
+	Ink.write_lines(self, text, Vector2(PHOTO.position.x, 338), PHOTO.size.x, 22, Ink.INK)
