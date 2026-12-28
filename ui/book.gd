@@ -33,6 +33,7 @@ const PATIENCE := 8.0  # seconds a line waits for its new button
 const CELL := 38.5  # how wide a place in the table of what you carry is
 const ROW := 12  # places side by side
 const TABLE := Vector2(676, 172)  # its corner; what each kind is called stands left of it
+const SHORT := 12.0  # what a kind of a single row gets besides
 const TABLE_END := 454.0
 const HEADINGS := {"carry": "What you carry", "controls": "Controls", "settings": "Settings", "abandon": "Give up this grave?"}
 
@@ -386,6 +387,7 @@ func _draw_tabs() -> void:
 func _fill_carry() -> void:
 	_add_cells("Growths", Content.MUTATIONS.keys(), player.mutations, Content.places())
 	_add_cells("Relics", Content.RELICS.keys() + Content.CURSED.keys(), player.relics, player.LOOPS)
+	_add_cells("Dungeons", Content.FOUND.keys(), player.found)
 	_add_cells("Pairs", Content.SYNERGIES.keys(), player.synergies)
 	_add_cells("Bench", player.world.progress.UPGRADES.keys(), [])
 	for cell in cells.slice(0, Content.MUTATIONS.size()):
@@ -395,15 +397,17 @@ func _fill_carry() -> void:
 		cell.count = player.perk(cell.id)
 		cell.most = player.world.progress.UPGRADES[cell.id].levels
 	var rows := 0
+	var short := 0  # kinds of a single row: name and number beside it are higher than that
 	for heading: Array in _headings:
 		rows += ceili((heading[2] - heading[1]) / float(ROW))
-	var high := minf((TABLE_END - TABLE.y - 8.0 * (_headings.size() - 1)) / rows, 46.0)  # and 8 between two kinds
+		short += int(heading[2] - heading[1] <= ROW)
+	var high := minf((TABLE_END - TABLE.y - 8.0 * (_headings.size() - 1) - SHORT * short) / rows, 46.0)  # and 8 between two kinds
 	var y := TABLE.y
 	for heading: Array in _headings:
 		heading.append(y)
 		for i in heading[2] - heading[1]:
 			cells[heading[1] + i].place(Rect2(TABLE + Vector2(i % ROW * CELL, y - TABLE.y + i / ROW * high), Vector2(CELL, high)))
-		y += ceili((heading[2] - heading[1]) / float(ROW)) * high + 8.0
+		y += ceili((heading[2] - heading[1]) / float(ROW)) * high + 8.0 + SHORT * int(heading[2] - heading[1] <= ROW)
 
 
 func _add_cells(heading: String, ids: Array, have: Array, most := ids.size()) -> void:
@@ -455,8 +459,13 @@ func _about(cell: Cell) -> Array:
 			return [" or ".join(ways.map(func(way): return player.Pairs.name_of(way))) + (" (at tier 2)" if Content.MUTATIONS.has(ways[-1]) else ""), false])
 		var names: Array = needs.map(func(need): return need[0] + (" (have it)" if need[1] and cell.count == 0 else ""))
 		return [both.name, _sentence(both.text), ("At work, because you have " if cell.count > 0 else "Needs ") + " and ".join(names) + "."]
+	if Content.FOUND.has(id):
+		return [Content.FOUND[id].name, _sentence(Content.FOUND[id].text), "You have it, for this run. It takes up no place at the belt." if cell.count > 0 else "It lies at the end of a dungeon."]
 	if player.world.progress.UPGRADES.has(id):
 		var ware: Dictionary = player.world.progress.UPGRADES[id]
+		var lent: int = player.lent.get(id, 0)
+		if lent > 0:
+			return [ware.name, _sentence(ware.text), "Level %d. %s for this run only: you traded a growth for it." % [cell.count, "It is yours" if lent == cell.count else "%d of it" % lent]]
 		return [ware.name, _sentence(ware.text), ("Bought. It stays for every run." if cell.most == 1 else "Level %d of %d. The levels add up and stay for every run." % [cell.count, cell.most]) if cell.count > 0 else "Not bought yet. The potting bench sells it for seeds."]
 	var relic: Dictionary = Content.CURSED.get(id, Content.RELICS.get(id))
 	var cursed := "Cursed. " if Content.CURSED.has(id) else ""

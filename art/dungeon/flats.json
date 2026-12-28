@@ -1,0 +1,755 @@
+{
+ "hall_bell_blue": {
+  "file": "dungeon/hall_bell_blue.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_blue_rings": {
+  "file": "dungeon/hall_bell_blue_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_gold": {
+  "file": "dungeon/hall_bell_gold.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_gold_rings": {
+  "file": "dungeon/hall_bell_gold_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_green": {
+  "file": "dungeon/hall_bell_green.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_green_rings": {
+  "file": "dungeon/hall_bell_green_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_ivory": {
+  "file": "dungeon/hall_bell_ivory.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_ivory_rings": {
+  "file": "dungeon/hall_bell_ivory_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_pink": {
+  "file": "dungeon/hall_bell_pink.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_pink_rings": {
+  "file": "dungeon/hall_bell_pink_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_plum": {
+  "file": "dungeon/hall_bell_plum.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_plum_rings": {
+  "file": "dungeon/hall_bell_plum_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_red": {
+  "file": "dungeon/hall_bell_red.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_red_rings": {
+  "file": "dungeon/hall_bell_red_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_turquoise": {
+  "file": "dungeon/hall_bell_turquoise.png",
+  "on": "wall",
+  "tiles": [
+   0.442,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bell_turquoise_rings": {
+  "file": "dungeon/hall_bell_turquoise_rings.png",
+  "on": "wall",
+  "tiles": [
+   0.862,
+   0.686
+  ],
+  "up": 2.327
+ },
+ "hall_bellboard": {
+  "file": "dungeon/hall_bellboard.png",
+  "on": "wall",
+  "tiles": [
+   1.701,
+   1.407
+  ],
+  "up": 1.164
+ },
+ "hall_bookcase": {
+  "file": "dungeon/hall_bookcase.png",
+  "on": "wall",
+  "tiles": [
+   2.003,
+   2.111
+  ],
+  "up": 0.0
+ },
+ "hall_door": {
+  "file": "dungeon/hall_door.png",
+  "on": "wall",
+  "tiles": [
+   2.202,
+   2.454
+  ],
+  "up": 0.0
+ },
+ "hall_door_lit": {
+  "file": "dungeon/hall_door_lit.png",
+  "on": "wall",
+  "tiles": [
+   2.202,
+   2.454
+  ],
+  "up": 0.0
+ },
+ "hall_door_open": {
+  "file": "dungeon/hall_door_open.png",
+  "on": "wall",
+  "tiles": [
+   2.202,
+   2.454
+  ],
+  "up": 0.0
+ },
+ "hall_gate": {
+  "file": "dungeon/hall_gate.png",
+  "on": "wall",
+  "tiles": [
+   3.3,
+   2.751
+  ],
+  "up": 0.0
+ },
+ "hall_gate_open": {
+  "file": "dungeon/hall_gate_open.png",
+  "on": "wall",
+  "tiles": [
+   3.3,
+   2.751
+  ],
+  "up": 0.0
+ },
+ "hall_hooks": {
+  "file": "dungeon/hall_hooks.png",
+  "on": "wall",
+  "tiles": [
+   2.202,
+   1.47
+  ],
+  "up": 0.882
+ },
+ "hall_hooks_coats": {
+  "file": "dungeon/hall_hooks_coats.png",
+  "on": "wall",
+  "tiles": [
+   2.202,
+   1.47
+  ],
+  "up": 0.882
+ },
+ "hall_mat_blue": {
+  "file": "dungeon/hall_mat_blue.png",
+  "on": "floor",
+  "tiles": [
+   1.701,
+   1.002
+  ]
+ },
+ "hall_mat_gold": {
+  "file": "dungeon/hall_mat_gold.png",
+  "on": "floor",
+  "tiles": [
+   1.701,
+   1.002
+  ]
+ },
+ "hall_mat_green": {
+  "file": "dungeon/hall_mat_green.png",
+  "on": "floor",
+  "tiles": [
+   1.701,
+   1.002
+  ]
+ },
+ "hall_mat_red": {
+  "file": "dungeon/hall_mat_red.png",
+  "on": "floor",
+  "tiles": [
+   1.701,
+   1.002
+  ]
+ },
+ "hall_pantry": {
+  "file": "dungeon/hall_pantry.png",
+  "on": "wall",
+  "tiles": [
+   2.003,
+   2.021
+  ],
+  "up": 0.0
+ },
+ "hall_pots": {
+  "file": "dungeon/hall_pots.png",
+  "on": "wall",
+  "tiles": [
+   2.202,
+   1.407
+  ],
+  "up": 1.041
+ },
+ "hall_puddle0": {
+  "file": "dungeon/hall_puddle0.png",
+  "on": "floor",
+  "tiles": [
+   1.797,
+   1.797
+  ]
+ },
+ "hall_puddle1": {
+  "file": "dungeon/hall_puddle1.png",
+  "on": "floor",
+  "tiles": [
+   1.399,
+   1.399
+  ]
+ },
+ "hall_rail": {
+  "file": "dungeon/hall_rail.png",
+  "on": "wall",
+  "tiles": [
+   1.002,
+   1.173
+  ],
+  "up": 0.0
+ },
+ "hall_rail_post": {
+  "file": "dungeon/hall_rail_post.png",
+  "on": "wall",
+  "tiles": [
+   0.302,
+   1.588
+  ],
+  "up": 0.0
+ },
+ "hall_runner": {
+  "file": "dungeon/hall_runner.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   2.003
+  ]
+ },
+ "hall_runner_end": {
+  "file": "dungeon/hall_runner_end.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   2.003
+  ]
+ },
+ "hall_runner_fold": {
+  "file": "dungeon/hall_runner_fold.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   2.003
+  ]
+ },
+ "hall_stairs": {
+  "file": "dungeon/hall_stairs.png",
+  "on": "floor",
+  "tiles": [
+   2.998,
+   4.0
+  ]
+ },
+ "hall_tea": {
+  "file": "dungeon/hall_tea.png",
+  "on": "floor",
+  "tiles": [
+   1.503,
+   1.503
+  ]
+ },
+ "hall_tear0": {
+  "file": "dungeon/hall_tear0.png",
+  "on": "wall",
+  "tiles": [
+   0.943,
+   1.162
+  ],
+  "up": 1.39
+ },
+ "hall_tear1": {
+  "file": "dungeon/hall_tear1.png",
+  "on": "wall",
+  "tiles": [
+   0.801,
+   0.552
+  ],
+  "up": 1.095
+ },
+ "hall_tear2": {
+  "file": "dungeon/hall_tear2.png",
+  "on": "wall",
+  "tiles": [
+   0.508,
+   0.414
+  ],
+  "up": 1.095
+ },
+ "hall_tear3": {
+  "file": "dungeon/hall_tear3.png",
+  "on": "wall",
+  "tiles": [
+   0.382,
+   0.495
+  ],
+  "up": 1.705
+ },
+ "night_cord": {
+  "file": "dungeon/night_cord.png",
+  "on": "wall",
+  "tiles": [
+   0.457,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "night_cord_pulled": {
+  "file": "dungeon/night_cord_pulled.png",
+  "on": "wall",
+  "tiles": [
+   0.457,
+   1.958
+  ],
+  "up": 0.686
+ },
+ "portrait0": {
+  "file": "dungeon/portrait0.png",
+  "on": "wall",
+  "tiles": [
+   1.039,
+   1.714
+  ],
+  "up": 1.249
+ },
+ "portrait1": {
+  "file": "dungeon/portrait1.png",
+  "on": "wall",
+  "tiles": [
+   1.039,
+   1.714
+  ],
+  "up": 1.249
+ },
+ "portrait2": {
+  "file": "dungeon/portrait2.png",
+  "on": "wall",
+  "tiles": [
+   1.039,
+   1.714
+  ],
+  "up": 1.249
+ },
+ "portrait3": {
+  "file": "dungeon/portrait3.png",
+  "on": "wall",
+  "tiles": [
+   1.039,
+   1.714
+  ],
+  "up": 1.249
+ },
+ "portrait_dampley": {
+  "file": "dungeon/portrait_dampley.png",
+  "on": "wall",
+  "tiles": [
+   1.156,
+   1.894
+  ],
+  "up": 1.249
+ },
+ "rope_blue": {
+  "file": "dungeon/rope_blue.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "rope_gold": {
+  "file": "dungeon/rope_gold.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "rope_green": {
+  "file": "dungeon/rope_green.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "rope_ivory": {
+  "file": "dungeon/rope_ivory.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "rope_pink": {
+  "file": "dungeon/rope_pink.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "rope_plum": {
+  "file": "dungeon/rope_plum.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "rope_red": {
+  "file": "dungeon/rope_red.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "rope_turquoise": {
+  "file": "dungeon/rope_turquoise.png",
+  "on": "wall",
+  "tiles": [
+   0.361,
+   1.741
+  ],
+  "up": 0.906
+ },
+ "weigh_bars": {
+  "file": "dungeon/weigh_bars.png",
+  "on": "wall",
+  "tiles": [
+   1.9,
+   2.021
+  ],
+  "up": 0.0
+ },
+ "weigh_boards0": {
+  "file": "dungeon/weigh_boards0.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   1.002
+  ]
+ },
+ "weigh_boards1": {
+  "file": "dungeon/weigh_boards1.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   1.002
+  ]
+ },
+ "weigh_boards2": {
+  "file": "dungeon/weigh_boards2.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   1.002
+  ]
+ },
+ "weigh_boards3": {
+  "file": "dungeon/weigh_boards3.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   1.002
+  ]
+ },
+ "weigh_boards_gone0": {
+  "file": "dungeon/weigh_boards_gone0.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   1.002
+  ]
+ },
+ "weigh_boards_gone1": {
+  "file": "dungeon/weigh_boards_gone1.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   1.002
+  ]
+ },
+ "weigh_door": {
+  "file": "dungeon/weigh_door.png",
+  "on": "floor",
+  "tiles": [
+   2.202,
+   2.202
+  ]
+ },
+ "weigh_door_down": {
+  "file": "dungeon/weigh_door_down.png",
+  "on": "floor",
+  "tiles": [
+   2.202,
+   2.202
+  ]
+ },
+ "weigh_earth0": {
+  "file": "dungeon/weigh_earth0.png",
+  "on": "wall",
+  "tiles": [
+   1.582,
+   0.983
+  ],
+  "up": 0.0
+ },
+ "weigh_earth1": {
+  "file": "dungeon/weigh_earth1.png",
+  "on": "wall",
+  "tiles": [
+   1.121,
+   0.912
+  ],
+  "up": 1.444
+ },
+ "weigh_earth2": {
+  "file": "dungeon/weigh_earth2.png",
+  "on": "wall",
+  "tiles": [
+   0.864,
+   0.195
+  ],
+  "up": 0.0
+ },
+ "weigh_gate": {
+  "file": "dungeon/weigh_gate.png",
+  "on": "wall",
+  "tiles": [
+   3.197,
+   2.454
+  ],
+  "up": 0.0
+ },
+ "weigh_gate_up": {
+  "file": "dungeon/weigh_gate_up.png",
+  "on": "wall",
+  "tiles": [
+   3.197,
+   2.454
+  ],
+  "up": 0.0
+ },
+ "weigh_grate": {
+  "file": "dungeon/weigh_grate.png",
+  "on": "floor",
+  "tiles": [
+   1.753,
+   1.753
+  ]
+ },
+ "weigh_grate_down": {
+  "file": "dungeon/weigh_grate_down.png",
+  "on": "floor",
+  "tiles": [
+   1.753,
+   1.753
+  ]
+ },
+ "weigh_hole": {
+  "file": "dungeon/weigh_hole.png",
+  "on": "floor",
+  "tiles": [
+   4.5,
+   4.198
+  ]
+ },
+ "weigh_lift": {
+  "file": "dungeon/weigh_lift.png",
+  "on": "floor",
+  "tiles": [
+   2.003,
+   2.003
+  ]
+ },
+ "weigh_pan_floor": {
+  "file": "dungeon/weigh_pan_floor.png",
+  "on": "floor",
+  "tiles": [
+   6.997,
+   6.997
+  ]
+ },
+ "weigh_pigeonholes": {
+  "file": "dungeon/weigh_pigeonholes.png",
+  "on": "wall",
+  "tiles": [
+   2.401,
+   1.714
+  ],
+  "up": 0.429
+ },
+ "weigh_plate": {
+  "file": "dungeon/weigh_plate.png",
+  "on": "floor",
+  "tiles": [
+   2.003,
+   2.003
+  ]
+ },
+ "weigh_plate_down": {
+  "file": "dungeon/weigh_plate_down.png",
+  "on": "floor",
+  "tiles": [
+   2.003,
+   2.003
+  ]
+ },
+ "weigh_rail": {
+  "file": "dungeon/weigh_rail.png",
+  "on": "wall",
+  "tiles": [
+   1.002,
+   1.173
+  ],
+  "up": 0.0
+ },
+ "weigh_rail_post": {
+  "file": "dungeon/weigh_rail_post.png",
+  "on": "wall",
+  "tiles": [
+   0.302,
+   1.588
+  ],
+  "up": 0.0
+ },
+ "weigh_rim": {
+  "file": "dungeon/weigh_rim.png",
+  "on": "floor",
+  "tiles": [
+   1.002,
+   0.597
+  ]
+ },
+ "weigh_stairs": {
+  "file": "dungeon/weigh_stairs.png",
+  "on": "floor",
+  "tiles": [
+   2.003,
+   2.998
+  ]
+ },
+ "weigh_vent": {
+  "file": "dungeon/weigh_vent.png",
+  "on": "floor",
+  "tiles": [
+   1.252,
+   1.252
+  ]
+ },
+ "weigh_vent_hot": {
+  "file": "dungeon/weigh_vent_hot.png",
+  "on": "floor",
+  "tiles": [
+   1.252,
+   1.252
+  ]
+ }
+}

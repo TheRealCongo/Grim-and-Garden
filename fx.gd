@@ -200,6 +200,24 @@ func _throw(cell: Rect2, from: Vector2, to: Vector2, high: float, rises: float, 
 	return thing
 
 
+## Something heavy flies to bits: a rock, bones, sacks, a shelf.
+func shatter(at: Vector2, color: Color) -> void:
+	for i in 14:
+		var out := Vector2.from_angle(_dice.randf() * TAU) * _dice.randf_range(25.0, 95.0)
+		_throw(_some(CLODS), at + out * 0.2, at + out, _dice.randf_range(10.0, 60.0), _dice.randf_range(20.0, 55.0), _dice.randf_range(0.35, 0.6), _dice.randf_range(20.0, 38.0), color, 9.0)
+	for i in 3:
+		_smokes.append([view.clock + i * 0.03, at + view.flat_way(Vector2(-30 + 30 * i, 0)), 22.0 + 12.0 * i, 75.0, color.darkened(0.2), 0.5 * i])
+
+
+## And what stays on the floor of it, always the same for the same `roll`.
+func draw_bits(on: CanvasItem, at: Vector2, color: Color, roll: int) -> void:
+	var foot: Vector2 = view.iso(at)
+	for i in 9:
+		var out := Vector2.from_angle(roll + i * 2.4) * (8.0 + 4.6 * i)
+		var wide := 12.0 + (roll + i * 7) % 11
+		on.draw_texture_rect_region(INK, Rect2(foot + Vector2(out.x, out.y * 0.5) - Vector2(wide, wide) / 2.0, Vector2(wide, wide)), CLODS[(roll + i) % CLODS.size()], color.darkened(0.12 * (i % 3)))
+
+
 func _strike(enemy: Node2D, number: int) -> void:
 	var stood := _stood(enemy)
 	var heavy: bool = enemy == view.world.boss or enemy.title != ""
@@ -239,7 +257,7 @@ func _die(enemy: Node2D) -> void:
 			pile.fresh = view.clock + 0.13
 	for i in 3:  # behind the heap, one after the other
 		var side: float = [-1.35, 1.43, 0.15][i] * enemy.stats.radius * enemy.grown
-		_smokes.append([view.clock + 0.12 + i * 0.025, stood + view.flat(Vector2(side, 0)), enemy.stats.radius * [0.8, 1.0, 1.6][i],
+		_smokes.append([view.clock + 0.12 + i * 0.025, stood + view.flat_way(Vector2(side, 0)), enemy.stats.radius * [0.8, 1.0, 1.6][i],
 			enemy.stats.radius * enemy.grown * [2.6, 2.3, 2.8][i], color.darkened(0.34), 0.4 * i])
 
 
@@ -311,7 +329,7 @@ func _emit(player: Node2D, targets: Array[Node2D], ago: float) -> void:
 		var target: Node2D = targets[_dice.randi() % targets.size()]
 		var radius: float = target.stats.radius
 		to = target.position + player.aim.rotated(PI + _dice.randf_range(-0.6, 0.6)) * radius * 1.35  # the side he sees
-		to += view.flat(Vector2(_beside / BESIDE * radius * 0.8, 0))  # its cheek, not its mouth
+		to += view.flat_way(Vector2(_beside / BESIDE * radius * 0.8, 0))  # its cheek, not its mouth
 		low = radius * _dice.randf_range(0.2, 1.2)
 		gap = from.distance_to(to)
 		lands = "body"
@@ -448,7 +466,7 @@ func draw_ground() -> void:
 	for stain: Array in _stains:
 		var age: float = (now - stain[0]) / SINKS
 		var size: float = stain[4] * minf(0.6 + (now - stain[1]) * 6.0, 1.0) * (1.0 - 0.3 * smoothstep(0.3, 1.0, age))
-		view.draw_set_transform_matrix(laid * Transform2D(stain[6], Vector2(size, size), 0.0, stain[3]))
+		view.draw_set_transform_matrix(laid * Transform2D(stain[6], Vector2(size, size), 0.0, view.risen(stain[3])))
 		view.draw_texture_rect_region(INK, CLOD, stain[2], Color(stain[5].lerp(SOIL, 0.3 + 0.5 * age), 0.68 * (1.0 - smoothstep(0.25, 1.0, age))))
 	view.draw_set_transform_matrix(laid)
 	var player: Node2D = view.world.player
@@ -457,10 +475,10 @@ func draw_ground() -> void:
 	elif player.breathing:
 		view.draw_colored_polygon(spray_area(player), Color(DUST, 0.16))
 	if player.risen_left > 0.0 and not player.lying:  # the next cut goes all the way round: so far
-		view.draw_arc(view._shown(player), player.held.reach, 0, TAU, 64, Color(METAL, 0.35 + 0.25 * sin(now * 16.0)), 4.0)
+		view.draw_arc(view.risen(view._shown(player)), player.held.reach, 0, TAU, 64, Color(METAL, 0.35 + 0.25 * sin(now * 16.0)), 4.0)
 	var age := _stroke_age()
 	if age >= 0.0:
-		var at: Vector2 = view._shown(player)
+		var at: Vector2 = view.risen(view._shown(player))
 		if age < 0.09:
 			var glow := Color(METAL, 0.20 * (1.0 - age / 0.12))
 			if _stroke[4] >= TAU:  # a wedge that goes all the way round cannot be drawn
@@ -474,7 +492,7 @@ func draw_ground() -> void:
 
 ## Where the spray hurts, as it is shown.
 func spray_area(player: Node2D) -> PackedVector2Array:
-	return _wedge(view._shown(player), player.aim, 22.0, player.spray_reach(), player.spray_arc())
+	return _wedge(view.risen(view._shown(player)), player.aim, 22.0, player.spray_reach(), player.spray_arc())
 
 
 func _wedge(at: Vector2, way: Vector2, near: float, reach: float, arc: float) -> PackedVector2Array:
@@ -539,7 +557,7 @@ func _draw_things(behind: bool) -> void:
 		if thing.behind != behind:
 			continue
 		var age := clampf((now - thing.born) / thing.lives, 0.0, 1.0)
-		var at := laid * thing.from.lerp(thing.to, age) - Vector2(0, lerpf(thing.high, thing.low, age) + thing.rises * 4.0 * age * (1.0 - age))
+		var at := laid * thing.from.lerp(thing.to, age) - Vector2(0, lerpf(thing.high + view.lift_at(thing.from), thing.low + view.lift_at(thing.to), age) + thing.rises * 4.0 * age * (1.0 - age))
 		var size := thing.size
 		if thing.lands == "body":
 			size *= 0.75 + 0.35 * age - 0.4 * smoothstep(0.6, 1.0, age)
@@ -564,7 +582,7 @@ func _draw_things(behind: bool) -> void:
 		var size: float = burst[5]
 		if burst[1].size() == 1:  # a star: there at once, and it shrinks to a point
 			size *= [0.8, 1.0, 1.0, 0.72, 0.45][mini(int(age / TICK), 4)]
-		_put(burst[1][mini(int(age / burst[2]), burst[1].size() - 1)], Transform2D(burst[7], Vector2(size, size), 0.0, laid * burst[3] - Vector2(0, burst[4])), burst[6], burst[8])
+		_put(burst[1][mini(int(age / burst[2]), burst[1].size() - 1)], Transform2D(burst[7], Vector2(size, size), 0.0, view.iso(burst[3]) - Vector2(0, burst[4])), burst[6], burst[8])
 	view.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

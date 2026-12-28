@@ -24,6 +24,7 @@ var _gone := false
 
 
 ## Calls `then` at once if the pictures of that strata are there, otherwise as soon as they are, with this over `parent`.
+## The 3D models are not worth this screen by themselves: they go on being read beside the game.
 static func first(parent: Control, the_strata: Dictionary, what: Callable) -> void:
 	if View.fetch(the_strata):
 		what.call()
@@ -59,7 +60,7 @@ func _process(delta: float) -> void:
 	clock += minf(delta, 0.05)
 	modulate.a = minf(clock / DARKENS, 1.0)
 	queue_redraw()
-	if (View.fetch(strata, more) and World.is_prepared() and clock >= LEAST) or clock > MOST:
+	if (View.fetch(strata, more) and View.Model.is_fetched() and World.is_prepared() and clock >= LEAST) or clock > MOST:
 		_gone = true
 		then.call()
 

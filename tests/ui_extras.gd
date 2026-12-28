@@ -4,6 +4,7 @@ extends "res://tests/ui_shots.gd"
 ##   godot --path . --fixed-fps 60 --disable-vsync -s tests/ui_extras.gd [-- <picture folder> [parts, such as timelapse]]
 
 const Progress := preload("res://progress.gd")
+const Opening := preload("res://ui/studio/opening.gd")
 const Fights := preload("res://fights.gd")
 const Difficulty := preload("res://ui/difficulty.gd")
 const SeedCard := preload("res://ui/seed_card.gd")
@@ -16,6 +17,7 @@ const Credits := preload("res://ui/credits.gd")
 const Timelapse := preload("res://ui/timelapse.gd")
 const Sprouting := preload("res://ui/sprouting.gd")
 const Belt := preload("res://ui/belt.gd")
+const Trade := preload("res://ui/trade.gd")
 const GrowthCard := preload("res://ui/growth_card.gd")
 const HowTo := preload("res://ui/how_to.gd")
 const Keys := preload("res://keys.gd")
@@ -49,7 +51,7 @@ func _run() -> void:
 	Ledger.open(MY_LEDGER)
 	Ledger.name_him("")  # or the title would ask first
 	_counts()
-	for part: String in (words.slice(1) if words.size() > 1 else ["title", "greenhouse", "daily_title", "gramophone", "ledger", "fights", "grown", "own_dig", "wardrobe", "bench", "bench_wall", "tanks", "shed", "shed_after", "tools", "difficulty", "enter_seed", "wares_below", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "wipe", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits", "letters"]):
+	for part: String in (words.slice(1) if words.size() > 1 else ["title", "opening", "greenhouse", "daily_title", "gramophone", "ledger", "below", "fights", "grown", "own_dig", "wardrobe", "bench", "bench_wall", "tanks", "shed", "shed_after", "tools", "difficulty", "enter_seed", "wares_below", "hardcore_saves", "dressed", "tag", "credits", "torn_page", "timelapse", "how_to", "settings", "wipe", "habits", "presets", "won", "worn", "suits", "buried", "words", "daily", "hints", "quitters", "limits", "picker", "rescue", "portraits", "letters", "trade"]):
 		await call("_" + part)
 	for path: String in [MY_NORMAL, MY_HARDCORE, MY_LEDGER]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -366,6 +368,67 @@ func _limits() -> void:
 	world.free()
 
 
+## The trade at the end of a dungeon: one growth, one ware, or nothing at all.
+func _trade() -> void:
+	var world := Bot.open(self)
+	world.start(5)
+	await wait(0.3)
+	var hud: Control = world.get_node("HudLayer/Hud")
+	var growths := [{"id": "lullaby", "tier": 3, "ends": []}, {"id": "mold", "tier": 1, "used": true, "ends": []}, {"id": "thorns", "tier": 2, "ends": ["The Haunting"]}]
+	var wares := ["blade", "boots", "flask"].map(func(id): return {"id": id, "name": world.progress.UPGRADES[id].name, "up": "2 levels up", "text": "more of it"})
+	for how: String in ["Escape", "mouse", "keys", "pad"]:
+		world.trading = {"growths": growths, "wares": wares}
+		await wait(0.1)
+		check(hud.screen is Trade and paused and focus() == hud.screen.keep, how + ": the trade opens, and nothing is agreed yet")
+		if not hud.screen is Trade:
+			continue
+		var said := []
+		hud.screen.chose.connect(func(growth, ware): said.append([growth, ware]))
+		await key(KEY_ESCAPE)
+		check(hud.screen is Trade, how + ": a finger that was on a button answers nothing")
+		await wait(0.6)
+		var screen = hud.screen
+		var wanted := ["thorns", "boots"]
+		match how:
+			"Escape":
+				wanted = ["", ""]
+				await key(KEY_ESCAPE)
+			"mouse":
+				await click(middle(screen.shake))
+				check(hud.screen is Trade and said.is_empty(), "no hand is shaken over nothing")
+				await click(middle(screen.gives[1]))
+				check(not screen.gives[1].chosen, "nobody takes a mold that is used up")
+				await click(middle(screen.gives[0]))
+				await click(middle(screen.gives[2]))
+				await click(middle(screen.gets[1]))
+				check([screen.gives[0].chosen, screen.gives[2].chosen, screen.gets[1].chosen] == [false, true, true], "one growth and one ware lie on the table")
+				await picture("trade")
+				await click(middle(screen.shake))
+			"keys", "pad":
+				var press: Callable = func(way: Key, button: JoyButton):
+					if how == "keys":
+						await key(way)
+					else:
+						await pad(button)
+				await press.call(KEY_UP, JOY_BUTTON_DPAD_UP)
+				check(focus() in screen.gives, how + ": up leads from the button to the growths")
+				screen.gives[2].grab_focus()
+				await press.call(KEY_ENTER, JOY_BUTTON_A)
+				check(focus() == screen.gets[0], how + ": and then on to the wares")
+				await press.call(KEY_DOWN, JOY_BUTTON_DPAD_DOWN)
+				await press.call(KEY_ENTER, JOY_BUTTON_A)
+				check(focus() == screen.shake, how + ": and then to the hand")
+				await press.call(KEY_ENTER, JOY_BUTTON_A)
+		await wait(0.2)
+		check(said == [wanted] and hud.screen == null and not paused and world.trading.is_empty(), how + ": that was his answer, and the world goes on %s" % [said])
+	world.trading = {"growths": growths, "wares": wares}
+	await wait(0.1)
+	world.start(6)
+	await wait(0.2)
+	check(hud.screen == null and not paused and world.trading.is_empty(), "a new grave has nothing to trade")
+	world.free()
+
+
 ## The root is full: three cards, by keyboard, mouse and controller.
 func _picker() -> void:
 	var world := Bot.open(self)
@@ -538,6 +601,28 @@ func _title() -> void:
 	await pad(JOY_BUTTON_B)
 	await wait(0.1)
 	check(not is_instance_valid(extras) and focus() == planks.extras, "B puts it away")
+	title.queue_free()
+	await wait(0.1)
+
+
+## The name of the studio: the anvil comes down with its sound, and whoever presses something is only rid of the opening.
+func _opening() -> void:
+	check(absf(Opening.WAITS + Opening.FALLS - 0.771) < 0.02, "the anvil lands when studio_anvil_1.ogg has its blow, at 0.771 s")
+	var title := _open_title(new_progress())
+	await wait(0.2)
+	check(title.get_children().all(func(one): return one.get_script() != Opening), "only the game itself has the opening, no test")
+	var opened: CanvasLayer = load("res://ui/studio/opening.tscn").instantiate()
+	var overs := [0]
+	opened.over.connect(func(): overs[0] += 1)
+	root.add_child(opened)
+	await wait(1.1)
+	check(opened.words.modulate.a == 1.0 and absf(opened.anvil.position.y - 2.0) < 0.1 and overs[0] == 0, "the name is there and the anvil is down (%.2f, %.1f)" % [opened.words.modulate.a, opened.anvil.position.y])
+	await picture("x_opening")
+	var there := title.get_child_count()
+	await key(KEY_ENTER)
+	check(overs[0] == 1 and title.get_child_count() == there, "a key ends it, and the title behind it does not hear of it")
+	await wait(1.0)
+	check(not is_instance_valid(opened) and overs[0] == 1, "and it is gone")
 	title.queue_free()
 	await wait(0.1)
 
@@ -923,6 +1008,23 @@ func _ledger() -> void:
 
 
 ## The fights with the four: an empty book, one fight, and three hundred.
+## The big ones of the dungeons and what they kept: nobody met, one of each, all of it.
+func _below() -> void:
+	for all: int in 3:
+		Ledger._counts = [{}, {"slain_suet": 1.0, "dungeons_beaten": 1.0, "found_brass_weight": 1.0}, {"slain_suet": 12.0, "slain_delve": 3.0, "slain_dampley": 1.0, "dungeons_beaten": 16.0,
+			"found_brass_weight": 7.0, "found_short_cut": 2.0, "found_perkins": 1.0}][all]
+		var book: Control = await show_alone(LedgerBook.new())
+		book.turn(book.BELOW)
+		await until(func(): return book._turning == 0.0, 9.0)
+		await wait(0.1)
+		check(book.spread == book.BELOW, "the page of the dungeons")
+		await picture("x_below_%d" % all)
+		book.queue_free()
+		await wait(0.1)
+	Ledger._counts = {}
+	_counts()
+
+
 func _fights() -> void:
 	var before: String = Fights.path
 	Fights.path = "user://test_fights_%d.jsonl" % OS.get_process_id()

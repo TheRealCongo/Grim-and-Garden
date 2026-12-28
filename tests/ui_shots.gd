@@ -877,8 +877,10 @@ func _hud() -> void:
 	var pause: Control = world.get_node("HudLayer/Hud").screen
 	await click(middle(pause.planks.carry))
 	check(focus() == pause.cells[0], "What you carry leads into the table")
-	check(pause.cells.size() == Content.MUTATIONS.size() + Content.RELICS.size() + Content.CURSED.size() + Content.SYNERGIES.size() + player.world.progress.UPGRADES.size() and pause.cells.all(func(cell): return Ink.picture("relic_" + cell.id) != null or Ink.picture(cell.id) != null), "everything there is has its place and its picture")
-	check(pause.cells.filter(func(cell): return cell.count > 0).size() == Content.MUTATIONS.size() + 5 + Content.SYNERGIES.size() + player.world.progress.UPGRADES.keys().filter(func(id): return player.perk(id) > 0).size(), "what you have is not grey")
+	for i in pause._headings.size() - 1:
+		check(pause._headings[i + 1][4] - pause._headings[i][4] >= 38.0, "%s: how many of them stands above the next kind" % pause._headings[i][0])
+	check(pause.cells.size() == Content.MUTATIONS.size() + Content.RELICS.size() + Content.CURSED.size() + Content.FOUND.size() + Content.SYNERGIES.size() + player.world.progress.UPGRADES.size() and pause.cells.all(func(cell): return Ink.picture("relic_" + cell.id) != null or Ink.picture(cell.id) != null or Ink.picture("dungeon/relic_" + cell.id) != null), "everything there is has its place and its picture")
+	check(pause.cells.filter(func(cell): return cell.count > 0).size() == Content.MUTATIONS.size() + 5 + player.found.size() + Content.SYNERGIES.size() + player.world.progress.UPGRADES.keys().filter(func(id): return player.perk(id) > 0).size(), "what you have is not grey")
 	for cell in pause.cells:
 		for text: String in pause._about(cell):
 			check(text.length() > 3 and "%d" not in text and "%s" not in text, "it says what it is")

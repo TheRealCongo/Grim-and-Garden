@@ -22,7 +22,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var words := OS.get_cmdline_user_args()
 	folder = words[0]
-	for id: String in (words.slice(1) if words.size() > 1 else ["shovel", "dash", "dead", "scoop", "spray", "compost", "growths", "relics", "seeds", "shed", "seals", "gate", "crack", "thorns", "turn"]):
+	for id: String in (words.slice(1) if words.size() > 1 else ["shovel", "dash", "dead", "scoop", "spray", "compost", "growths", "relics", "seeds", "shed", "seals", "gate", "key", "prize", "trade", "crack", "thorns", "turn"]):
 		seed(5)
 		await call("_" + id)
 		Bot.release_all()
@@ -32,7 +32,7 @@ func _run() -> void:
 
 
 func _open(run_seed: int, strata := 0) -> void:
-	world = Bot.open(self)
+	world = Bot.open(self, false)
 	await physics_frame
 	world.progress.runs = 3
 	world.progress.keys.assign(world.Content.STRATA.slice(0, strata).map(func(entry): return entry.boss))
@@ -279,6 +279,72 @@ func _gate() -> void:
 			await _snap("gate", _on_screen(middle) - Vector2(0, 20), 560)
 			return
 		world.free()
+
+
+## In front of the back door of Dampley Hall.
+func _key() -> void:
+	await _open(22, 3)
+	var at: Vector2 = world.level.beside_the_trail(3.5, true)
+	world.open_door("dampley_hall", at)
+	while world.is_digging():
+		OS.delay_msec(5)
+		await physics_frame
+	player.position = world.level.slide(at, _way(Vector2(-0.35, 1)) * 105.0, 12.0)
+	player.facing = player.position.direction_to(at)
+	await frames(60)
+	await _snap("key", _on_screen(at) - Vector2(0, 50), 470)
+
+
+## Where Mother Delve was: only her relic is left, and he stands beside it.
+func _beaten() -> void:
+	await _open(7, 1)
+	world.open_door("night", world.level.beside_the_trail(3.5, true))
+	while world.is_digging():
+		OS.delay_msec(5)
+		await physics_frame
+	world.enter("night")
+	await frames(10)
+	world.dungeon.tins = 2
+	player.position = world.level.slide(world.dungeon.heart, _way(Vector2(0, 1)) * 60.0, 12.0)
+	world.dungeon._wake_her()
+	await frames(3)
+	var her: Node2D = world.dungeon.delve
+	her.under = false
+	her.hurt(99999.0, Vector2.ZERO, true)
+	await frames(200)
+	world.remains.clear()
+	var stand: Dictionary = world.dungeon.stands.filter(func(one): return one.id == "relic_short_cut")[0]
+	for other in world.dungeon.stands.duplicate():
+		if other != stand and world.dungeon.prizes.any(func(prize): return prize.pos == other.pos):
+			world.dungeon.stands.erase(other)
+	player.position = world.level.slide(stand.pos, _way(Vector2(-1, -0.12)) * 60.0, 12.0)
+	player.facing = _way(Vector2(1, 0.7))
+	await frames(60)
+
+
+func _prize() -> void:
+	await _beaten()
+	var stand: Dictionary = world.dungeon.stands.filter(func(one): return one.id == "relic_short_cut")[0]
+	await _snap("prize", (_on_screen(stand.pos) + _here()) / 2.0 - Vector2(0, 12), 300)
+
+
+## The table with a growth and a ware laid on it.
+func _trade() -> void:
+	await _beaten()
+	var over := CanvasLayer.new()
+	root.add_child(over)
+	var trade: Control = load("res://ui/trade.gd").new(
+		[{"id": "worm", "tier": 1}, {"id": "good_arm", "tier": 3}, {"id": "pumpkin", "tier": 1}, {"id": "roots", "tier": 2}, {"id": "festering", "tier": 1}, {"id": "nightshade", "tier": 2}, {"id": "sap", "tier": 1}, {"id": "volunteers", "tier": 1}, {"id": "paws", "tier": 1}, {"id": "comfy_rot", "tier": 3}],
+		[{"id": "blade", "name": "Whetted Shovel", "up": "2 levels up", "text": "25% more damage"}, {"id": "coat", "name": "Thicker Coat", "up": "2 levels up", "text": "27 more health"}, {"id": "flask", "name": "Hip Flask", "up": "2 levels up", "text": "2 more jars in the flask, and they are full"}])
+	over.add_child(trade)
+	for i in 40:
+		await process_frame
+	trade._put(trade.gives[1], trade.gives)
+	trade._put(trade.gets[0], trade.gets)
+	for i in 40:
+		await process_frame
+	await _snap("trade", Vector2(722, 350), 640)
+	over.free()
 
 
 ## In front of a room behind a crack or thorns whose clue shows well: one that leads up and away from us.

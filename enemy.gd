@@ -14,6 +14,7 @@ const BURN_TIME := 3.0
 const FORGET_TIME := 3.0  # keeps looking this long after losing sight of you
 const SEARCH_TIME := 2.0
 const RECOVER_TIME := 0.7
+const STEADY_AGAIN := 2.0  # seconds after The Brass Weight has bowled it over
 const DAZE_TIME := 2.2  # after charging into a wall
 const IDLE_SPEED := 0.45
 const SPRAY_SLOW := 0.5
@@ -36,6 +37,10 @@ var stats := {}
 var hp := 0.0
 var home := Vector2.ZERO
 var home_place := -1
+var sunk := false  # stuck in a plate of the Weigh House, for view.gd
+var likes_gas := false  # the gas of a full jar does nothing to it: one of these has to live, see weigh_house.gd
+var toppled := 0.0  # The Brass Weight: it lies for so long
+var steadied := 0.0  # and then stays up for so long
 var alert := false
 var last_known := Vector2.ZERO
 var unseen := 0.0
@@ -142,6 +147,8 @@ func _physics_process(delta: float) -> void:
 		sleep_left -= delta
 		return
 	delta *= world.tempo()
+	if unseen > 0.0 and (recover_left > 0.0 or rush_left > 0.0 or windup_left > 0.0):
+		unseen += delta  # _look() is not asked meanwhile, and it would strike the empty place for minutes
 	under = stats.has("burrows") and alert and windup_left <= 0.0 and recover_left <= 0.0
 	if kind == "pallbearer" and not dazed and alert and windup_left <= 0.0 and recover_left <= 0.0:  # it stands still while it swings: go round it
 		guard = guard.rotated(clampf(guard.angle_to(position.direction_to(last_known)), -COFFIN_TURN * delta, COFFIN_TURN * delta))
@@ -171,8 +178,11 @@ func _physics_process(delta: float) -> void:
 		var gap := position.distance_to(target)
 		if stats.attack == "mortar" and gap < MORTAR_NEAR:
 			target = position - position.direction_to(last_known) * 160.0
-		elif gap <= stats.reach or (gap <= stats.start and (world.level.in_sight(position, target) if stats.attack in ["spit", "needle", "tea"] else true if stats.attack == "mortar" else world.level.clear_line(position, target, _girth() * 0.8))):
+		elif (gap <= stats.reach and not world.apart(position, target)) or (gap <= stats.start and (world.level.in_sight(position, target) if stats.attack in ["spit", "needle", "tea"] else true if stats.attack == "mortar" else world.level.clear_line(position, target, _girth() * 0.8))):
 			if stats.has("beat") and fmod(world.time, stats.beat) > 0.08:  # soldiers hold their rank until the drum, then all go at once
+				_move(_spread() * delta)
+				return
+			if world.dungeon != null and world.dungeon.must_wait(self):
 				_move(_spread() * delta)
 				return
 			windup_left = stats.windup
@@ -199,6 +209,8 @@ func _tick(delta: float) -> bool:
 	dug_left = maxf(dug_left - delta, 0.0)
 	lured_left = maxf(lured_left - delta, 0.0)
 	rested_left = maxf(rested_left - delta, 0.0)
+	toppled = maxf(toppled - delta, 0.0)
+	steadied = maxf(steadied - delta, 0.0)
 	soaked = soaked if slow_left > 0.0 else 0.0
 	chill = chill if slow_left > 0.0 else 0.0
 	act_left = maxf(act_left - delta, 0.0)
@@ -245,6 +257,16 @@ func lie_flat(down: bool) -> void:
 		act = "rise"
 		act_left = ACT_TIME
 		recover_left = maxf(recover_left, ACT_TIME)
+
+
+## Bowled over: down for a moment. False if it is too large for that, lies already, or has only just got up from it.
+func topple(time: float) -> bool:
+	if hp <= 0.0 or stands_firm() or flat or under or steadied > 0.0 or get("asleep"):
+		return false
+	daze(time)
+	toppled = time
+	steadied = time + STEADY_AGAIN
+	return true
 
 
 ## It stands where it is for so long and does nothing, but it is not dazed: a beetle keeps its shell. Not for bosses and mini-bosses.
@@ -336,6 +358,14 @@ func hurt(amount: float, knock: Vector2, shovel := false) -> void:
 		man.hurt(amount, knock, shovel)
 		man.seeping = false
 		return
+	if world.dungeon != null and world.dungeon.spares(self):  # nothing gets through its fat, but it slides
+		if knock != Vector2.ZERO:
+			flash_left = 0.1
+			Sound.hit(self, shovel)
+			alert = alert or not world.player.looks_dead()
+			last_known = world.player.position
+			world.dungeon.bounced(self, knock.normalized())
+		return
 	only_shovel = only_shovel and (shovel and world.player.held.id == "shovel" or amount == 0.0)  # the puff of a burst is a cloud that does nothing
 	if amount >= 1.0 and not seeping:
 		sleep_left = 0.0
@@ -388,11 +418,15 @@ func shielded(from: Vector2) -> bool:
 	return kind == "pallbearer" and not dazed and guard.dot(position.direction_to(from)) > 0.1
 
 
+func _is_fooled() -> bool:
+	return world.player.unnoticed()
+
+
 func _senses() -> bool:
 	var player: Node2D = world.player
 	if lured_left > 0.0 or player.seed_left > 0.0 or (player.mourned_left > 0.0 and not is_heavy()) or (player.looks_dead() and "rooted" in player.synergies):
 		return false
-	if position.distance_to(player.position) > stats.sense * (1.5 if alert else 0.5 if player.unnoticed() else 1.0):
+	if position.distance_to(player.position) > stats.sense * (1.5 if alert else 0.5 if _is_fooled() else 1.0):
 		return false
 	return not stats.sighted or (not player.looks_dead() and world.level.in_sight(position, player.position))
 
@@ -466,7 +500,7 @@ func _rush(delta: float) -> void:
 
 ## Hits the player if close enough. Returns whether it connected.
 func _strike() -> bool:
-	if position.distance_to(world.player.position) > stats.reach + world.player.RADIUS:
+	if position.distance_to(world.player.position) > stats.reach + world.player.RADIUS or world.apart(position, world.player.position):
 		return false
 	world.player.hurt(stats.damage, self, kind)
 	return true

@@ -28,12 +28,18 @@ const TRAP_REACH := 16.0  # from the teeth of the rake that lies there
 const DASH_SPEED := 820.0
 const DASH_TIME := 0.18
 const DASH_COOLDOWN := 0.8
+const BURROW_TIME := 0.4
+const BURROW_SPEED := 600.0  # five tiles; a dash is three
 
 const PACK := 100.0  # the plain jar
 const POCKETS := 40.0
 const PACK_CLEARED := 0.7  # an overfull pack keeps smoking until it is down to this share
 const SCOOP_REACH := 130.0
 const SCOOP_SLOW := 0.6
+const HEAVY := 50.0  # The Brass Weight: from so much mulch on he bowls them over
+const LIGHT := 10.0  # up to so much he flies
+const STRIDE := 4.0 / 3.0
+const TOPPLED := 0.6  # seconds
 const MOUTHFUL := 10.0  # an overfull jar takes nothing of a pile until this much of it fits in again
 const FALL_TIME := 0.25  # The Stage Fall: he has to drop this shortly before the blow
 const STAGED := 0.5  # what is left of it then
@@ -84,6 +90,8 @@ const ROLL_SPARES := 1.0  # and so much of the jar it leaves free
 const TWITCH := 0.85  # who gets up again sooner than he could without any relic has not gathered himself: Pumpkin Wake is weaker
 const DUG := 0.6  # nor does Tunnel Dash hurt the same one as much again so soon
 
+const TUG := 0.42  # at a bell rope: he reaches up ...
+const TUG_AT := 0.5  # ... and at this share of it he tugs
 const QUIET := 3.0  # so long after a swing, a spray or a dash the Nightshade hides him again
 const VOLUNTEER := 25.0  # mulch for each
 const VOLUNTEER_TIME := 10.0
@@ -97,7 +105,12 @@ var hp := BASE_HP
 var aim := Vector2.RIGHT  # where the pointer is: spray and gourds go there
 var facing := Vector2.DOWN  # where he looks: the way he last walked, or where he swings. The shovel hits there
 var pack := {"rotten": 0.0, "bloom": 0.0, "burrow": 0.0}
+var stale := 0.0  # so much of it was mulch once before: it heals, brews and weighs, but nothing grows from it
 var choices := []  # what could grow on you now; everything waits until you `grow` one of them
+var lent := {}  # wares raised for this run only: id -> levels. Never among what he has bought
+var found: Array[String] = []  # the relics of the dungeons, for this run: see Content.FOUND. They take no loop on his belt
+var given := 0  # growths he has traded away in this run: what grows next costs as if he still had them
+var burrowing := false
 var refusals := 0  # Fussy Appetite: how often he may still send all three back in this grave
 var _refused: Array[String] = []  # the ones he has sent back from this offer
 var _shown := {}  # growth -> how often it has been on offer in this grave
@@ -126,6 +139,7 @@ var spraying := false
 var scooping := false
 var held := Tools.made("shovel", 0)  # the tool in his hand, with the steps he has bought: see tools.gd
 var worn := Tools.made("sprayer", 0)  # and the one on his back
+var tug_left := 0.0
 var swung := {"way": Vector2.DOWN, "reach": 0.0, "arc": 0.0, "round": false}  # the last swing as it hit, for the picture
 var quills := 0  # Hedgehog's Grudge: on his back
 var quiet_left := 0.0  # Nightshade: since he last did something one would notice
@@ -148,6 +162,8 @@ var dash_left := 0.0
 var dash_cooldown := 0.0
 var dash_direction := Vector2.RIGHT
 var dash_struck := []
+var _stride := 1.0  # The Brass Weight: this dash goes so much further
+var _ballast := false  # or it bowls small vermin over
 var dashed_from := Vector2.INF  # where his last dash in this world began
 var _rolled := 0.0  # mulch the Hearse Wheel has run over in this dash
 var _rung := false  # the Safety Bell has rung since he lay down
@@ -156,7 +172,8 @@ const GOURD_TIME := 7.0
 const GOURD_THROW := 230.0
 var gourd_cooldown := 0.0
 var snared_left := 0.0  # tangled in a tripwire
-var grace_left := 0.0
+var grace_left := 0.0  # nothing can hurt him for so long: after a blow, after a door, sprouted anew
+var sore_left := 0.0  # so long one sees that something has hit him
 var spats_left := 0.0
 var _spree := 0  # kills in a row
 var _spree_left := 0.0
@@ -169,6 +186,7 @@ var news := ""
 var news_left := 0.0
 var immortal := false  # only the developers' menu sets it
 var _mouse_aim := false
+var _told_stale := false
 var _swing := Vector2.ZERO  # where he has turned for the swing he is in; ZERO: he swings the way he looks anyway
 var _kept := ""  # what goes on by itself, for those who would rather press once than hold
 
@@ -223,14 +241,34 @@ func _regrown() -> int:
 	return tiers.values().reduce(func(sum, times): return sum + times - 1, 0)
 
 
-## Levels bought at the potting bench.
+## Levels bought at the potting bench, and what a dungeon has put on top for this run.
 func perk(id: String) -> int:
-	return world.progress.level(id)
+	return world.progress.level(id) + lent.get(id, 0)
 
 
-## What they add up to: a number, or percent.
-func bench(id: String) -> float:
-	return world.progress.gives(id)
+## What they add up to: a number, or percent. `more`: what it would be with so many levels on top.
+func bench(id: String, more := 0) -> float:
+	var at := perk(id) + more
+	var gives: Array = world.progress.UPGRADES[id].gives
+	return 0.0 if at == 0 else float(gives[at - 1] if at <= gives.size() else Content.ABOVE[id])
+
+
+## How many levels of this ware a dungeon could still give him.
+func lift(id: String) -> int:
+	if id in Content.NOT_LENT or id in ["brew", "tank"] and worn.cost <= 0.0:
+		return 0
+	var most: int = world.progress.UPGRADES[id].levels + (1 if Content.ABOVE.has(id) else 0)
+	return clampi(most - perk(id), 0, Content.LEVELS_UP)
+
+
+## They are his until the run ends, and he has the use of them at once.
+func lend(id: String) -> void:
+	var before := {"health": max_hp(), "jars": flask_max(), "fussy": bench("fussy")}
+	lent[id] = lent.get(id, 0) + lift(id)
+	hp += max_hp() - before.health
+	flask += flask_max() - before.jars
+	refusals += int(bench("fussy") - before.fussy)
+	_match_synergies()
 
 
 func power() -> float:
@@ -262,7 +300,8 @@ func pack_total() -> float:
 
 
 func mutation_cost() -> float:
-	return Strength.now.full if growths() == TIERS * Content.places() else Strength.now.first + Strength.now.step * growths() + Strength.now.dear * maxi(growths() - Strength.now.dear_from, 0)
+	var many := growths() + given
+	return Strength.now.full if growths() == TIERS * Content.places() else Strength.now.first + Strength.now.step * many + Strength.now.dear * maxi(many - Strength.now.dear_from, 0)
 
 
 ## What the crust can take; 0 without one from the bench.
@@ -288,6 +327,11 @@ func drink() -> bool:
 ## True while sighted enemies take you for a corpse.
 func looks_dead() -> bool:
 	return lying and still_time >= SETTLE_TIME * worn.settle * (0.5 if "pallor" in relics else 1.0)
+
+
+## Lying still does not help: something that goes by smell is awake and after him.
+func smelled_out() -> bool:
+	return "rooted" not in synergies and world.enemies.any(func(enemy): return not enemy.stats.sighted and enemy.hp > 0.0 and enemy.alert and enemy.unseen <= 0.0 and enemy.sleep_left <= 0.0 and enemy.lured_left <= 0.0)
 
 
 ## Vermin see and smell him only from half as far.
@@ -367,7 +411,7 @@ func _match_synergies() -> void:
 
 func tell(text: String) -> void:
 	news = text
-	news_left = 4.0
+	news_left = 4.0 if text.length() <= 50 else 6.0  # nobody reads fifteen words in four seconds, least of all in a fight
 	glow = 0.8
 
 
@@ -378,6 +422,7 @@ func _physics_process(delta: float) -> void:
 	dash_cooldown = maxf(dash_cooldown - delta, 0.0)
 	shovel_cooldown = maxf(shovel_cooldown - delta, 0.0)
 	grace_left = maxf(grace_left - delta, 0.0)
+	sore_left = maxf(sore_left - delta, 0.0)
 	snared_left = maxf(snared_left - delta, 0.0)
 	gourd_cooldown = maxf(gourd_cooldown - delta, 0.0)
 	spats_left = maxf(spats_left - delta, 0.0)
@@ -403,7 +448,10 @@ func _physics_process(delta: float) -> void:
 	# Turned so that up on the stick is up on the screen, and two keys together follow the tunnels.
 	var move := View.walk(Input.get_vector("left", "right", "up", "down"))
 	_walks = move
-	if lying and "salts" in relics and Input.is_action_just_pressed("dash") and (looks_dead() or dash_cooldown <= 0.0):
+	if lying and "short_cut" in found and looks_dead() and dash_cooldown <= 0.0 and Input.is_action_just_pressed("dash"):
+		_get_up()
+		_burrow(move)
+	elif lying and "salts" in relics and Input.is_action_just_pressed("dash") and (looks_dead() or dash_cooldown <= 0.0):
 		_get_up()
 		_update_aim(move)
 		_dash(move)
@@ -425,7 +473,13 @@ func _physics_process(delta: float) -> void:
 
 	if dash_left > 0.0:
 		dash_left -= delta
-		_move(dash_direction * DASH_SPEED * delta)
+		if burrowing:  # down there he touches nobody and nothing
+			_move(dash_direction * BURROW_SPEED * delta)
+			burrowing = dash_left > 0.0
+			return
+		_move(dash_direction * DASH_SPEED * _stride * delta)
+		if _ballast:
+			_bowl_over()
 		if grew("tunnel"):
 			_dash_through()
 		if "wheel" in relics:
@@ -438,6 +492,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if _holds("play_dead"):
+		tug_left = 0.0
 		var lay := lying
 		_rung = _rung and lying
 		lying = true
@@ -465,9 +520,14 @@ func _physics_process(delta: float) -> void:
 		rise_left -= delta
 		return
 
-	_update_aim(move)
+	tug_left = maxf(tug_left - delta, 0.0)
+	if tug_left <= 0.0:
+		_update_aim(move)
 	if Input.is_action_just_pressed("dash") and dash_cooldown <= 0.0:
+		tug_left = 0.0
 		_dash(move)
+		return
+	if tug_left > 0.0:  # both hands are on the rope
 		return
 	if Input.is_action_pressed("shovel") and shovel_cooldown <= (maxf(shovel_time() - AT_ONCE, 0.0) if _early else 0.0):
 		_swing_shovel()
@@ -500,9 +560,18 @@ func _physics_process(delta: float) -> void:
 	_move(move * speed * delta)
 
 
+## Up on his toes and down again, his face to the rope.
+func tug(at: Vector2) -> void:
+	tug_left = TUG
+	facing = position.direction_to(at)
+	aim = facing
+	scooping = false
+
+
 func _dash(move: Vector2) -> void:
 	dash_direction = move.normalized() if move != Vector2.ZERO else facing
 	dash_left = DASH_TIME
+	_weigh_in()
 	dash_struck.clear()
 	dashed_from = position
 	_rolled = 0.0
@@ -515,10 +584,38 @@ func _dash(move: Vector2) -> void:
 		world.truffles.append({"pos": position, "left": 8.0})
 
 
+## The Brass Weight: what the jar weighs as he sets off is what this dash is like.
+func _weigh_in() -> void:
+	var weighs := "brass_weight" in found
+	_ballast = weighs and pack_total() >= HEAVY
+	_stride = STRIDE if weighs and pack_total() <= LIGHT else 1.0
+
+
+## Small vermin he runs into lie down for a moment. It does them no harm, and the same one stays up for a while afterwards.
+func _bowl_over() -> void:
+	for enemy in world.enemies:
+		if enemy.position.distance_to(position) < RADIUS + enemy.stats.radius + 10.0 and enemy.stats.radius <= world.sprouts.SMALL and enemy.topple(TOPPLED):
+			Sound.play("scale_tips", enemy.position)
+
+
+## The Short Cut. Rock and ponds stop him, as they stop the moles he has it from.
+func _burrow(move: Vector2) -> void:
+	dash_direction = move.normalized() if move != Vector2.ZERO else facing
+	dash_left = BURROW_TIME
+	burrowing = true
+	rise_left = 0.0
+	dash_struck.clear()
+	dashed_from = position
+	_rolled = 0.0
+	dash_cooldown = BURROW_TIME + DASH_COOLDOWN * by_tier("paws", 1.0, 0.6, 0.5, 0.33)
+	Sound.play("mole_dig", position)
+
+
 ## Slow Puncture throws him the other way. It is a dash in everything but what it costs.
 func blown(way: Vector2) -> void:
 	dash_direction = way
 	dash_left = DASH_TIME
+	_weigh_in()
 	dash_struck.clear()
 	dashed_from = position
 	_rolled = 0.0
@@ -597,6 +694,7 @@ func hurt(amount: float, attacker: Node2D, by := "", what := "") -> void:
 		_die(by)
 		return
 	grace_left = HIT_GRACE
+	sore_left = HIT_GRACE
 	hook = null
 	if perk("fall") > 0 and lying and _dropped <= FALL_TIME:  # he was on his way down anyway
 		_dropped = INF
@@ -701,9 +799,11 @@ func let_go() -> void:
 	still_time = 0.0
 	rise_left = 0.0
 	dash_left = 0.0
+	burrowing = false
 	shovel_cooldown = 0.0
 	snared_left = 0.0
 	grace_left = 0.0
+	sore_left = 0.0
 
 
 func _move(step: Vector2) -> void:
@@ -715,18 +815,47 @@ func _update_aim(move: Vector2) -> void:
 	if move != Vector2.ZERO:
 		facing = move.normalized()
 	if stick.length() > 0.3:  # the right stick turns him
-		aim = View.flat(stick).normalized()
+		aim = View.laid.affine_inverse().basis_xform(stick).normalized()  # a direction, so without the height he stands at
 		facing = aim
 	elif _mouse_aim:
-		aim = position.direction_to(View.flat(get_global_mouse_position() + Vector2(0, 25)))
+		aim = position.direction_to(points_at(get_global_mouse_position()))
 	elif move != Vector2.ZERO:
 		aim = move.normalized()
 	_look(facing)
 
 
+## Where on the map somebody stands whose middle the pointer lies on. In a house a place further up or down the stairs or on another floor may
+## lie in the same line: of those one can stand on, the one nearest to his own height is meant.
+func points_at(pointer: Vector2) -> Vector2:
+	var best: Vector2 = View.flat(pointer + Vector2(0, 25))
+	if View.stands.is_empty():
+		return best
+	var back: Transform2D = View.laid.affine_inverse()
+	var least := INF
+	var over := 0.0
+	var step: float = View.STOREY / 32.0
+	for i in 65:  # from the highest floor down to the lowest one
+		var height: float = View.STOREY - i * step
+		var gap: float = height - View.lift_at(back * (pointer + Vector2(0, 25 + height)))
+		if gap == 0.0 or i > 0 and gap * over < 0.0:
+			height += step * gap / (gap - over) if gap != 0.0 else 0.0  # the floor lies between two steps
+			var there: Vector2 = back * (pointer + Vector2(0, 25 + height))
+			# not on the bare side of a floor or of the stairs, where nobody stands
+			if absf(height - View.lift_at(there)) < 1.0 and absf(height - View.his_floor) < least and not world.level.blocked(there, 0.0):
+				least = absf(height - View.his_floor)
+				best = there
+		over = gap
+	return best
+
+
 ## Turns him, but not out of a swing.
 func _look(way: Vector2) -> void:
 	facing = _swing if _swing != Vector2.ZERO and shovel_cooldown > maxf(shovel_time() - View.SHOVEL_SWING, 0.0) else way
+
+
+## The same for the shovel, which does not reach from one floor to another.
+func _meets(way: Vector2, at: Vector2, radius: float, reach: float, arc: float) -> bool:
+	return _in_cone(way, at, radius, reach, arc) and not world.apart(position, at)
 
 
 func _in_cone(way: Vector2, at: Vector2, radius: float, reach: float, arc: float) -> bool:
@@ -747,6 +876,15 @@ func shovel_time() -> float:
 	return held.every * Strength.now.claw[tier("claw")] / (0.9 if "hourglass" in relics else 1.0)
 
 
+## Where a swing would go now.
+func swings_to() -> Vector2:
+	return aim if _mouse_aim and Settings.now.swing == "mouse" else facing
+
+
+func swing_arc() -> float:
+	return ROUND if risen_left > 0.0 else deg_to_rad(held.arc)
+
+
 ## With the mouse he turns to the pointer first, unless you would rather have him swing the way he walks.
 func _swing_shovel() -> void:
 	_swing = aim if _mouse_aim and Settings.now.swing == "mouse" else Vector2.ZERO
@@ -756,7 +894,7 @@ func _swing_shovel() -> void:
 	shovel_cooldown = shovel_time()
 	_early = false
 	var reach: float = held.reach
-	var arc: float = ROUND if risen_left > 0.0 else deg_to_rad(held.arc)
+	var arc := swing_arc()
 	var harm: float = held.rise_harm if risen_left > 0.0 else 1.0
 	swung = {"way": facing, "reach": reach, "arc": arc, "round": risen_left > 0.0}
 	risen_left = 0.0
@@ -765,7 +903,7 @@ func _swing_shovel() -> void:
 	var noticed := tier("nightshade") < TIERS  # somebody saw it who lived to tell
 	hook = null
 	for enemy in world.enemies.duplicate():
-		if _in_cone(facing, enemy.position, enemy.stats.radius, reach, arc):
+		if _meets(facing, enemy.position, enemy.stats.radius, reach, arc):
 			if grew("festering"):
 				_poison(enemy)
 			var brittle: bool = "weeds" in relics and enemy.soaked >= SOAKED
@@ -801,14 +939,14 @@ func _swing_shovel() -> void:
 		_slops += 1
 		world.sprouts.slop(aim if _mouse_aim else facing, _slops)
 	for pot in world.pots.duplicate():
-		if _in_cone(facing, pot, 14.0, reach, arc):
+		if _meets(facing, pot, 14.0, reach, arc):
 			world.smash_pot(pot)
 	for plant in world.plants.duplicate():
-		if _in_cone(facing, plant.pos, 14.0, reach, arc):
+		if _meets(facing, plant.pos, 14.0, reach, arc):
 			world.dig_up(plant)
 	if held.has("drag"):
 		for pile in world.piles:
-			if pile.pos.distance_to(position) > RAKED and _in_cone(facing, pile.pos, 10.0, reach, arc):
+			if pile.pos.distance_to(position) > RAKED and _meets(facing, pile.pos, 10.0, reach, arc):
 				pile.raked = position + position.direction_to(pile.pos) * RAKED
 	if world.fight != null:
 		world.fight.swings += 1
@@ -1045,6 +1183,8 @@ func _scoop(delta: float) -> void:
 ## Brings a pile so much closer, and into the jar once it is there. True when some of it went in.
 ## `spare`: so much of the jar stays free.
 func _draw_in(pile: Dictionary, step: float, spare := 0.0) -> bool:
+	if pile.has("kept"):  # it lies on somebody else's pan
+		return false
 	var worth := 2.0 if "glutton" in relics else 1.0  # what one mulch from a pile is in the jar
 	var room := pack_max() - spare - pack_total()
 	if room <= 0.01 or brimful and room < minf(MOUTHFUL, pile.amount * worth):  # or he would nibble at it
@@ -1055,6 +1195,11 @@ func _draw_in(pile: Dictionary, step: float, spare := 0.0) -> bool:
 		return false
 	var taken := minf(pile.amount * worth, room)
 	pack[pile.family] += taken
+	if pile.has("stale"):
+		stale += taken
+		if not _told_stale:
+			_told_stale = true
+			tell("This mulch has been used before. It heals and brews tea, but nothing grows from it.")
 	pile.amount -= taken / worth
 	Ledger.add("scooped", taken)
 	Sound.play("scoop_mulch")
@@ -1068,6 +1213,13 @@ func _draw_in(pile: Dictionary, step: float, spare := 0.0) -> bool:
 	return true
 
 
+## Perkins has swept this one up: into the jar with it, so far as that fits in and `spare` stays free. The rest lies where it was.
+func take_swept(pile: Dictionary, spare: float) -> void:
+	var at: Vector2 = pile.pos
+	_draw_in(pile, INF, pack_max() - brim() + spare)
+	pile.pos = at
+
+
 ## A pile the rake has brought to his feet. With Tidy it does not lie down there.
 func take_raked(pile: Dictionary) -> void:
 	if can("tidy") and pile.pos.distance_to(position) < SCOOP_REACH:
@@ -1079,6 +1231,7 @@ func spend(amount: float) -> Dictionary:
 	var total := pack_total()
 	var share := minf(amount / total, 1.0) if total > 0.0 else 0.0
 	var taken := {}
+	stale *= 1.0 - share
 	for family in pack:
 		taken[family] = pack[family] * share
 		pack[family] -= taken[family]
@@ -1087,6 +1240,7 @@ func spend(amount: float) -> Dictionary:
 
 ## Mulch turns into health, growth and tea. What does not fit into the tank runs off, and the rest goes on as before.
 func _compost(mulch: float) -> void:
+	var fresh := 1.0 - minf(stale / pack_total(), 1.0) if pack_total() > 0.0 else 1.0  # the share of it that something can grow from
 	var taken := spend(mulch)
 	var brewed := minf(tea_from(taken.rotten + taken.bloom + taken.burrow), maxf(tea_max() - tea, 0.0))
 	tea += brewed
@@ -1095,13 +1249,13 @@ func _compost(mulch: float) -> void:
 	if grew("unmade_bed") and world.sprouts.in_bed(position):
 		health *= Strength.now.bed_heals
 	for family in taken:
-		composted[family] += taken[family]
-		used[family] += taken[family]
+		composted[family] += taken[family] * fresh
+		used[family] += taken[family] * fresh
 		var good: float = taken[family] * health
 		var spare := clampf((hp + good - max_hp()) / good, 0.0, 1.0) if good > 0.0 else 0.0  # the share of it that he has no use for sets into a crust
-		crust = maxf(crust, minf(crust + taken[family] * spare * CRUST_PER_MULCH, crust_max()))
+		crust = maxf(crust, minf(crust + taken[family] * fresh * spare * CRUST_PER_MULCH, crust_max()))
 		heal(good)
-		_fed += taken[family]
+		_fed += taken[family] * fresh
 	if grew("volunteers"):
 		_call_volunteers()
 	else:
@@ -1198,20 +1352,54 @@ func grow(id: String) -> void:
 	_match_synergies()
 
 
+## The same growth a tier less; from the first one it is gone altogether.
+func _less(id: String) -> Dictionary:
+	var growing := grown()
+	growing[id] -= 1
+	if growing[id] == 0:
+		growing.erase(id)
+	return growing
+
+
+## What he could give away: [{id, tier, used: a mold with no tier left that could still save him, ends: the pairs that would go with it}].
+func to_give() -> Array:
+	return mutations.map(func(id):
+		var then := pairs(_less(id), Pairs.halves(self, relics))
+		return {"id": id, "tier": tier(id), "used": id == "mold" and mold_used >= tier(id), "ends": synergies.filter(func(pair): return pair not in then).map(func(pair): return Content.SYNERGIES[pair].name)})
+
+
+## He gives a tier of it away. It may grow again, but not for less.
+func wilt(id: String) -> void:
+	var left: int = _less(id).get(id, 0)
+	tiers.erase(id)
+	if left == 0:
+		mutations.erase(id)
+	elif left > 1:
+		tiers[id] = left
+	given += 1
+	hp = minf(hp, max_hp())
+	_match_synergies()
+
+
 ## With Comfortable Rot it is a good thing to be overfull, so that begins at a plain jar's worth however much fits in. Without it, Deep
 ## Pockets take what the jar cannot hold.
 func _update_bloat(delta: float) -> void:
 	var mulch := pack_total()
 	var share := 0.5 if "small_jar" in synergies else 1.0  # The Small Jar is overfull so soon
-	brimful = mulch >= pack_max() * share - 0.01 or (brimful and mulch > pack_max() * share * PACK_CLEARED)
+	brimful = mulch >= brim() - 0.01 or (brimful and mulch > brim() * PACK_CLEARED)
 	if grew("comfy_rot"):
 		bloated = mulch >= PACK * share - 0.01 or (bloated and mulch > PACK * share * PACK_CLEARED)
 	else:
 		bloated = brimful and "pack" not in relics and share == 1.0
 	if bloated and not lying:
 		for enemy in world.enemies.duplicate():
-			if enemy.position.distance_to(position) <= gas_reach():
+			if not enemy.likes_gas and enemy.position.distance_to(position) <= gas_reach():
 				enemy.hurt(GAS_DAMAGE * by_tier("comfy_rot", 1.0, 1.0, 1.8, 3.0) * delta, Vector2.ZERO)
+
+
+## From so much mulch on the jar is too full for him.
+func brim() -> float:
+	return pack_max() * (0.5 if "small_jar" in synergies else 1.0)
 
 
 func gas_reach() -> float:

@@ -209,7 +209,7 @@ static func clang(level: Level, tile: Vector2i, at: Vector2) -> void:
 		return
 	match level.tile_at(tile):
 		Level.WALL: play("shovel_earth" if level.strata.boss == "duke" else "shovel_stone", at)
-		Level.CRACKED: play("shovel_stone", at)
+		Level.CRACKED, Level.HARD: play("shovel_stone", at)
 		Level.SHUT, Level.FENCE: play("shovel_iron", at)
 		Level.TREE:
 			var prop: String = level.props.get(tile, "")
@@ -329,7 +329,7 @@ func _start(wish: Dictionary) -> void:
 	var warning: bool = info.get("warning", false)
 	if clock - _last_time.get(wish.id, -INF) < AGAIN and _last_time.has(wish.id):
 		return
-	if wish.at != null and _distance(wish.at) >= FAR or (voices.size() >= CROWD and not warning and info.group != "speech") or info.takes.is_empty():
+	if wish.at != null and _distance(wish.at) / info.get("carries", 1.0) >= FAR or (voices.size() >= CROWD and not warning and info.group != "speech") or info.takes.is_empty():
 		return
 	for voice in voices:
 		if voice.id in info.get("ends", []):  # it takes their place, instead of piling up on them
@@ -341,7 +341,7 @@ func _start(wish: Dictionary) -> void:
 	var take := _choose(wish.id, info)
 	node.stream = load(FOLDER + info.takes[take])
 	node.pitch_scale = wish.pitch * randf_range(info.pitch[0], info.pitch[1])
-	var voice := {"id": wish.id, "node": node, "at": wish.at, "db": float(info.volume_db), "warning": warning, "speech": info.group == "speech", "front": info.get("front", false), "leaving": false}
+	var voice := {"id": wish.id, "node": node, "at": wish.at, "db": float(info.volume_db), "warning": warning, "speech": info.group == "speech", "front": info.get("front", false), "carries": info.get("carries", 1.0), "leaving": false}
 	(self if info.group == "menu" else _paused_with_game).add_child(node)
 	_place(voice)
 	node.play(info.from[take] if info.has("from") else 0.0)  # some swell before they strike: they begin where they are about to
@@ -385,7 +385,7 @@ func _place(voice: Dictionary) -> void:
 	var front: bool = voice.get("front", false) and not voice.leaving
 	var level: float = voice.db + (0.0 if voice.warning else minf((ASIDE_DB if front else DUCK.Effects) * duck, 0.0 if voice.get("speech", false) else minf(SPEECH_DB * hush, 0.0 if front else ASIDE_DB * aside)))
 	if voice.at != null:
-		var far := FAR_DB * clampf((_distance(voice.at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
+		var far := FAR_DB * clampf((_distance(voice.at) / voice.get("carries", 1.0) - NEAR) / (FAR - NEAR), 0.0, 1.0)
 		level += CENTRE_DB + (maxf(far, WARNING_DB) if voice.warning else far)
 		voice.node.position = View.iso(voice.at)
 	voice.node.volume_db = level
@@ -529,7 +529,7 @@ func _follow(world: Node2D) -> void:
 		_states.clear()
 		_vermin.clear()
 		_wanted = _wanted.filter(func(wish): return wish.wait <= 0.0)
-		if world.descended > 0:
+		if world.descended > 0 and world.crossing.is_empty():  # not through a door
 			play("landing")
 	var number: int = world.progress.strata
 	var place := "ambience_" + str(AMBIENCES[number])
@@ -556,6 +556,9 @@ func _follow(world: Node2D) -> void:
 		ambience(place)
 	elif boss != null and boss.awake:
 		music("boss_%s%s" % [boss.kind, "_half" if boss.get("broken") else ""])
+		ambience(place)
+	elif world.dungeon != null:  # quiet, so that one hears who digs
+		music("")
 		ambience(place)
 	else:
 		music("world_%d" % (number + 1))
@@ -735,10 +738,16 @@ func _way_down(world: Node2D) -> void:
 
 
 func _watch(enemy: Node2D) -> void:
+	if enemy.kind in ["delve", "suet", "dampley"]:  # they say themselves what they do; here only her way under the ground
+		if enemy.kind == "delve" and (enemy.digging or enemy.diving > 0.0):
+			every("delve_digs", 0.55, enemy.position)
+		return
 	var now := [enemy.alert, enemy.windup_left > 0.0, enemy.act == "whistle" and enemy.act_left > 0.0]
 	var before: Array = _vermin.get(enemy, now)
 	_vermin[enemy] = now
-	if enemy.under:
+	if enemy.under and enemy.get("digging"):  # straight at him, through whatever is there
+		every("dig_near", 0.45, enemy.position)
+	elif enemy.under:
 		every("mole_dig", 0.6, enemy.position)
 	if now[1] and not before[1]:
 		play(enemy.kind + "_windup", enemy.position)

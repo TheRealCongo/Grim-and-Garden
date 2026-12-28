@@ -1,6 +1,36 @@
 {
 	"issues": [
 		{
+			"version": "BETA 1.4",
+			"price": "Price: one growth, any condition",
+			"headline": "Undertaker ignores \"Staff only\"",
+			"lead": "Three dungeons have opened under the graveyard. He was not invited to any of them.",
+			"picture": "news_doors",
+			"caption": "Three ways in. Wipe your feet.",
+			"stories": [
+				{
+					"title": "Kindly stand on the plate",
+					"text": "The Weigh House asks one thing: how much is in your jar? Light goes up, heavy goes down. Alderman Suet has not been up in years."
+				},
+				{
+					"title": "Night shift needs no help",
+					"text": "The earth down there laughs at shovels, but not at a mole in a temper. Stand where you would like a door. Then quickly stand somewhere else."
+				},
+				{
+					"title": "Ring for the staff",
+					"text": "No door in Dampley Hall opens for tradesmen. Ring, and a servant sees to it. Be right behind him. Lord Dampley rings too. He wants his tea."
+				},
+				{
+					"title": "Growths taken in exchange",
+					"text": "Take the relic at the end, or hand in a bit of a growth for a better coat, shovel or flask. Only for this run. The growth was not consulted."
+				},
+				{
+					"title": "Somebody has the key",
+					"text": "In some graves a mini-boss carries a key as well as his seal. Beat him, and a door turns up on your map. You need not go in. Sensible people do not."
+				}
+			]
+		},
+		{
 			"version": "BETA 1.3.2",
 			"price": "Price: nothing to be seen",
 			"headline": "Undertaker missing, says he was here",
@@ -15,7 +45,7 @@
 				{
 					"title": "Everybody is back",
 					"text": "Go to another window, take a pause, come back: we are all where you left us. We have been told to stay in the picture."
-					},
+				},
 				{
 					"title": "Who was to blame",
 					"text": "The picture we are all painted into. Somebody mislaid it. We now paint a fresh one, just in case."
@@ -353,6 +383,67 @@
 		}
 	],
 	"changes": [
+		{
+			"version": "BETA 1.4",
+			"sections": [
+				{
+					"title": "Dungeons",
+					"lines": [
+						"Three dungeons: The Weigh House in world 1, The Night Shift in world 2, Dampley Hall in world 4. Was: none.",
+						"How often: 40 times in 100, each of these worlds has its dungeon. So a run can have none, or all three. The seed decides.",
+						"The key: one mini-boss of that world has it, beside the wax seal he always had. With the key, the door is on your map. Try the door without it, and you are told who has it. Wax seals and the boss's gate work as before.",
+						"You never have to go in, and you may come out and go in again, until the boss of that world falls. Then the door stays shut, and the dungeon is gone for this run.",
+						"Inside: rooms dug anew each time, and a big one at the end. Stay out of the room of Alderman Suet or Lord Dampley for 5 seconds, and he has all his health again.",
+						"The Weigh House: the mulch in your jar is your weight. Some plates want you heavy, some boards want you light. At the end sits Alderman Suet.",
+						"The Night Shift: only a digging mole breaks the hard earth. Let one come at you through it. Nightshade does not hide you from it. At the end waits Mother Delve.",
+						"Dampley Hall: the doors open only for servants. Pull a bell rope, and one comes to open the door it rings at. Servants strike one at a time, and leave whoever plays dead alone. At the end sits Lord Dampley."
+					]
+				},
+				{
+					"title": "The prize",
+					"lines": [
+						"One of two: at the end you take the dungeon's own relic, or you make the trade. Both last until the run is over.",
+						"The Brass Weight (Weigh House): with 50 mulch or more, your dash knocks small vermin down. With 10 or less, it goes a third further.",
+						"The Short Cut (Night Shift): dash while you look dead, and you go underground and come up five tiles on.",
+						"Perkins (Dampley Hall): an empty coat walks with you and sweeps mulch into your jar, until it is nearly full.",
+						"These three take no loop on your belt. If you have the relic already, 40 mulch lie there instead.",
+						"Where to see it: its picture is at the belt, behind your other relics. What it does stands in the pause book, under \"Dungeons\".",
+						"The trade: give one tier of a growth, and one ware from the Potting Bench is two levels up for this run, or one if it has only one left. You choose the growth, and one of three wares. Was: wares only for seeds, between graves.",
+						"Before you agree, you see what you lose, broken pairs too, and what you get. You can still say no.",
+						"What you gave can grow again, but growing does not get cheaper: the next growth costs as much mulch as if you had kept it. A used-up tier of Stubborn Mold cannot be given."
+					]
+				},
+				{
+					"title": "The Ledger",
+					"lines": [
+						"New in the Ledger: the three big ones, the three relics, and how many dungeons you have beaten. Was: nowhere."
+					]
+				},
+				{
+					"title": "How to Play",
+					"lines": [
+						"New: a page about the key, the prize and the trade. Was: nothing about dungeons."
+					]
+				},
+				{
+					"title": "Vermin",
+					"lines": [
+						"Vermin that have lost you strike a few more times at where you were, then give up. Was: they could go on hitting the empty spot for minutes.",
+						"Play dead while something blind is after you, and the line under you says \"This one can smell you\". Was: \"They think you are dead\", even with a mole over you."
+					]
+				},
+				{
+					"title": "Smoother",
+					"lines": [
+						"Vermin and bosses are read in before you meet them. Was: the picture stopped for a moment when you first saw one of a kind, longest for the Duke.",
+						"Updates: the old game holds still while the new one takes its place. Was: it could crash on its way out, with the new one already in place.",
+						"Longer messages stay for 6 seconds. Was: 4 seconds, like the short ones.",
+						"The game opens with the name of its studio, Brass Anvil Interactive, for about three seconds, once per start. Any key, click or button skips it. Was: the sign of the engine, Godot.",
+						"Reborn from the Golden Dandelion, you no longer turn red as if something had hit you. Was: red for a second and a half."
+					]
+				}
+			]
+		},
 		{
 			"version": "BETA 1.3.2",
 			"sections": [

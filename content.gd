@@ -106,7 +106,7 @@ const REGIONS := {
 ## and water (less is more). `places` always starts with start, boss and the fenced yard. `radius` is in tiles.
 const STRATA := [
 	{
-		"name": "The Loam Grotto", "boss": "duke", "elite": "beetle", "solid": 0.36, "wet": 0.42, "wires": 0, "cocoons": 0, "watchers": 0,
+		"name": "The Loam Grotto", "boss": "duke", "dungeon": "weigh_house", "elite": "beetle", "solid": 0.36, "wet": 0.42, "wires": 0, "cocoons": 0, "watchers": 0,
 		"key": "The Duke's Key", "gate": "the Duke's gate", "gate_opens": "Three seals. Far away, the Duke's gate grinds open",
 		"boss_name": "Duke Rutabaga, the Overgrown Sovereign", "won": "The Duke is Compost",
 		"regions": ["litter", "fungal", "garden", "roots", "grave"],
@@ -125,7 +125,7 @@ const STRATA := [
 			"ambush": {"kind": "grub", "name": "The Sexton", "size": 2.0, "hp": 480.0, "far": {"attack": "spit", "reach": 75.0, "start": 340.0}}},
 	},
 	{
-		"name": "The Bramble Catacombs", "boss": "widow", "elite": "pallbearer", "solid": 0.24, "wet": 0.46, "wires": 26, "cocoons": 15, "watchers": 0,
+		"name": "The Bramble Catacombs", "boss": "widow", "dungeon": "night", "elite": "pallbearer", "solid": 0.24, "wet": 0.46, "wires": 26, "cocoons": 15, "watchers": 0,
 		"key": "The Widow's Key", "gate": "the Widow's chapel", "gate_opens": "Three seals. Somewhere below, a widow stops weeping",
 		"boss_name": "The Weeping Bramble Widow", "won": "The Widow Weeps No More",
 		"regions": ["briar", "veil", "bones", "crypt", "rose"],
@@ -163,7 +163,7 @@ const STRATA := [
 			"ambush": {"kind": "private", "name": "Private Plot", "size": 1.8, "hp": 800.0, "far": {"windup": 0.6, "damage": 23.0}}},
 	},
 	{
-		"name": "The Heap", "boss": "count", "elite": "butler", "solid": 0.3, "wet": 0.48, "wires": 0, "cocoons": 0, "watchers": 0,
+		"name": "The Heap", "boss": "count", "dungeon": "dampley_hall", "elite": "butler", "solid": 0.3, "wet": 0.48, "wires": 0, "cocoons": 0, "watchers": 0,
 		"key": "The Count's Key", "gate": "the Count's court", "gate_opens": "Three seals. Somewhere below, a dinner bell rings",
 		"boss_name": "Count Compost, Lord of the Heap", "won": "The Count is Compost. Again.",
 		"regions": ["parlour", "cutlery", "peel", "clocks", "court"],
@@ -210,6 +210,12 @@ const ENEMIES := {
 		"attack": "needle", "steady": 0.7, "sighted": true, "sense": 520.0, "mulch": 20.0, "family": "rotten"},
 	"mole": {"hp": 150.0, "speed": 175.0, "radius": 24.0, "damage": 38.0, "reach": 72.0, "windup": 0.65, "start": 46.0,
 		"attack": "slam", "steady": 0.2, "sighted": false, "burrows": true, "sense": 420.0, "mulch": 25.0, "family": "burrow"},
+	"delve": {"hp": 6000.0, "speed": 185.0, "radius": 44.0, "damage": 44.0, "reach": 100.0, "windup": 0.8, "start": 70.0,
+		"attack": "slam", "steady": 0.0, "sighted": false, "sense": 2000.0, "mulch": 60.0, "family": "burrow"},
+	"suet": {"hp": 4200.0, "speed": 120.0, "radius": 46.0, "damage": 35.0, "reach": 0.0, "windup": 1.0, "start": 0.0,
+		"attack": "slam", "steady": 0.0, "sighted": false, "sense": 2000.0, "mulch": 60.0, "family": "burrow"},
+	"dampley": {"hp": 9000.0, "speed": 110.0, "radius": 30.0, "damage": 44.0, "reach": 0.0, "windup": 0.9, "start": 0.0,
+		"attack": "slam", "steady": 0.0, "sighted": false, "sense": 2000.0, "mulch": 60.0, "family": "rotten"},
 	"pallbearer": {"hp": 850.0, "speed": 95.0, "radius": 34.0, "damage": 34.0, "reach": 100.0, "windup": 0.85, "start": 85.0,
 		"attack": "slam", "steady": 0.05, "sighted": true, "sense": 560.0, "mulch": 50.0, "family": "rotten"},
 	"widow": {"hp": 10000.0, "speed": 175.0, "radius": 42.0, "damage": 66.0, "reach": 90.0, "windup": 0.6, "start": 0.0,
@@ -235,6 +241,35 @@ const ENEMIES := {
 	"count": {"hp": 15000.0, "speed": 140.0, "radius": 48.0, "damage": 46.0, "reach": 118.0, "windup": 0.8, "start": 0.0,
 		"attack": "slam", "steady": 0.0, "sighted": true, "sense": 2000.0, "mulch": 60.0, "family": "rotten"},
 }
+
+
+## Each lies only at the end of its own dungeon. It takes no loop on the belt and never goes back into the ground.
+const FOUND := {
+	"short_cut": {"name": "The Short Cut", "text": "dash while you look dead: you go underground and come up five tiles on"},
+	"brass_weight": {"name": "The Brass Weight", "text": "with 50 mulch or more, your dash knocks small vermin down. With 10 or less, it goes a third further"},
+	"perkins": {"name": "Perkins", "text": "an empty coat walks with you and sweeps mulch into your jar, until it is nearly full"},
+}
+## The other thing he may have there, for a growth: a ware from the bench, raised until the end of this run. What one level above the top gives; the
+## rest have no such level. All of it is a guess until the bots have run.
+const ABOVE := {"coat": 51, "blade": 45, "gut": 80, "satchel": 60, "flask": 4, "tank": 3}
+const MANY := ["lullaby", "thorns", "roots", "snapdragons", "volunteers", "paws"]  # growths one speaks of as several
+const LEVELS_UP := 2  # so many levels for one growth given
+const NOT_LENT := ["map", "keepsake"]  # they only do something at the start
+## What that means, with the number that comes on top.
+const LENT := {
+	"coat": "%d more health", "blade": "%d%% more damage", "gut": "composting heals %d%% more", "satchel": "the jar holds %d more",
+	"urea": "composting goes %d%% faster", "boots": "you walk %d%% faster, and gas and scooping slow you less", "crust": "your crust holds %d more",
+	"flask": "%d more jars in the flask, and they are full", "fall": "play dead just before a blow lands: it hurts half as much",
+	"fussy": "%d more times you may send three growths back", "brew": "the same mulch makes more tea", "tank": "the tank holds %d seconds more of tea",
+}
+
+const LENT_ONE := {
+	"flask": "one more jar in the flask, and it is full", "fussy": "once more you may send three growths back", "tank": "the tank holds one second more of tea",
+}
+
+
+static func levels_up(many: int) -> String:
+	return "one level up" if many == 1 else "%d levels up" % many
 
 
 ## What a growth does at a tier.

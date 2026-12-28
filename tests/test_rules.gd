@@ -33,7 +33,7 @@ func _run() -> void:
 	world = Bot.open(self)
 	world.hide()
 	await physics_frame
-	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
+	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _gives_up, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
 			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _sick, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _saved_and_rescued, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _diary, _name, _wipe, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer,
 			_lures, _growths_13, _relics_13, _wares_13, _offers_13, _pairs_13, _seeds, _two_tanks]:
 		var asked := OS.get_cmdline_user_args()
@@ -641,6 +641,32 @@ func _playing_dead() -> void:
 	await hold("play_dead", 5.0)
 	check(player.hp < 100.0, "a blind grub still finds and hits a player lying still")
 
+	# what the display says about it: see hud.gd, _draw_state()
+	await fresh()
+	turnip = dummy("turnip", Vector2(300, 0))
+	var grub = world.spawn("grub", player.position + Vector2(0, 250))
+	turnip.alert = true
+	await seconds(0.8)
+	Input.action_press("play_dead")
+	await seconds(0.7)
+	check(player.looks_dead() and grub.alert and player.smelled_out(), "playing dead with something blind after him: the display says that it smells him")
+	grub.lure(player.position + Vector2(0, 500), 2.0)
+	check(not player.smelled_out(), "not while a bell draws it away")
+	grub.lured_left = 0.0
+	grub.alert = true
+	grub.sleep_left = 1.0
+	check(not player.smelled_out(), "nor while it sleeps")
+	grub.sleep_left = 0.0
+	check(player.smelled_out(), "awake again, it does")
+	player.synergies.append("rooted")
+	check(not player.smelled_out(), "nor with Rooted Burrow, where nobody finds him")
+	player.synergies.erase("rooted")
+	world.enemies.erase(grub)
+	grub.queue_free()
+	turnip.alert = true
+	check(not player.smelled_out(), "nor because of a turnip, which goes by its eyes")
+	Input.action_release("play_dead")
+
 	await fresh()
 	turnip = world.spawn("turnip", player.position + Vector2(380, 0))
 	Input.action_press("play_dead")
@@ -676,6 +702,29 @@ func _enemies() -> void:
 		turnip.unseen = 0.0
 		await physics_frame
 	check(turnip.position.y > player.position.y - 110.0, "vermin walk around walls to reach you")
+
+
+## He has got away in the middle of a blow. The vermin strike a few more times at where he was, not for minutes.
+func _gives_up() -> void:
+	for kind: String in ["briarling", "turnip", "mole", "heapling", "tailcoat", "pallbearer"]:
+		await fresh()
+		player.immortal = true
+		var here: Vector2 = player.position
+		var foe: Node2D = world.spawn(kind, here + Vector2(60, 0))
+		foe.alert = true
+		foe.last_known = here
+		for i in 600:
+			if foe.windup_left > 0.0:
+				break
+			await physics_frame
+		check(foe.windup_left > 0.0, "%s: strikes at him" % kind)
+		var time := 0.0
+		while foe.alert and time < 12.0:
+			player.position = here + Vector2(0, 3000)
+			await physics_frame
+			time += 1.0 / 60.0
+		check(time > 2.0 and time < 12.0, "%s: gives up within twelve seconds once he is gone (%.1f)" % [kind, time])
+	player.immortal = false
 
 
 func _shovel_and_compost() -> void:
@@ -3719,6 +3768,11 @@ func _left_over() -> void:
 	player.position = world.left_over[0].pos
 	await seconds(1.0)
 	check(player.hp == player.max_hp() and world.enemies.size() == enemies, "and it does nothing but stand there")
+	for id: String in ["delve", "suet", "dampley"]:
+		Ledger.last = {"result": "lost", "by": id}
+		Ledger.killer = id
+		await fresh(3, false)
+		check("trophy" not in whats.call() and not whats.call().is_empty(), "%s stays below, however often" % id)
 	Ledger.last = {"result": "won", "by": "count"}
 	await fresh(3, false)
 	check("count_hat" in whats.call() and world.left_over[-1].pos.distance_to(world.gerald.pos) < 70.0, "the Count's hat has found its way to Gerald")

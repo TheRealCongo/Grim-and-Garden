@@ -30,15 +30,19 @@ const VERMIN := [
 const HOUSES := [["turnip", 5], ["briarling", 4], ["private", 4], ["heapling", 4]]  # the first in each strata, and how many
 const GENTRY := {"duke": "Abdicated.", "widow": "Reunited, in a way.", "morell": "Discharged.", "count": "Composted. He asked for it."}
 
-const FIGHTS := 6  # spread: his fights with the four at the bottom
-const GROWN := 7  # spread: everything that can grow on him or hang on his belt
-const LAST := 8  # spread: always his own dig
+const BELOW := 4  # spread: the big ones of the dungeons, and what they kept
+## The big ones of the dungeons, in the order of their worlds: the dungeon, their name, what there is to say, and the relic each of them keeps.
+const STAFF := {"suet": ["The Weigh House", "Alderman Suet", "Weighed. Found wanting nothing.", "brass_weight"], "delve": ["The Night Shift", "Mother Delve", "Clocked off.", "short_cut"],
+	"dampley": ["Dampley Hall", "Lord Dampley", "Has been told.", "perkins"]}
+const FIGHTS := 7  # spread: his fights with the four at the bottom
+const GROWN := 8  # spread: everything that can grow on him or hang on his belt
+const LAST := 9  # spread: always his own dig
 const ENDED := {"won": "came back up from", "lost": "stayed in", "gave_up": "gave up in", "left": "walked out of"}
 ## In Gerald's hand: who lay down beside him, one line for each time. From the tenth on he has asked for a name.
 const GUESTS := ["A man with a shovel", "The same man?", "Tall turnip, wilted", "Him again", "A wasp. Brief", "Delivery. Refused", "Somebody's uncle", "Shovel man", "Must ask his name"]
 ## The four as he calls them when there is little room, and whoever else can end a fight with them.
 const CALLED := {"duke": "Duke", "widow": "Widow", "morell": "General", "count": "Count"}
-const BY := {"turnip": "a turnip", "wasp": "a wasp", "grub": "a grub", "puffer": "a puffball", "beetle": "a beetle", "briarling": "a briarling", "needler": "a needler", "mole": "a bone mole", "pallbearer": "a pallbearer", "private": "a private", "mortar": "a mortar",
+const BY := {"turnip": "a turnip", "wasp": "a wasp", "grub": "a grub", "puffer": "a puffball", "beetle": "a beetle", "briarling": "a briarling", "needler": "a needler", "mole": "a bone mole", "delve": "Mother Delve", "suet": "Alderman Suet", "dampley": "Lord Dampley", "roof": "the ceiling", "pallbearer": "a pallbearer", "private": "a private", "mortar": "a mortar",
 	"hog": "a truffle hog", "sergeant": "a sergeant", "heapling": "a heapling", "teapot": "a teapot", "tailcoat": "a tailcoat", "butler": "a butler", "geyser": "a geyser", "eye": "the Eye", "wire": "a tripwire", "cocoon": "a cocoon", "gun": "a gun", "pendulum": "a pendulum",
 	"host": "a host", "loom": "a loom stone", "horn": "the horn", "beam": "the limelight", "seed": "being a seed"}
 const LINES := 12  # fights on one page
@@ -216,10 +220,12 @@ func _page(number: int, base: Transform2D) -> void:
 		1: _takings(base)
 		6: _gentry(base)
 		7: _gerald(base)
-		8: _guests(base)
-		9: _kept(base)
-		10: _days(base)
-		11: _day_rules(base)
+		BELOW * 2: _below(base)
+		BELOW * 2 + 1: _brought(base)
+		10: _guests(base)
+		11: _kept(base)
+		12: _days(base)
+		13: _day_rules(base)
 		FIGHTS * 2: _records_page(base)
 		FIGHTS * 2 + 1: _last_fights(base)
 		GROWN * 2: _growths(base)
@@ -330,6 +336,41 @@ func _gentry(base: Transform2D) -> void:
 		Ink.write(self, "buried %s, quickest world %d:%02d" % ["once" if beaten == 1 else "%d times" % beaten, best / 60, best % 60], Vector2(138, y + 65), 20, RED)
 		var plain := Ledger.count("shovel_" + boss)
 		Ink.write(self, GENTRY[boss] if plain == 0 else "With only the shovel: %s" % ("once" if plain == 1 else "%d times" % plain), Vector2(138, y + 91), 20, QUIET)
+
+
+## The three big ones, and in which dungeon each of them sits.
+func _below(base: Transform2D) -> void:
+	_heading("Below stairs, deceased", base)
+	for i in STAFF.size():
+		var kind: String = STAFF.keys()[i]
+		var about: Array = STAFF[kind]
+		var beaten := Ledger.count("slain_" + kind)
+		var y := 76.0 + i * 156.0
+		_portrait(kind, beaten > 0, Rect2(0, y, 150, 150))
+		Ink.write(self, about[1] if beaten > 0 else "? ? ?", Vector2(166, y + 56), 30, Ink.INK if beaten > 0 else QUIET, Ink.tall)
+		Ink.write(self, "%s, %s" % [about[0], "once" if beaten == 1 else "%d times" % beaten] if beaten > 0 else "Not on the books yet.", Vector2(166, y + 84), 21, RED if beaten > 0 else QUIET)
+		if beaten > 0:
+			Ink.write(self, about[2], Vector2(166, y + 110), 21, QUIET)
+
+
+## What lies only at the end of a dungeon, and how often he got that far.
+func _brought(base: Transform2D) -> void:
+	_heading("Brought up from below", base)
+	for i in STAFF.size():
+		var id: String = STAFF.values()[i][3]
+		var times := Ledger.count("found_" + id)
+		var y := 80.0 + i * 118.0
+		if times > 0:
+			Ink.icon(self, "dungeon/relic_" + id, Vector2(44, y + 50), 78)
+		else:
+			Ink.write_middle(self, "?", Vector2(44, y + 64), 46, QUIET, Ink.tall)
+		Ink.write(self, Content.FOUND[id].name if times > 0 else "? ? ?", Vector2(100, y + 30), 27, Ink.INK if times > 0 else QUIET, Ink.tall)
+		var text: String = Content.FOUND[id].text if times > 0 else "Not on the books yet."
+		var lines := Ink.broken(text.left(1).to_upper() + text.substr(1), WIDE - 104.0, 20).split("\n")
+		for line in lines.size():
+			Ink.write(self, lines[line], Vector2(100, y + 54 + line * 23), 20, QUIET)
+	_row("Dungeons, seen to the end", str(Ledger.count("dungeons_beaten")), 462)
+	_remark("Nobody has been down there. Officially." if Ledger.count("dungeons_beaten") == 0 else "The cellar is not on any plan of ours.", 508)
 
 
 func _gerald(base: Transform2D) -> void:

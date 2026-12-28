@@ -1,9 +1,12 @@
-extends SceneTree
+extends "res://tests/test_through.gd"
 ## One whole run, from world 1 as far as he gets, by somebody who picks sensibly, any card or always the worst one. tests/runs.py starts it and does the sums.
 ##   godot --headless --fixed-fps 60 --disable-render-loop --path . -s tests/runs.gd -- <file with the job as JSON>
 ## Job: {"seed": 1, "kind": "typical", "bench": 200, "style": "", "taste": {growths}, "relics": {what a relic is worth}, "tools": ["rake1"], "change": {...numbers of strength.gd...}}
+## With "dungeons": true he fetches the key and goes in. There the walker of test_through.gd takes over: the ordinary vermin are gone, nothing can hurt him and the big one falls at one
+## blow, so it says what the prizes do to a run, not what a dungeon costs. "word": a typed seed instead of a number. "immortal": he cannot die up there either, to see it to the end.
 
-const Bot := preload("res://tests/bot.gd")
+const Visits := preload("res://visits.gd")
+const Seeds := preload("res://seeds.gd")
 const Content := preload("res://content.gd")
 const Strength := preload("res://strength.gd")
 const Fights := preload("res://fights.gd")
@@ -28,7 +31,7 @@ func _run() -> void:
 	job = JSON.parse_string(FileAccess.get_file_as_string(OS.get_cmdline_user_args()[0]))
 	Strength.now = Strength.NUMBERS.duplicate(true)
 	Strength.now.merge(job.get("change", {}), true)
-	var world = Bot.open(self)
+	world = Bot.open(self)
 	world.hide()
 	world.get_node("HudLayer").hide()
 	await physics_frame
@@ -38,14 +41,22 @@ func _run() -> void:
 		if world.progress.UPGRADES.has(word.rstrip("0123456789")):
 			world.progress.bought[word.rstrip("0123456789")] = int(word)
 	world.progress.strata = 0
-	world.start(int(job.seed) * 10)
+	if job.has("word"):
+		Seeds.next = Seeds.clean(job.word)
+		world.start()
+	else:
+		world.start(int(job.seed) * 10)
+	takes = int(job.seed) % 2
+	Visits.book.clear()
 	var worlds := []
 	var begun := Time.get_ticks_msec()
 	while true:
 		var bot := Bot.new()
 		bot.taste = _wants
+		bot.enters = job.get("dungeons", false)
 		var time := 0.0
-		var player = world.player
+		player = world.player
+		player.immortal = job.get("immortal", false)
 		var line := {}
 		var fights := Fights.last().size()
 		kills = []
@@ -54,6 +65,24 @@ func _run() -> void:
 		_health = player.hp
 		_seen = {}
 		while world.over == "" and time < LONGEST:
+			if world.dungeon != null:
+				player.immortal = true
+				if world.crossing.is_empty():
+					await _solve()
+				else:
+					Bot.release_all()
+					await step()
+				if stuck != "":
+					print("STUCK in ", world.level.get("kind"), ": ", stuck)
+					break
+				if world.dungeon == null:
+					bot = Bot.new()
+					bot.taste = _wants
+					bot.enters = true
+					player.immortal = job.get("immortal", false)
+				_grace = player.grace_left
+				_health = player.hp
+				continue
 			_choose(world)
 			bot.step(world)
 			bot.play_build(world, job.get("style", ""))
@@ -63,6 +92,8 @@ func _run() -> void:
 			_count_harm(world, time)
 			if line.is_empty() and is_instance_valid(world.boss) and world.boss.awake:
 				line = _state(player, time)
+		if stuck != "":
+			break
 		if world.over == "":  # so that a bot who cannot get on is not taken for a loser
 			var places: Array = range(world.level.places.size()).filter(func(i): return world.level.places[i].get("state", "") != "done").map(func(i): return [i, world.level.places[i].type, world.level.places[i].state])
 			print("STUCK ", {"goal": bot.goal_name, "foe": [bot._foe.kind, bot._foe.position, bot._foe.hp, bot._foe.title, bot._foe.get("mode")] if is_instance_valid(bot._foe) else [], "at": player.position, "heading": bot.heading, "here": world.here, "seals": world.seals, "relics": player.relics, "places": places, "things": world.things.map(func(thing): return [thing.kind, thing.get("id", ""), thing.pos]), "near": world.enemies.filter(func(enemy): return enemy.position.distance_to(player.position) < 700.0).map(func(enemy): return [enemy.kind, enemy.position, enemy.alert, enemy.hp])})
@@ -70,10 +101,19 @@ func _run() -> void:
 		if world.over != "descended":
 			break
 		world.progress.strata += 1  # as go_down() does, but with dice that can be thrown again
-		world.start(int(job.seed) * 10 + world.progress.strata, false, player)
+		if job.has("word"):
+			world.start(-1, false, player)
+		else:
+			world.start(int(job.seed) * 10 + world.progress.strata, false, player)
 	Bot.release_all()
-	print("RUN " + JSON.stringify({"seed": job.seed, "cell": job.cell, "won": world.over == "won", "worlds": worlds, "growths": world.player.mutations.map(func(id): return [id, world.player.tier(id)]), "relics": world.player.relics, "ms": Time.get_ticks_msec() - begun}))
+	print("RUN " + JSON.stringify({"seed": job.seed, "cell": job.cell, "won": world.over == "won", "worlds": worlds, "growths": world.player.mutations.map(func(id): return [id, world.player.tier(id)]), "relics": world.player.relics, "dungeons": Visits.book.filter(func(visit): return visit.has("dungeon")), "found": world.player.found, "lent": world.player.lent, "ms": Time.get_ticks_msec() - begun}))
 	quit()
+
+
+## In a dungeon, too, he picks as he always does.
+func step() -> void:
+	_choose(world)
+	await physics_frame
 
 
 ## Watches from outside, so that the game knows nothing of it. A swing that takes a good part of a blow's worth off somebody was a blow.
@@ -87,7 +127,8 @@ func _count_blows(world: Node2D, time: float) -> void:
 			if enemy.title != "" or enemy.seal or enemy.stats.hp >= 500.0 or enemy.stats.sense >= 2000.0:
 				continue
 			_seen[enemy] = {"hp": enemy.hp, "first": -1.0, "blows": 0}
-			enemy.tree_exiting.connect(_note_death.bind(enemy, world))
+			if not enemy.tree_exiting.is_connected(_note_death):  # they leave it, too, while he is in a dungeon
+				enemy.tree_exiting.connect(_note_death.bind(enemy, world))
 		var was: Dictionary = _seen[enemy]
 		if enemy.hp < was.hp:
 			if was.first < 0.0:
@@ -145,6 +186,9 @@ func _choose(world: Node2D) -> void:
 	var player = world.player
 	if not world.asking.is_empty():
 		world.swap(_goes_back(player, world.asking.id))
+	if not world.trading.is_empty():
+		var gives: Array = _sorted(world.trading.growths.filter(func(one): return not one.used), func(one): return job.taste[one.id] * (1.0 if one.tier == 1 else AGAIN))
+		world.trade((gives[world.rng.randi() % gives.size()] if job.kind == "random" else gives[-1] if job.kind == "weak" else gives[0]).id, world.trading.wares[world.rng.randi() % world.trading.wares.size()].id)
 	if not player.choices.is_empty():
 		match job.kind:
 			"random": player.grow(player.choices[world.rng.randi() % player.choices.size()])

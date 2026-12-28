@@ -18,6 +18,7 @@ const LIES := [
 	[[Vector2(418, 370), 0.08], [Vector2(862, 342), -0.05]],
 	[[Vector2(430, 344), -0.04], [Vector2(866, 368), 0.09]],
 	[[Vector2(424, 366), -0.1], [Vector2(858, 344), 0.07]],
+	[[Vector2(230, 370), 0.05], [Vector2(638, 342), -0.07], [Vector2(1050, 366), 0.08]],
 	[[Vector2(228, 346), 0.06], [Vector2(640, 370), -0.045], [Vector2(1050, 348), 0.1]],
 ]
 ## [heading, [picture, name, what to press or "", what it does] ...]
@@ -34,11 +35,15 @@ const SLIDES := [
 		["growths", "Growths", "", "Compost enough and pick one of three, by the colour of the mulch. If its place is taken, the old one goes, but you are asked first."],
 		["relics", "Relics", "use", "Two on offer, and you may take one. Your belt holds six. Like growths, they last until you die."]]],
 	["Between graves", [
-		["seeds", "Seeds", "", "Wax seals, hidden dungeons and bosses pay in seeds. You keep them when you die, except in Hardcore. Spend them at the Potting Bench."],
+		["seeds", "Seeds", "", "Wax seals, hidden places and bosses pay in seeds. You keep them when you die, except in Hardcore. Spend them at the Potting Bench."],
 		["shed", "Tool Shed", "", "In the Greenhouse. Two tools go with you, one in hand and one on your back. Choose them before you dig, and buy others with seeds."]]],
 	["Finding the boss", [
 		["seals", "Wax seals", "", "Every world has five: three mini-bosses carry one, two odd places hide one. Red wax marks them on your map."],
 		["gate", "The boss's gate", "", "Any three seals open it. Beat what waits behind it and the floor opens. Take what you want, then peer into the abyss."]]],
+	["Dungeons", [
+		["key", "Key and door", "", "Some worlds hide a dungeon. One mini-boss has the key, and with it the door is on your map. Go in or not, but once the boss falls, it stays shut."],
+		["prize", "The prize", "use", "Beat the big one at the end and take the relic. It needs no loop on your belt and lasts until you die."],
+		["trade", "The trade", "use", "Or leave the relic: give one tier of a growth, and get a better ware from the Potting Bench until you die."]]],
 	["Finding secrets", [
 		["crack", "Cracked rock", "shovel", "Not every rock is just a rock. Hit a cracked one with the shovel: there is a room behind it."],
 		["thorns", "Thorns", "use", "Feed them mulch and they let you through. If you are short of mulch, they take blood instead."],

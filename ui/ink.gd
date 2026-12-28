@@ -158,6 +158,8 @@ static func icon(canvas: CanvasItem, id: String, middle: Vector2, wide: float, t
 	var texture := picture("relic_" + id)
 	if texture == null:
 		texture = picture(id)
+	if texture == null:  # what only lies at the end of a dungeon
+		texture = picture("dungeon/relic_" + id)
 	if texture != null:
 		var size := texture.get_size()
 		size *= wide / maxf(size.x, size.y)

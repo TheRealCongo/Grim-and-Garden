@@ -2,9 +2,11 @@ extends RefCounted
 ## One body or thing out of models/, as art_source/models/export.py wrote it: a mesh, its paint, and for whoever moves a picture in
 ## which every row is one frame and every three pixels are one bone.
 
+const Beside := preload("res://beside.gd")
 const FOLDER := "res://models/"
 
 static var _known := {}  # name -> Model
+static var _coming := {}  # name -> [the task that reads it, the Model as soon as that is done]
 static var _none := {}  # whoever has none: to ask the disk takes a tenth of a millisecond, and everybody is asked for in every frame
 static var _bodies := {}  # switches -> Shader
 
@@ -16,6 +18,7 @@ var tall := 1.0
 var blob := 0.3  # how wide the shadow under it is
 var blobs := []  # or for every frame: how far before him, and how wide
 var flows := []  # for whoever is made of slime: how far it has crept down him in every frame
+var hands := {}  # move -> for every frame where a sleeve ends and which way it opens, if the game hangs something there
 var meshes := {}  # what for -> ArrayMesh: "faces" for the body and "ink" for its line, "cast" for the light, "air" for what one can see through, if there is any
 var paint: Texture2D
 var moves: ImageTexture
@@ -32,9 +35,41 @@ static func has(name: String) -> bool:
 
 
 static func of(name: String) -> RefCounted:
+	if _coming.has(name):
+		_take(name)
 	if not _known.has(name):
 		_known[name] = load("res://world3d/model.gd").new(name)
 	return _known[name]
+
+
+## Reads whoever will be seen soon beside the game. It takes up to a tenth of a second for each of them, and would be a jerk when they appear.
+static func fetch(names: Array) -> void:
+	for name: String in _coming.keys():
+		if _is_here(name):
+			_take(name)
+	for name: String in names:
+		if _known.has(name) or _coming.has(name) or not has(name):
+			continue
+		var one := [0, null]
+		var kind: GDScript = load("res://world3d/model.gd")
+		_coming[name] = one
+		Beside.read(FOLDER + name + ".png")
+		one[0] = Beside.begin(func(): one[1] = kind.new(name, true))
+
+
+static func is_fetched() -> bool:
+	return _coming.keys().all(_is_here)
+
+
+static func _is_here(name: String) -> bool:
+	return Beside.is_done(_coming[name][0]) and Beside.is_read(FOLDER + name + ".png")
+
+
+static func _take(name: String) -> void:
+	Beside.wait(_coming[name][0])
+	_known[name] = _coming[name][1]
+	_known[name].paint = Beside.take(FOLDER + name + ".png")
+	_coming.erase(name)
 
 
 ## Lets go of whoever does not turn up any more.
@@ -44,7 +79,8 @@ static func keep(names: Array) -> void:
 			_known.erase(name)
 
 
-func _init(name: String) -> void:
+## `beside`: this is a job of its own, and must not load() its paint: see beside.gd.
+func _init(name: String, beside := false) -> void:
 	id = name
 	var file := FileAccess.open(FOLDER + name + ".mdl", FileAccess.READ)
 	file.seek(4)
@@ -63,6 +99,7 @@ func _init(name: String) -> void:
 	blob = head.blob
 	blobs = head.get("blobs", [])
 	flows = head.get("flows", [])
+	hands = head.get("hands", {})
 	_spans = part.spans
 	_span = head.span
 	var many := int(head.corners)
@@ -80,7 +117,8 @@ func _init(name: String) -> void:
 		some[Mesh.ARRAY_INDEX] = part[what].to_int32_array()
 		meshes[what] = ArrayMesh.new()
 		meshes[what].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, some, [], {}, formats)
-	paint = load(FOLDER + name + ".png")
+	if not beside:
+		paint = load(FOLDER + name + ".png")
 	if columns * sides > 1 or int(head.bones) > 1:
 		moves = ImageTexture.create_from_image(Image.create_from_data(int(head.bones) * 3, columns * sides, false, Image.FORMAT_RGBAH, part.moves))
 

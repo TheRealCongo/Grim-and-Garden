@@ -33,14 +33,17 @@ var _since := 9.0  # when it last dropped on purpose, and for how much longer it
 var _dropping := 0.0
 var _struck := 9.0  # how long ago its foe struck
 var _winds := false
+var enters := false  # whether it wants the key of the dungeon, and goes to its door. What to do in there, tests/test_through.gd knows
 var taste := Callable()  # whether it wants this relic; without one it takes whatever lies nearest. See tests/runs.gd
 var explore_until := 420.0  # seconds; then it is off to the Duke
 
 
 ## The game with blank progress that is never read from or saved to disk.
-static func open(tree: SceneTree) -> Node2D:
+## `deals`: whether its worlds have dungeons of their own; checks that hang doors themselves want none.
+static func open(tree: SceneTree, deals := true) -> Node2D:
 	var world: Node2D = load("res://world.tscn").instantiate()
 	world.progress.path = ""
+	world.deals = deals
 	load("res://ui/settings.gd").now.pause_away = false  # another test may take the focus
 	tree.root.add_child(world)
 	return world
@@ -81,6 +84,9 @@ static func look_down(world: Node2D, after := 0.0) -> void:
 static func pick(world: Node2D) -> void:
 	if not world.asking.is_empty():
 		world.swap(world.player.relics[world.rng.randi() % world.player.LOOPS])
+	if not world.trading.is_empty():
+		var gives: Array = world.trading.growths.filter(func(one): return not one.used)
+		world.trade(gives[world.rng.randi() % gives.size()].id, world.trading.wares[world.rng.randi() % world.trading.wares.size()].id)
 	if not world.player.choices.is_empty():
 		world.player.grow(world.player.choices[world.rng.randi() % world.player.choices.size()])
 
@@ -543,7 +549,10 @@ func _choose(world: Node2D) -> Callable:
 		if crack != null:
 			goal_name = "open a secret"
 			return _strike_at.bind(Level.middle(crack))
-	if world.seals < world.SEALS_NEEDED:
+	if enters and not world.cellar.is_empty() and world.cellar.key and not world.cellar.done and level.door_at != Vector2.INF:
+		goal_name = "go to a dungeon"
+		return _walk.bind(level.door_at)
+	if world.seals < world.SEALS_NEEDED or enters and not world.cellar.is_empty() and not world.cellar.key:
 		var landmark = _closest(world, from, level.places, INF, func(place): return _heart(level, place), _unfinished.bind(world))
 		if landmark != null:
 			goal_name = "go to " + landmark.name
@@ -575,7 +584,7 @@ func _choose(world: Node2D) -> Callable:
 func _unfinished(place: Dictionary, world: Node2D) -> bool:
 	if place.type == "loot" and world.player.growths() < 3 and world.time < 240.0:  # let sleeping vermin lie, until you are up to it
 		return false
-	if not world.holds_seal(place) or (explores and not world.level.is_seen(Level.tile_of(place.pos))):
+	if not (world.holds_seal(place) or enters and world.holds_key(place)) or (explores and not world.level.is_seen(Level.tile_of(place.pos))):
 		return false
 	return true
 
@@ -594,6 +603,8 @@ func _frontier(world: Node2D) -> Vector2:
 		next_index += 1
 		if level.hollows.has(tile):
 			continue
+		if enters and world.boss == null and Level.middle(tile).distance_to(level.places[1].pos) < 14.0 * Level.TILE:
+			continue  # behind the boss's gate there is no key, and it falls shut behind him
 		if not level.is_seen(tile):
 			_unseen = Level.middle(tile)
 			return _unseen
@@ -631,6 +642,7 @@ func _heart(level, place: Dictionary) -> Vector2:
 func _wants(thing: Dictionary, world: Node2D) -> bool:
 	match thing.kind:
 		"jar": return world.player.hp < world.player.max_hp() - 25.0
+		"door": return thing.open and thing.to != "out" and enters and not world.cellar.get("done", true)
 		"thorns": return explores and world.player.pack_total() >= 25.0
 		"relic": return not world.is_bound(thing) and (not taste.is_valid() or taste.call(world, thing))
 	return true

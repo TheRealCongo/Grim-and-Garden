@@ -1,6 +1,7 @@
 extends Node2D
 ## One run through the Loam: places what the level asks for and runs loot, secrets, mini dungeons and hazards.
 
+const Beside := preload("res://beside.gd")
 const Player := preload("res://player.gd")
 const Enemy := preload("res://enemy.gd")
 const Duke := preload("res://boss.gd")
@@ -13,6 +14,8 @@ const Level := preload("res://level.gd")
 const Content := preload("res://content.gd")
 const Progress := preload("res://progress.gd")
 const Gerald := preload("res://gerald.gd")
+const Perkins := preload("res://perkins.gd")
+const Visits := preload("res://visits.gd")
 const Ledger := preload("res://ledger.gd")
 const Fights := preload("res://fights.gd")
 const Pages := preload("res://pages.gd")
@@ -28,6 +31,9 @@ const Keys := preload("res://keys.gd")
 const Settings := preload("res://ui/settings.gd")
 const Tools := preload("res://tools.gd")
 const Words := preload("res://words.gd")
+const Dungeon := preload("res://dungeon.gd")
+const DungeonLevel := preload("res://dungeon_level.gd")
+const HouseLevel := preload("res://house_level.gd")
 
 const Champion := preload("res://champion.gd")
 const BOSSES := {"duke": Duke, "widow": Widow, "morell": Morell, "count": Count}
@@ -46,6 +52,7 @@ const SEALS_NEEDED := 3  # out of the four landmarks that hold one
 
 const DART_SPEED := 360.0
 const DART_RADIUS := 10.0
+const ARM := 0.6  # of a floor: no blow lands across more than that
 const DRAG := 0.75  # the Empty Hourglass
 const BATTED := 3.0  # a thorn you hit back flies faster and does this much more damage
 const GOURD_FLIGHT := 0.5
@@ -126,6 +133,29 @@ const BOUND := {
 	"pendulum": "Locked in the clock. Hit all four weights before it strikes.",
 }
 
+## Levels inside a level, behind a door in one: what stands on the display when you come in.
+const DUNGEONS := {
+	"night": ["The Night Shift", "They dig from nine to five. It is always nine.", "Staff only"],
+	"weigh_house": ["The Weigh House", "In the end, everybody is weighed. You are early.", "Kindly stand on the plate"],
+	"dampley_hall": ["Dampley Hall", "Tradesmen use the back door. This is the back door.", "Nobody answers. It is open"],
+}
+const RULES := {"weigh_house": "res://weigh_house.gd", "dampley_hall": "res://dampley_hall.gd"}  # the cave's are dungeon.gd, and theirs build on it
+const DIGGERS := {"night": ["mole", "delve"], "weigh_house": ["suet", "suet_thin"], "dampley_hall": ["dampley", "tailcoat"]}  # who comes out of nowhere there: they are read in as soon as the door hangs
+const DUNGEON_SHARE := 0.4  # so often a world that can have a dungeon has one
+const GATE_WARNS := 13.0 * TILE  # so near the open gate he hears that he still has a key
+const KEY_LATER := 2.4  # seconds: first the word about the wax seal, then the one about the key
+const CROSS_SHUT := 1.0  # seconds from the door until all is dark: then you are on the other side
+const CROSS_TIME := 2.5  # until you can move again
+const CROSS_SKIP := 0.3  # after so much of it you may skip the rest
+const CROSS_GRACE := 1.5  # nothing hurts you for so long afterwards
+## What belongs to the ground you stand on, and not to you or to the run. All of it is set aside while you are somewhere else, and lies
+## there as you left it; and what it is over there to begin with. A list begins empty.
+const LAND := {"level": null, "dungeon": null, "enemies": [], "boss": null, "fight": null, "piles": [], "pots": [], "plants": [], "things": [], "geysers": [],
+	"blasts": [], "clouds": [], "truffles": [], "bell": {}, "coats": [], "darts": [], "wires": [], "cocoons": [], "gourds": [], "allies": [], "looms": [],
+	"watchers": [], "targets": [], "flag": 0.0, "soil": Vector2.ZERO, "asking": {}, "heap": null, "gerald": null, "pairs": null, "sprouts": null,
+	"scouts": null, "rescue": null, "left_over": [], "abyss": Vector2.INF, "gape": 0.0, "peered": false, "remains": {}, "here": -1, "region": "",
+	"regions_seen": [], "ambush_wave": 0, "_eye_struck": false, "_last_tile": Vector2i(-1, -1), "_next_region": "", "_region_steps": 0}
+
 ## Heirloom seeds for what you beat, in every strata the same: a mini-boss or a trial (their wax seal), a hollow, a boss. They are kept when you die.
 const SEEDS := {"seal": 3, "hollow": 3, "boss": 12}
 const SPARE := 40.0  # the mulch in a relic you have already
@@ -160,6 +190,7 @@ var flag := 0.0  # how far your colours are up
 var soil := Vector2.ZERO  # where a dandelion seed can resprout
 var time := 0.0
 var asking := {}  # a relic he wants with his belt full: which one goes back? See swap()
+var trading := {}  # {growths, wares}: one of the first for one of the others? See trade() and ui/trade.gd
 var daily := ""  # the date, if this is a Daily Grave
 var seed_text := ""  # what this grave is dug from, see seeds.gd. "" in a Daily Grave, and where start() was given a number
 var time_above := 0.0  # and the seconds it took to get this far down
@@ -205,6 +236,16 @@ var _last_tile := Vector2i(-1, -1)
 var _next_region := ""
 var _region_steps := 0
 var _groups := 0
+var dungeon: Dungeon = null  # the rules of the one you are in; null out in the world
+var crossing := {}  # {to, age, from, door, done}: the step through a door
+var _outside := {}  # LAND as you left it out there, and where you stood
+var _inside := {}  # the same in there, once you have come out
+var visit := {}  # what this time down there has cost so far, see visits.gd
+var cellar := {}  # the dungeon of this world: {kind, place: of the mini-boss who has its key, key: he has it, won, done: nothing left in there, warned}, or {}
+var deals := true  # only checks that hang doors of their own turn it off
+var perkins := {}  # who follows him, once he has chosen him: {pos, way, does: "walks", "sweeps" or "waits", ...}, see perkins.gd
+var _key_told := 0.0  # seconds until the word about the key
+var _cave := {}  # {land, task}: the one behind the door, being dug while you are still on your way to it
 
 @onready var actors: Node2D = $Actors
 @onready var view: Node2D = $View
@@ -225,11 +266,22 @@ static func prepare(the_strata: Dictionary, below := "") -> void:
 	var text := asked if asked != "" else Seeds.random()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = Daily.dice(text, Content.STRATA.find(the_strata))
-	_made = {"land": land, "dice": dice, "asked": asked, "text": text, "task": WorkerThreadPool.add_task(land.generate.bind(dice))}
+	land.dungeon = dungeon_of(the_strata, dice.state).get("kind", "")
+	_made = {"land": land, "dice": dice, "asked": asked, "text": text, "task": Beside.begin(land.generate.bind(dice))}
+
+
+## Which dungeon a world has, and which of its mini-bosses the key: {kind, holder}, or {}. `state`: that of its dice before it is dug. These
+## are dice of their own, so that nothing else in that world is any different for it.
+static func dungeon_of(the_strata: Dictionary, state: int) -> Dictionary:
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([state, "dungeon"])
+	var comes := own.randf() < DUNGEON_SHARE
+	var holder: String = ["loot", "elite"][own.randi() % 2]
+	return {"kind": the_strata.dungeon, "holder": holder} if comes and the_strata.has("dungeon") else {}
 
 
 static func is_prepared() -> bool:
-	return _made.is_empty() or WorkerThreadPool.is_task_completed(_made.task)
+	return _made.is_empty() or Beside.is_done(_made.task)
 
 
 ## Returns what was made, once it is finished.
@@ -237,7 +289,7 @@ static func _drop_made() -> Dictionary:
 	var made := _made
 	_made = {}
 	if not made.is_empty():
-		WorkerThreadPool.wait_for_task_completion(made.task)
+		Beside.wait(made.task)
 	return made
 
 
@@ -253,6 +305,7 @@ func _ready() -> void:
 func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	if run_seed >= 0:
 		rng.seed = run_seed
+	_forget_aside()
 	for child in actors.get_children():
 		if child != faller:
 			actors.remove_child(child)
@@ -284,6 +337,10 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 	banner_left = 0.0
 	caption = {}
 	asking = {}
+	trading = {}
+	cellar = {}
+	perkins = {}
+	_key_told = 0.0
 	ambush_wave = 0
 	flag = 0.0
 	secrets_found = 0
@@ -299,11 +356,13 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 		Seeds.next = ""
 	if seed_text != "":
 		rng.seed = Daily.dice(seed_text, progress.strata)
-	if not made.is_empty() and (made.text != seed_text or made.land.strata != strata or made.land.with_portrait != hangs):
+	var below := dungeon_of(strata, rng.state) if deals and not arena else {}
+	if not made.is_empty() and (made.text != seed_text or made.land.strata != strata or made.land.with_portrait != hangs or made.land.dungeon != below.get("kind", "")):
 		made = {}
 	level = Level.new() if made.is_empty() else made.land
 	level.strata = strata
 	level.with_portrait = hangs
+	level.dungeon = below.get("kind", "")
 	scouts = Scouts.new(self)
 	sprouts = Sprouts.new(self)
 	pairs = Pairs.new(self)
@@ -336,6 +395,7 @@ func start(run_seed := -1, arena := false, faller: Player = null) -> void:
 			level.generate(rng)
 		else:
 			rng.state = made.dice.state  # as if it had been rolled here
+		_lay_cellar(below)
 		for mark in level.marks:
 			_place(mark)
 		if strata.boss == "duke" and level.evening.has_area() and daily == "" and not progress.owns("trowel"):
@@ -371,7 +431,7 @@ func _leave_things() -> void:
 	if Ledger.last.is_empty():
 		return
 	var spots := _beside_the_shaft()
-	var again: bool = Ledger.last.result == "lost" and Ledger.killer_again >= 3 and Ledger.last.by == Ledger.killer and Content.ENEMIES.has(Ledger.killer) and not BOSSES.has(Ledger.killer)
+	var again: bool = Ledger.last.result == "lost" and Ledger.killer_again >= 3 and Ledger.last.by == Ledger.killer and Content.ENEMIES.has(Ledger.killer) and not BOSSES.has(Ledger.killer) and Ledger.killer not in ["delve", "suet", "dampley"]  # those of the dungeons stay where they live
 	if again and not spots.is_empty():
 		left_over.append({"pos": spots.pop_back(), "what": "trophy", "kind": Ledger.killer})
 	for at: Vector2 in spots.slice(0, 3):
@@ -513,6 +573,7 @@ func spawn(kind: String, at: Vector2, champion := false) -> Enemy:
 	enemy.home = at
 	enemies.append(enemy)
 	actors.add_child(enemy)
+	view.Model.fetch([kind])
 	if BOSSES.has(kind):
 		boss = enemy
 	return enemy
@@ -521,16 +582,21 @@ func spawn(kind: String, at: Vector2, champion := false) -> Enemy:
 func kill(enemy: Enemy) -> void:
 	Sound.play(enemy.kind + ("_defeat" if enemy == boss else "_die"), enemy.position)
 	enemies.erase(enemy)
-	Ledger.add("slain_" + enemy.kind)
-	add_pile(enemy.position, enemy.stats.mulch * enemy.worth, enemy.stats.family)
+	if dungeon != null:
+		dungeon.fell(enemy)
 	shake = maxf(shake, 5.0)
-	if player.grew("spore_burst"):
+	if enemy.worth > 0.0:  # some come again and again, and are not to be farmed
+		Ledger.add("slain_" + enemy.kind)
+		add_pile(enemy.position, enemy.stats.mulch * enemy.worth, enemy.stats.family)
+		player.mourn()
+	if enemy.worth > 0.0 and player.grew("spore_burst"):
 		clouds.append({"pos": enemy.position, "radius": player.by_tier("spore_burst", 0.0, 95.0, 125.0, 160.0), "left": 1.6, "dps": player.by_tier("spore_burst", 0.0, 26.0, 39.0, 52.0), "hurts": "vermin"})
-	player.mourn()
 	if enemy.kind == strata.elite:
 		offer_relics(enemy.position, Content.RELICS, false, enemy.home_place)
 	if enemy.seal:
 		earn_seal()
+		if not cellar.is_empty() and enemy.home_place == cellar.place:
+			_give_key()
 		if enemy.home_place >= 0 and level.places[enemy.home_place].type != "ambush":  # that one opens its gates first
 			level.places[enemy.home_place].state = "done"
 	enemy.queue_free()
@@ -543,6 +609,7 @@ func kill(enemy: Enemy) -> void:
 			Sound.play("key_taken")
 		shovel_win = enemy.only_shovel
 		end_fight("won")
+		Visits.beaten(self)
 		Ledger.won(strata.boss, progress.difficulty, time, shovel_win)
 		if progress.strata + 1 >= Content.STRATA.size():
 			_begin_farewell(enemy)
@@ -567,6 +634,7 @@ func finish(result: String) -> void:
 
 ## "left": given up, or the game was closed. Whoever says so first is right.
 func end_fight(result: String, by := "") -> void:
+	Visits.end(self, result)
 	if fight != null:
 		fight.end(result, by)
 		fight = null
@@ -585,6 +653,9 @@ func doing(kind: String) -> String:
 func _begin_descent(fallen: Enemy) -> void:
 	_clear_away(fallen)
 	descent = PEACE_TIME + GRAB_TIME
+	for thing in things:
+		if thing.kind == "door":
+			thing.open = false  # from here on it only goes further down
 	shake = 12.0
 	if level.places.size() > 1:
 		level.places[1].state = "done"
@@ -630,6 +701,7 @@ func _run_farewell(delta: float) -> void:
 	time += delta  # the picture lives by this clock; the run's own time stopped with him
 	player.shovel_cooldown = maxf(player.shovel_cooldown - delta, 0.0)
 	player.grace_left = 0.0
+	player.sore_left = 0.0
 	for jerk: Array in [[1.5, 8.0], [1.9, 11.0], [2.3, 17.0], [3.1, 6.0]]:  # he sinks in three, then the hat lands: see view.gd
 		if was < jerk[0] and was + delta >= jerk[0]:
 			shake = jerk[1]
@@ -736,7 +808,7 @@ func pulled() -> float:
 
 ## Nothing can hurt you once the boss is beaten or the run is over, nor while everybody stares at Gerald.
 func is_safe() -> bool:
-	return over != "" or descent > 0.0 or (rescue != null and rescue.spares())
+	return over != "" or descent > 0.0 or not crossing.is_empty() or (rescue != null and rescue.spares())
 
 
 ## How fast vermin live, and what they throw. The Empty Hourglass slows it all.
@@ -744,8 +816,241 @@ func tempo() -> float:
 	return DRAG if "hourglass" in player.relics else 1.0
 
 
+## Nobody strikes across a height: from a gallery into the hall, through the railing. What is thrown or shot goes over it. Only the houses
+## have floors.
+func apart(a: Vector2, b: Vector2) -> bool:
+	return dungeon != null and level.has_method("height_at") and absf(level.height_at(a) - level.height_at(b)) >= ARM
+
+
 func held() -> bool:
 	return rescue != null and rescue.holds()
+
+
+# ---------------------------------------------------------------- a level inside the level
+
+## The dungeon of this world, if the seed has given it one. Its door is locked, and one mini-boss has the key.
+func _lay_cellar(below: Dictionary) -> void:
+	var place := level.places.find_custom(func(one): return one.type == below.get("holder"))
+	if place < 0 or level.door_at == Vector2.INF:
+		return
+	cellar = {"kind": below.kind, "place": place, "key": false, "won": false, "done": false, "warned": false}
+	open_door(below.kind, level.door_at)
+
+
+## Who has it.
+func _key_holder() -> String:
+	return strata.guards[level.places[cellar.place].type].name
+
+
+func _give_key() -> void:
+	cellar.key = true
+	_key_told = KEY_LATER
+	for thing in things:
+		if thing.kind == "door":
+			thing.open = true
+
+
+func _tell_of_key(delta: float) -> void:
+	if _key_told <= 0.0:
+		return
+	_key_told -= delta
+	if _key_told <= 0.0:
+		Sound.play("key_taken")
+		announce("A key: " + DUNGEONS[cellar.kind][0], "Its door is on your map now. Going in is up to you.")
+
+
+## What the slip at a door says.
+func door_says(door: Dictionary) -> String:
+	if door.to == "out":
+		return "You may come down again"
+	if door.open:
+		return DUNGEONS[door.to][2] + "\nYou may come back out whenever you like"
+	return "Locked. %s has the key" % _key_holder() if descent <= 0.0 else "Shut. Everything has sunk a little. It does not open any more"
+
+
+## The big one in there is dead.
+func big_one_fell() -> void:
+	Ledger.add("dungeons_beaten")
+	if not cellar.is_empty():
+		cellar.won = true
+
+
+## There is to be a door into a dungeon here. First the cave behind it is dug, beside the game.
+## `again`: so many times none could be dug.
+func open_door(kind: String, at: Vector2, again := 0) -> void:
+	_drop_cave()
+	var land: DungeonLevel = DungeonLevel.new() if kind == "night" else HouseLevel.new()
+	land.kind = kind
+	view.Model.fetch(DIGGERS[kind])
+	land.strata = strata.duplicate()
+	land.strata.regions = land.grounds()
+	var dice_for: Array = [level.dug_from, kind, progress.strata]
+	if again > 0:
+		dice_for.append(again)
+	_cave = {"land": land, "kind": kind, "at": at, "again": again, "task": Beside.begin(land.dig.bind(kind, hash(dice_for)))}
+
+
+func is_digging() -> bool:
+	return _cave.get("task", -1) >= 0
+
+
+## It only stands there once the cave is finished. If none could be dug, there never was a door, and nobody hears of it; but where a mini-boss
+## has a key to it, it is dug anew with other dice.
+func _hang_door() -> void:
+	if not is_digging() or not Beside.is_done(_cave.task):
+		return
+	Beside.wait(_cave.task)
+	_cave.task = -1
+	if _cave.land.found:
+		things.append({"kind": "door", "pos": _cave.at, "to": _cave.kind, "open": cellar.is_empty() or cellar.key})
+	elif not cellar.is_empty():
+		open_door(_cave.kind, _cave.at, _cave.again + 1)
+	else:
+		_cave = {}
+
+
+## The cave behind it, once it is finished.
+func _drop_cave() -> DungeonLevel:
+	var land: DungeonLevel = _cave.get("land")
+	if is_digging():
+		Beside.wait(_cave.task)
+	_cave = {}
+	return land
+
+
+## Through the door into a dungeon. The first time it is dug and furnished; after that it is as you left it.
+func enter(kind: String) -> void:
+	var first := _inside.is_empty()
+	var from: Vector2 = crossing.get("from", player.position)
+	_outside = _set_aside(_inside)
+	_outside.at = from
+	_inside = {}
+	player.let_go()
+	player.dashed_from = Vector2.INF
+	if first:
+		scouts = Scouts.new(self)
+		sprouts = Sprouts.new(self)
+		pairs = Pairs.new(self)
+		var cave := _drop_cave()
+		level = cave
+		things.append({"kind": "door", "pos": cave.door, "to": "out", "open": true})
+	player.position = (level as DungeonLevel).start
+	view.change_land(first)
+	if first:
+		dungeon = _rules_of(kind).new(self)
+		dungeon.furnish()
+	else:
+		_harden_all()
+		dungeon.back()
+	perkins = {}  # he comes after him
+	Visits.begin(self, kind)
+	announce(DUNGEONS[kind][0], DUNGEONS[kind][1])
+
+
+static func _rules_of(kind: String) -> Script:
+	if not RULES.has(kind):
+		return Dungeon
+	return load(RULES[kind] if ResourceLoader.exists(RULES[kind]) else "res://tests/bare_house.gd")
+
+
+## And out again, beside the door you came in by.
+func leave() -> void:
+	Visits.end(self, "came out")
+	perkins = {}
+	dungeon.left()
+	_inside = _set_aside(_outside)
+	player.let_go()
+	player.dashed_from = Vector2.INF
+	player.position = _outside.at
+	_outside = {}
+	_harden_all()
+	view.change_land(false)
+	banner_left = 0.0
+
+
+## Puts everything in LAND away and lays out `other` instead, or what a new land begins with. Who lives here stops living until then.
+func _set_aside(other: Dictionary) -> Dictionary:
+	for enemy in enemies:
+		actors.remove_child(enemy)
+	var away := {}
+	for what: String in LAND:
+		var now = get(what)
+		away[what] = now
+		if other.has(what):
+			set(what, other[what])
+		elif now is Array:
+			var fresh: Array = now.duplicate()  # it keeps its type
+			fresh.clear()
+			set(what, fresh)
+		else:
+			set(what, LAND[what].duplicate() if LAND[what] is Dictionary else LAND[what])
+	for enemy in enemies:
+		actors.add_child(enemy)
+	return away
+
+
+## You may have grown over there, and that was heard here too.
+func _harden_all() -> void:
+	for enemy in enemies:
+		enemy.harden(threat)
+
+
+func _forget_aside() -> void:
+	if is_digging():
+		_cave.land.unwanted = true
+	_drop_cave()
+	for away: Dictionary in [_outside, _inside]:
+		for enemy in away.get("enemies", []):
+			if is_instance_valid(enemy):
+				enemy.free()
+	_outside = {}
+	_inside = {}
+	dungeon = null
+	visit = {}
+	crossing = {}
+	if is_instance_valid(actors):
+		actors.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_forget_aside()
+
+
+## Nobody may be shaken off by going through a door.
+func is_quiet() -> bool:
+	return dungeon.is_quiet() if dungeon != null else enemies.all(func(enemy): return not enemy.alert or enemy.position.distance_to(player.position) > Scouts.QUIET)
+
+
+func _cross(delta: float) -> void:
+	var skips: bool = crossing.age > CROSS_SKIP and _skips()
+	crossing.age += delta
+	if not crossing.done:
+		player.position = player.position.move_toward(crossing.door, 40.0 * delta)
+		if crossing.age >= CROSS_SHUT or skips:
+			crossing.age = CROSS_SHUT
+			crossing.done = true
+			if crossing.to == "out":
+				leave()
+			else:
+				enter(crossing.to)
+	elif crossing.age >= CROSS_TIME or skips:
+		crossing = {}
+		actors.process_mode = Node.PROCESS_MODE_INHERIT
+		player.grace_left = CROSS_GRACE
+		player.sore_left = 0.0
+
+
+## The world itself, wherever you are.
+func level_outside() -> Level:
+	return level if _outside.is_empty() else _outside.level
+
+
+## How dark it is while you go through a door: 0 as always, 1 nothing to be seen.
+func between_doors() -> float:
+	if crossing.is_empty():
+		return 0.0
+	return smoothstep(0.15, CROSS_SHUT - 0.1, crossing.age) if not crossing.done else 1.0 - smoothstep(CROSS_SHUT + 0.25, CROSS_TIME - 0.2, crossing.age)
 
 
 ## The share of their usual health and damage vermin have in this run.
@@ -789,6 +1094,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if rescue != null and rescue.run(delta):
 		return
+	if not crossing.is_empty():
+		_cross(delta)
+		return
+	_hang_door()
+	_tell_of_key(delta)
 	time += delta
 	banner_left = maxf(banner_left - delta, 0.0)
 	_look_around()
@@ -805,6 +1115,7 @@ func _physics_process(delta: float) -> void:
 			_run_darts(delta)
 			_run_looms()
 			_run_gourds(delta)
+			Perkins.run(self, delta)
 			sprouts.run(delta)
 			pairs.run(delta)
 			_pick_up()
@@ -813,8 +1124,12 @@ func _physics_process(delta: float) -> void:
 		gerald.run(delta)
 	if heap != null:
 		heap.run(delta)
-	scouts.run(delta)
-	_run_places(delta)
+	if dungeon != null:
+		dungeon.run(delta)
+		Visits.count(self, delta)
+	else:
+		scouts.run(delta)
+		_run_places(delta)
 	_run_blasts(delta)
 	_run_clouds(delta)
 	_run_raked(delta)
@@ -828,6 +1143,7 @@ func _physics_process(delta: float) -> void:
 	sprouts.run(delta)
 	pairs.run(delta)
 	_run_watchers(delta)
+	Perkins.run(self, delta)
 	for geyser in geysers:
 		if geyser.pos.distance_to(player.position) < 27.0 and geyser_state(geyser) == "on":
 			player.hurt(GEYSER_DAMAGE, null, "geyser")
@@ -878,6 +1194,8 @@ func _look_around() -> void:
 		return
 	_last_tile = tile
 	view.map_seen(level.look_around(player.position, 11))
+	if dungeon != null:
+		return
 	here = level.place_at(player.position)
 	if here >= 0:
 		if not level.places[here].visited:
@@ -889,10 +1207,10 @@ func _look_around() -> void:
 				Ledger.add("evening")
 				Ledger.save_file()
 				player.tell("The Ledger has a line about it.")
-			announce(level.places[here].name, level.places[here].tip)
+			announce(level.places[here].name, level.places[here].tip.replace(" a wax seal", " a wax seal and a key") if holds_key(level.places[here]) else level.places[here].tip)
 		return
 	var ground := level.region_at(tile)
-	if ground != region:
+	if ground != region and dungeon == null:  # the cave has only one name
 		_region_steps = _region_steps + 1 if ground == _next_region else 1
 		_next_region = ground
 		if _region_steps >= 4:  # not for every step along a ragged border
@@ -933,6 +1251,9 @@ func _run_places(delta: float) -> void:
 		court.state = "open"
 		_shut(1, false)
 		player.tell(strata.gate_opens)
+	if not cellar.is_empty() and cellar.key and not cellar.won and not cellar.warned and court.get("state") == "open" and player.position.distance_to(court.pos) < GATE_WARNS:
+		cellar.warned = true
+		player.tell("You still have a key. Once %s falls, its door stays shut." % strata.boss_name.get_slice(",", 0))
 	if here < 0:
 		return
 	var place := level.places[here]
@@ -991,6 +1312,18 @@ func earn_seal() -> void:
 ## Places that still have a seal to give.
 func holds_seal(place: Dictionary) -> bool:
 	return place.state != "done" and place.type in ["elite", "loot", "ambush", "vigil", "gauntlet", "loom", "nursery", "colours", "range", "banquet", "pendulum"]
+
+
+## Whether the key to the dungeon of this world is still to be had here.
+func holds_key(place: Dictionary) -> bool:
+	return not cellar.is_empty() and not cellar.key and dungeon == null and is_same(level.places[cellar.place], place)
+
+
+## The door on the map: {at, state: "locked", "open" or "done"}, or {} as long as he knows nothing of it.
+func door_mark() -> Dictionary:
+	if cellar.is_empty() or dungeon != null or descent > 0.0 or not (cellar.key or level.is_seen(Level.tile_of(level.door_at))):
+		return {}
+	return {"at": level.door_at, "state": "done" if cellar.done else "open" if cellar.key else "locked"}
 
 
 ## The mini-boss you are fighting, or null.
@@ -1067,7 +1400,8 @@ func _run_blasts(delta: float) -> void:
 			clouds[-1].left = blast.get("stays", TEA_TIME if blast.has("tea") else 2.2)
 			clouds[-1].tea = blast.has("tea")
 		else:
-			Sound.play("shell_land", blast.pos)
+			if blast.has("from") or blast.has("tea") or blast.by not in ["suet", "dampley"]:  # what they do themselves has sounds of its own
+				Sound.play({"delve": "lump_lands", "suet": "fat_lands", "dampley": "gob_lands"}.get(blast.by, "shell_land"), blast.pos)
 			shake = maxf(shake, 6.0)
 		if blast.pos.distance_to(player.position) < blast.radius + player.RADIUS * 0.5:
 			player.hurt(blast.damage, null, blast.by, blast.get("what", ""))
@@ -1248,7 +1582,7 @@ func _send_back(dart: Dictionary, way: Vector2, dashed := false) -> void:
 
 
 func _stops_dart(at: Vector2) -> bool:
-	return level.tile_at(Level.tile_of(at)) in [Level.WALL, Level.CRACKED, Level.TREE]
+	return level.tile_at(Level.tile_of(at)) in [Level.WALL, Level.CRACKED, Level.TREE, Level.HARD]
 
 
 ## Turns a spore back at whatever side of a wall it met.
@@ -1263,6 +1597,11 @@ func _bounce(dart: Dictionary, step: Vector2) -> void:
 		dart.way.y = -dart.way.y
 	if dart.bounces == 0:
 		dart.left = minf(dart.left, 1.2)
+
+
+## Whether a blow struck now would meet this thing of a dungeon. Asked by whatever shows beforehand what will happen.
+func would_strike(at: Vector2, room: float) -> bool:
+	return at.distance_to(player.position) < player.held.reach + room and absf(player.swings_to().angle_to(at - player.position)) < player.swing_arc() / 2.0 and not apart(at, player.position)
 
 
 ## What else the shovel meets: thorns and shells fly back the way you aim, wires snap, cocoons light up, lantern caps burst.
@@ -1290,6 +1629,8 @@ func swing_at(aim: Vector2, reach: float, arc: float) -> int:
 		gerald.struck()
 	if heap != null:
 		heap.struck(in_swing)
+	if dungeon != null and dungeon.has_method("struck"):
+		dungeon.struck(func(at: Vector2, room: float) -> bool: return in_swing.call(at, room) and not apart(at, player.position))
 	for wire in wires.duplicate():
 		if in_swing.call(Geometry2D.get_closest_point_to_segment(player.position, wire.a, wire.b), 0.0):
 			wires.erase(wire)
@@ -1389,6 +1730,9 @@ func _run_gourds(delta: float) -> void:
 		if gourd.left > 0.0:
 			continue
 		gourds.erase(gourd)
+		if gourd.has("lump"):
+			dungeon.lump_lands(gourd.to, gourd.amount)
+			continue
 		Sound.play("shell_land" if gourd.has("shell") else "gourd_burst", gourd.to)
 		_boom(gourd.to, GOURD_REACH, GOURD_DAMAGE, SHELL_DAZE if gourd.has("shell") else 1.8, gourd.has("shell") and not gourd.get("dashed", false))
 		_break_targets(gourd.to, GOURD_REACH)
@@ -1468,7 +1812,8 @@ func _run_looms() -> void:
 
 ## A pumpkin shell: a marked circle that you can also bat back, just before it lands.
 func lob(from: Vector2, to: Vector2, damage: float, owner: Node2D, by: String, radius := 78.0, time := SHELL_TIME) -> void:
-	Sound.play("shell_whistle", to)
+	if by != "delve":  # hers are earth, and one hears her throw them
+		Sound.play("shell_whistle", to, SHELL_TIME / time if by == "suet" else 1.0)  # his lumps are not so long in the air as a shell
 	add_blast(to, radius, time, damage, by)
 	blasts[-1].from = from
 	blasts[-1].owner = owner
@@ -1478,6 +1823,9 @@ func _land_shell(blast: Dictionary) -> void:
 	_break_targets(blast.pos, blast.radius)
 	if blast.has("mulch"):
 		add_pile(blast.pos, blast.mulch, ["rotten", "bloom", "burrow"][rng.randi_range(0, 2)])
+	if blast.has("lump"):
+		dungeon.lies_there(piles[-1])
+		return
 	for enemy in enemies.duplicate():
 		if enemy != boss and enemy.position.distance_to(blast.pos) < blast.radius:
 			enemy.hurt(SHELL_HARM, blast.pos.direction_to(enemy.position) * 200.0)
@@ -1499,7 +1847,9 @@ func _bat_shell(blast: Dictionary, aim: Vector2, dashed := false) -> void:
 			best = off
 			to = goal
 	gourds.append({"from": blast.pos, "to": to, "left": GOURD_FLIGHT, "shell": true, "through": not dashed and player.can("flat_side"), "dashed": dashed})
-	if "letters" in player.relics:
+	if blast.has("lump"):  # it does not burst, it lies there and counts, and it stays one
+		gourds[-1].merge({"lump": true, "amount": blast.mulch, "to": dungeon.lands(blast.pos, Vector2(level.scale.across) if dashed else aim)}, true)
+	elif "letters" in player.relics:
 		Sound.play("return_to_sender", blast.pos)
 		for side: float in [-1.0, 1.0]:
 			var more := gourds[-1].duplicate()
@@ -1579,6 +1929,10 @@ func usable() -> Dictionary:
 		var off: Vector2 = Player.View.iso(player.position) - Player.View.iso(abyss)
 		if (off / (ABYSS + Vector2(60, 40))).length() < 1.0:
 			return {"kind": "abyss", "pos": abyss}
+	if dungeon != null:
+		var own: Dictionary = dungeon.usable()
+		if best.is_empty() or not own.is_empty() and own.pos.distance_to(player.position) < best.pos.distance_to(player.position):
+			return own
 	return best
 
 
@@ -1624,6 +1978,21 @@ func use(thing: Dictionary) -> void:
 			_take(thing)
 	elif thing.kind == "abyss":
 		_peer()
+	elif thing.kind == "door" and not thing.open:
+		Sound.play("door_refuses", thing.pos)
+		if descent <= 0.0:
+			view.map_seen(level.look_around(level.places[cellar.place].pos, 1))
+			player.tell("Locked. %s has the key, and is on your map now." % _key_holder())
+	elif thing.kind == "door":
+		if not is_quiet():
+			player.tell("Not with somebody on your heels.")
+			return
+		player.let_go()
+		Sound.play("night_door")
+		crossing = {"to": thing.to, "age": 0.0, "from": player.position, "door": thing.pos, "done": false}
+		actors.process_mode = Node.PROCESS_MODE_DISABLED
+	elif dungeon != null:
+		dungeon.use(thing)
 	elif thing.kind == "thorns":
 		if player.pack_total() >= THORN_MULCH:
 			player.spend(THORN_MULCH)
@@ -1644,6 +2013,22 @@ func swap(out: String) -> void:
 	asking = {}
 	if out != "":
 		_take(thing, out)
+
+
+## His answer at the trade: this growth a tier less for that ware, or both "" to keep what he has.
+func trade(growth: String, ware: String) -> void:
+	trading = {}
+	if growth == "" or ware == "" or dungeon == null:
+		return
+	player.wilt(growth)
+	threat = mini(threat, Strength.anger(player.tiers.values().count(player.TIERS)))  # whatever comes from now on is as angry as he is grown
+	var up := Content.levels_up(player.lift(ware))
+	player.lend(ware)
+	view.sprouted()
+	dungeon.taken("trade")
+	var info: Dictionary = Content.MUTATIONS[growth]
+	var is_now: String = "are" if growth in Content.MANY else "is"
+	player.tell("Done. %s %s %s, and your %s is %s." % [info.name, is_now, "down to tier %d" % player.tier(growth) if player.grew(growth) else "gone", progress.UPGRADES[ware].name, up])
 
 
 func _take(thing: Dictionary, instead := "") -> void:

@@ -5322,5 +5322,1264 @@
 		"loop": false,
 		"seconds": 0.6,
 		"when": "_drip(): the tank is full, once until some of it has been used"
+	},
+	"dig_far": {
+		"group": "dungeons",
+		"takes": [
+			"dig_far_1.ogg",
+			"dig_far_2.ogg",
+			"dig_far_3.ogg",
+			"dig_far_4.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.68,
+		"when": "a mole behind the wall: every 0.35 s at a hole that stirs, every 1.6 s behind the first wall",
+		"carries": 2.0
+	},
+	"dig_near": {
+		"group": "dungeons",
+		"takes": [
+			"dig_near_1.wav",
+			"dig_near_2.wav",
+			"dig_near_3.wav",
+			"dig_near_4.wav"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.58,
+		"when": "a mole is on its straight way to him, every 0.45 s"
+	},
+	"wall_bursts": {
+		"group": "dungeons",
+		"takes": [
+			"wall_bursts_1.wav",
+			"wall_bursts_2.wav",
+			"wall_bursts_3.wav",
+			"wall_bursts_4.wav",
+			"wall_bursts_5.wav",
+			"wall_bursts_6.wav"
+		],
+		"volume_db": 2.5,
+		"pitch": [
+			0.92,
+			1.08
+		],
+		"max_at_once": 4,
+		"loop": false,
+		"seconds": 0.43,
+		"when": "a tile of hard earth gives way, up to 5 a second"
+	},
+	"mole_bumps": {
+		"group": "dungeons",
+		"takes": [
+			"mole_bumps_1.ogg",
+			"mole_bumps_2.ogg",
+			"mole_bumps_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "nose against rock, dazed for 1.7 s"
+	},
+	"post_cracks": {
+		"group": "dungeons",
+		"takes": [
+			"post_cracks_1.ogg",
+			"post_cracks_2.ogg",
+			"post_cracks_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.9,
+		"when": "a wooden prop goes; the roof comes down 0.6 s later",
+		"move_seconds": 0.6,
+		"warning": true
+	},
+	"roof_falls": {
+		"group": "dungeons",
+		"takes": [
+			"roof_falls_1.ogg",
+			"roof_falls_2.ogg",
+			"roof_falls_3.ogg"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.4,
+		"when": "the roof lands, on whoever stands there"
+	},
+	"delve_rumbles": {
+		"group": "dungeons",
+		"takes": [
+			"delve_rumbles_1.ogg",
+			"delve_rumbles_2.ogg",
+			"delve_rumbles_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.98,
+		"when": "she has smelled the second lunch: the ground trembles, every 0.8 s for 2.4 s",
+		"carries": 2.0
+	},
+	"delve_digs": {
+		"group": "dungeons",
+		"takes": [
+			"delve_digs_1.ogg",
+			"delve_digs_2.ogg",
+			"delve_digs_3.ogg",
+			"delve_digs_4.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.78,
+		"when": "she is under way, every 0.55 s",
+		"carries": 2.0
+	},
+	"delve_blow_windup": {
+		"group": "dungeons",
+		"takes": [
+			"delve_blow_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "she comes up under him: 0.7 s until the blow",
+		"move_seconds": 0.7,
+		"warning": true
+	},
+	"delve_blow": {
+		"group": "dungeons",
+		"takes": [
+			"delve_blow_1.ogg",
+			"delve_blow_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.78,
+		"when": "one paw comes down"
+	},
+	"delve_hands_windup": {
+		"group": "dungeons",
+		"takes": [
+			"delve_hands_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.4,
+		"when": "both her claws go up: 1.1 s until they come down",
+		"move_seconds": 1.1,
+		"warning": true
+	},
+	"delve_hands": {
+		"group": "dungeons",
+		"takes": [
+			"delve_hands_1.ogg",
+			"delve_hands_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.18,
+		"when": "both hands slap the ground, and the claws rake back"
+	},
+	"delve_shovel_windup": {
+		"group": "dungeons",
+		"takes": [
+			"delve_shovel_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "she digs her claws in: 0.75 s until three lumps fly",
+		"move_seconds": 0.75,
+		"warning": true
+	},
+	"delve_shovel": {
+		"group": "dungeons",
+		"takes": [
+			"delve_shovel_1.ogg",
+			"delve_shovel_2.ogg"
+		],
+		"volume_db": 4,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "three lumps of earth are in the air"
+	},
+	"lump_lands": {
+		"group": "dungeons",
+		"takes": [
+			"lump_lands_1.wav",
+			"lump_lands_2.wav",
+			"lump_lands_3.wav",
+			"lump_lands_4.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.93,
+			1.07
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.58,
+		"when": "one of her lumps bursts on the ground, up to three in 0.4 s"
+	},
+	"delve_overtime": {
+		"group": "dungeons",
+		"takes": [
+			"delve_overtime_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.99,
+			1.01
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.28,
+		"when": "once, below half her health: from now on she digs twice, and two moles are called"
+	},
+	"delve_stunned": {
+		"group": "dungeons",
+		"takes": [
+			"delve_stunned_1.ogg",
+			"delve_stunned_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.58,
+		"when": "under the roof or with her nose against rock: she sits down for 3 s"
+	},
+	"delve_hurt": {
+		"group": "dungeons",
+		"takes": [
+			"delve_hurt_1.wav",
+			"delve_hurt_2.wav",
+			"delve_hurt_3.wav",
+			"delve_hurt_4.wav"
+		],
+		"volume_db": 1.7,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.58,
+		"when": "the shovel hits her, at most four times a second"
+	},
+	"delve_die": {
+		"group": "dungeons",
+		"takes": [
+			"delve_die_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.99,
+			1.01
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.98,
+		"when": "she falls into loose earth, her tools after her, the lamp last"
+	},
+	"night_door": {
+		"group": "dungeons",
+		"takes": [
+			"night_door_1.ogg",
+			"night_door_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.38,
+		"when": "through the round door, in and out"
+	},
+	"tin_taken": {
+		"group": "dungeons",
+		"takes": [
+			"tin_taken_1.ogg",
+			"tin_taken_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "a lunch tin is his; now they smell him from further off"
+	},
+	"plate_light": {
+		"group": "houses",
+		"takes": [
+			"plate_light_1.wav",
+			"plate_light_2.wav",
+			"plate_light_3.wav"
+		],
+		"volume_db": -2,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.36,
+		"when": "the Weigh House: he steps on a plate and is too light, it hardly moves"
+	},
+	"plate_sinks": {
+		"group": "houses",
+		"takes": [
+			"plate_sinks_1.ogg",
+			"plate_sinks_2.ogg",
+			"plate_sinks_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "the Weigh House: he is heavy enough, the plate goes down a hand's width"
+	},
+	"boards_creak": {
+		"group": "houses",
+		"takes": [
+			"boards_creak_1.wav",
+			"boards_creak_2.wav",
+			"boards_creak_3.wav",
+			"boards_creak_4.wav",
+			"boards_creak_5.wav"
+		],
+		"volume_db": 4,
+		"pitch": [
+			0.94,
+			1.06
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.5,
+		"when": "the Weigh House: a step or two on rotten boards while they still hold"
+	},
+	"boards_break": {
+		"group": "houses",
+		"takes": [
+			"boards_break_1.ogg",
+			"boards_break_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.3,
+		"when": "the Weigh House: he is too heavy for the boards and falls into the Cellar"
+	},
+	"lift_runs": {
+		"group": "houses",
+		"takes": [
+			"lift_runs_1.ogg",
+			"lift_runs_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.8,
+		"when": "the Weigh House: a goods lift goes up or down; the game plays it deeper for the heavy"
+	},
+	"steam_blows": {
+		"group": "houses",
+		"takes": [
+			"steam_blows_1.ogg",
+			"steam_blows_2.ogg",
+			"steam_blows_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.2,
+		"when": "the Weigh House: a grate puffs"
+	},
+	"scale_tips": {
+		"group": "houses",
+		"takes": [
+			"scale_tips_1.ogg",
+			"scale_tips_2.ogg",
+			"scale_tips_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "the Weigh House: a big scale changes sides"
+	},
+	"weight_falls": {
+		"group": "houses",
+		"takes": [
+			"weight_falls_1.ogg",
+			"weight_falls_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.4,
+		"when": "the Weigh House: a counterweight comes down, heard in the whole house, and far off a chain goes slack"
+	},
+	"sack_falls": {
+		"group": "houses",
+		"takes": [
+			"sack_falls_1.ogg",
+			"sack_falls_2.ogg",
+			"sack_falls_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.68,
+		"when": "the Weigh House: a sack comes off its rope"
+	},
+	"barrel_rolls": {
+		"group": "houses",
+		"takes": [
+			"barrel_rolls_1.ogg",
+			"barrel_rolls_2.ogg",
+			"barrel_rolls_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.1,
+		"when": "the Weigh House: a barrel is struck off the rack"
+	},
+	"seesaw_flings": {
+		"group": "houses",
+		"takes": [
+			"seesaw_flings_1.ogg",
+			"seesaw_flings_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.89,
+		"when": "the Weigh House: the plank of the seesaw throws him over the counter"
+	},
+	"weigh_slip": {
+		"group": "houses",
+		"takes": [
+			"weigh_slip_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "the Weigh House: on the way out the scale prints a slip"
+	},
+	"rope_pulled": {
+		"group": "houses",
+		"takes": [
+			"rope_pulled_1.wav",
+			"rope_pulled_2.wav",
+			"rope_pulled_3.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "Dampley Hall: he strikes a bell rope"
+	},
+	"bell_calls_1": {
+		"group": "houses",
+		"takes": [
+			"bell_calls_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.992,
+			1.008
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "Dampley Hall: the bell over the red door rings; 1 is the lowest, 4 the highest",
+		"carries": 2.0
+	},
+	"bell_calls_2": {
+		"group": "houses",
+		"takes": [
+			"bell_calls_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.992,
+			1.008
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "Dampley Hall: the bell over the blue door rings; 1 is the lowest, 4 the highest",
+		"carries": 2.0
+	},
+	"bell_calls_3": {
+		"group": "houses",
+		"takes": [
+			"bell_calls_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.992,
+			1.008
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "Dampley Hall: the bell over the yellow door rings; 1 is the lowest, 4 the highest",
+		"carries": 2.0
+	},
+	"bell_calls_4": {
+		"group": "houses",
+		"takes": [
+			"bell_calls_4.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.992,
+			1.008
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.05,
+		"when": "Dampley Hall: the bell over the green door rings; 1 is the lowest, 4 the highest",
+		"carries": 2.0
+	},
+	"coat_gets_up": {
+		"group": "houses",
+		"takes": [
+			"coat_gets_up_1.ogg",
+			"coat_gets_up_2.ogg",
+			"coat_gets_up_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "Dampley Hall: a servant comes off his hook"
+	},
+	"coat_hangs_up": {
+		"group": "houses",
+		"takes": [
+			"coat_hangs_up_1.ogg",
+			"coat_hangs_up_2.ogg",
+			"coat_hangs_up_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "Dampley Hall: and he goes back onto it"
+	},
+	"staff_door_opens": {
+		"group": "houses",
+		"takes": [
+			"staff_door_opens_1.ogg",
+			"staff_door_opens_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 1.0,
+		"when": "Dampley Hall: a door opens for the staff"
+	},
+	"staff_door_shuts": {
+		"group": "houses",
+		"takes": [
+			"staff_door_shuts_1.ogg",
+			"staff_door_shuts_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.68,
+		"when": "Dampley Hall: and shuts behind them"
+	},
+	"door_refuses": {
+		"group": "houses",
+		"takes": [
+			"door_refuses_1.wav",
+			"door_refuses_2.wav",
+			"door_refuses_3.wav"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.5,
+		"when": "a door is locked, or he tries the knob in Dampley Hall himself: nothing happens"
+	},
+	"night_cord": {
+		"group": "houses",
+		"takes": [
+			"night_cord_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.8,
+		"when": "Dampley Hall: he strikes the red cord, and a whole wing is sent to bed"
+	},
+	"lord_rings": {
+		"group": "houses",
+		"takes": [
+			"lord_rings_1.ogg",
+			"lord_rings_2.ogg",
+			"lord_rings_3.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.3,
+		"when": "Dampley Hall: his lordship rings, and nobody comes"
+	},
+	"curtains_open": {
+		"group": "houses",
+		"takes": [
+			"curtains_open_1.ogg",
+			"curtains_open_2.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.7,
+		"when": "Dampley Hall: his lordship takes him for the tea"
+	},
+	"curtains_shut": {
+		"group": "houses",
+		"takes": [
+			"curtains_shut_1.wav",
+			"curtains_shut_2.wav"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.6,
+		"when": "Dampley Hall: and he does not any more"
+	},
+	"out_with_rubbish": {
+		"group": "houses",
+		"takes": [
+			"out_with_rubbish_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.0,
+		"when": "Dampley Hall: a servant carries him out with the rubbish and drops him"
+	},
+	"suet_helping_windup": {
+		"group": "bosses",
+		"takes": [
+			"suet_helping_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.78,
+		"when": "Alderman Suet: his cheeks fill and the hat rises, 0.6 s until the lump leaves him; it then flies for 0.95 s",
+		"move_seconds": 0.6,
+		"warning": true
+	},
+	"suet_helping": {
+		"group": "bosses",
+		"takes": [
+			"suet_helping_1.wav",
+			"suet_helping_2.wav"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.58,
+		"when": "Alderman Suet: the lump leaves him"
+	},
+	"fat_lands": {
+		"group": "bosses",
+		"takes": [
+			"fat_lands_1.wav",
+			"fat_lands_2.wav",
+			"fat_lands_3.wav",
+			"fat_lands_4.wav"
+		],
+		"volume_db": 1,
+		"pitch": [
+			0.93,
+			1.07
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.58,
+		"when": "Alderman Suet: a lump of fat lies down on a pan, several at a time"
+	},
+	"suet_lean_windup": {
+		"group": "bosses",
+		"takes": [
+			"suet_lean_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.93,
+		"when": "Alderman Suet: he rears up over the rim, 0.75 s until he drops",
+		"move_seconds": 0.75,
+		"warning": true
+	},
+	"suet_lean": {
+		"group": "bosses",
+		"takes": [
+			"suet_lean_1.ogg",
+			"suet_lean_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.08,
+		"when": "Alderman Suet: he drops over the rim on his belly"
+	},
+	"suet_wriggles": {
+		"group": "bosses",
+		"takes": [
+			"suet_wriggles_1.ogg",
+			"suet_wriggles_2.ogg"
+		],
+		"volume_db": 1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.38,
+		"when": "Alderman Suet: he hangs over the rim and works his way back for 1.5 s: hit him now"
+	},
+	"suet_chain_windup": {
+		"group": "bosses",
+		"takes": [
+			"suet_chain_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.08,
+		"when": "Alderman Suet: the chain of office goes round over his hat, 0.9 s until the medal flies",
+		"move_seconds": 0.9,
+		"warning": true
+	},
+	"suet_chain": {
+		"group": "bosses",
+		"takes": [
+			"suet_chain_1.ogg",
+			"suet_chain_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.8,
+		"when": "Alderman Suet: the medal flies and pulls"
+	},
+	"suet_stamp_windup": {
+		"group": "bosses",
+		"takes": [
+			"suet_stamp_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.18,
+		"when": "Alderman Suet: he pushes himself up on all his little legs and both pans tremble, 1.0 s until he comes down",
+		"move_seconds": 1.0,
+		"warning": true
+	},
+	"suet_stamp": {
+		"group": "bosses",
+		"takes": [
+			"suet_stamp_1.ogg",
+			"suet_stamp_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "Alderman Suet: down, and every lump on the other pan hops up"
+	},
+	"suet_diet": {
+		"group": "bosses",
+		"takes": [
+			"suet_diet_1.ogg"
+		],
+		"volume_db": 2,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.78,
+		"when": "Alderman Suet: once below half his health the collar bursts and its six buttons fly"
+	},
+	"pan_falls": {
+		"group": "bosses",
+		"takes": [
+			"pan_falls_1.ogg",
+			"pan_falls_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.78,
+		"when": "Alderman Suet: he has become the heavier one, his pan falls and he with it, stunned for 3 s; the hat comes last"
+	},
+	"suet_hurt": {
+		"group": "bosses",
+		"takes": [
+			"suet_hurt_1.wav",
+			"suet_hurt_2.wav",
+			"suet_hurt_3.wav",
+			"suet_hurt_4.wav"
+		],
+		"volume_db": 0.9,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.48,
+		"when": "the shovel hits Alderman Suet, at most four times a second"
+	},
+	"suet_die": {
+		"group": "bosses",
+		"takes": [
+			"suet_die_1.ogg"
+		],
+		"volume_db": 1,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.98,
+		"when": "Alderman Suet: he shrinks to hat, collar and chain, and his pan goes up"
+	},
+	"tea_in_lap": {
+		"group": "bosses",
+		"takes": [
+			"tea_in_lap_1.ogg",
+			"tea_in_lap_2.ogg"
+		],
+		"volume_db": 1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.38,
+		"when": "Lord Dampley: he takes him for the staff and gets the tea into his lap, or where one would be; he sits for 4 s"
+	},
+	"dampley_pan_windup": {
+		"group": "bosses",
+		"takes": [
+			"dampley_pan_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.08,
+		"when": "Lord Dampley: the warming pan goes up over his cap, 0.9 s until it comes down",
+		"move_seconds": 0.9,
+		"warning": true
+	},
+	"dampley_pan": {
+		"group": "bosses",
+		"takes": [
+			"dampley_pan_1.ogg",
+			"dampley_pan_2.ogg"
+		],
+		"volume_db": 3.0,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.23,
+		"when": "Lord Dampley: the warming pan comes down on the tiles, the lid flies off and the embers run"
+	},
+	"dampley_lid": {
+		"group": "bosses",
+		"takes": [
+			"dampley_lid_1.ogg",
+			"dampley_lid_2.ogg"
+		],
+		"volume_db": 1,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.58,
+		"when": "Lord Dampley: he looks for the lid for 1.8 s while it rolls round on its rim: hit him now"
+	},
+	"dampley_carpet_windup": {
+		"group": "bosses",
+		"takes": [
+			"dampley_carpet_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.08,
+		"when": "Lord Dampley: he takes hold of the carpet and a fold runs along it, 0.9 s until he pulls",
+		"move_seconds": 0.9,
+		"warning": true
+	},
+	"dampley_carpet": {
+		"group": "bosses",
+		"takes": [
+			"dampley_carpet_1.ogg",
+			"dampley_carpet_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.96,
+			1.04
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "Lord Dampley: he pulls, and whoever stands on the carpet slides towards him"
+	},
+	"dampley_slipper_windup": {
+		"group": "bosses",
+		"takes": [
+			"dampley_slipper_windup_1.ogg"
+		],
+		"volume_db": 0,
+		"pitch": [
+			0.98,
+			1.02
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "Lord Dampley: he stands on one slipper and draws the other back, 0.7 s until it flies",
+		"move_seconds": 0.7,
+		"warning": true
+	},
+	"dampley_slipper": {
+		"group": "bosses",
+		"takes": [
+			"dampley_slipper_1.ogg",
+			"dampley_slipper_2.ogg"
+		],
+		"volume_db": 3,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 2,
+		"loop": false,
+		"seconds": 0.98,
+		"when": "Lord Dampley: a felt slipper flies there and back"
+	},
+	"dampley_nobody": {
+		"group": "bosses",
+		"takes": [
+			"dampley_nobody_1.ogg"
+		],
+		"volume_db": 1,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.58,
+		"when": "Lord Dampley: once below half his health he looks down his own collar"
+	},
+	"dampley_hurt": {
+		"group": "bosses",
+		"takes": [
+			"dampley_hurt_1.wav",
+			"dampley_hurt_2.wav",
+			"dampley_hurt_3.wav",
+			"dampley_hurt_4.wav"
+		],
+		"volume_db": -1,
+		"pitch": [
+			0.95,
+			1.05
+		],
+		"max_at_once": 3,
+		"loop": false,
+		"seconds": 0.48,
+		"when": "the shovel hits Lord Dampley, at most four times a second"
+	},
+	"dampley_die": {
+		"group": "bosses",
+		"takes": [
+			"dampley_die_1.ogg"
+		],
+		"volume_db": 1,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.98,
+		"when": "Lord Dampley: the gown lays itself across the bed, folded, and the slippers side by side in front of it"
+	},
+	"trade_weighs": {
+		"group": "menu",
+		"takes": [
+			"scale_tips_1.ogg",
+			"scale_tips_2.ogg",
+			"scale_tips_3.ogg"
+		],
+		"volume_db": -3,
+		"pitch": [
+			0.97,
+			1.03
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 0.88,
+		"when": "the trade: a growth or a ware is laid on"
+	},
+	"trade_signed": {
+		"group": "menu",
+		"takes": [
+			"weigh_slip_1.ogg"
+		],
+		"volume_db": 2,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 1.6,
+		"when": "the trade: shaken on"
+	},
+	"studio_anvil": {
+		"group": "menu",
+		"takes": [
+			"studio_anvil_1.ogg"
+		],
+		"volume_db": 0.0,
+		"pitch": [
+			1.0,
+			1.0
+		],
+		"max_at_once": 1,
+		"loop": false,
+		"seconds": 2.75,
+		"when": "the opening: starts with it, the anvil lands at 0.77 s"
 	}
 }

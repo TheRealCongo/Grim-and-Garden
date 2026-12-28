@@ -28,6 +28,7 @@ const Digging := preload("res://ui/digging.gd")
 const View := preload("res://view.gd")
 const World := preload("res://world.gd")
 const Content := preload("res://content.gd")
+const Opening := preload("res://ui/studio/opening.gd")
 
 const WORLD := "res://world.tscn"
 const BED := Vector2(1066, 588)  # the middle of what sleeps there
@@ -84,8 +85,6 @@ func _ready() -> void:
 		progress.choose(Ledger.difficulty)
 	Ledger.save_file()
 	_dress()
-	Sound.music("title")
-	Sound.ambience("")
 	progress.strata = clampi(progress.strata, 0, progress.open_strata() - 1)
 	for i in 16:
 		_falling.append({"at": Vector2(randf_range(600, 1400), randf() * 420), "fall": randf_range(16, 34), "phase": randf() * TAU, "size": randf_range(4, 7), "color": LEAVES[i % 4]})
@@ -94,7 +93,6 @@ func _ready() -> void:
 		add_child(part)
 		part.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_dark.color = Ink.INK
-	create_tween().tween_property(_dark, "color:a", 0.0, 0.6)
 	planks.dig = Dig.new(progress, "Dig a Grave" if waiting == null else "Back to your Grave", Rect2(318, 462, 380, 86), -0.045, waiting != null)
 	planks.dig.dug.connect(_dig)
 	planks.greenhouse = Plank.new("The Greenhouse", Rect2(368, 560, 330, 62), 0.035)
@@ -115,6 +113,21 @@ func _ready() -> void:
 			planks[what].pressed.connect(_choose.bind(what))
 	_order()
 	planks.dig.grab_focus()
+	if Opening.is_due(self):  # the name of the studio first
+		_dark.color.a = 0.0
+		set_process(false)
+		var opening: Node = load("res://ui/studio/opening.tscn").instantiate()
+		opening.over.connect(_begin)
+		add_child(opening)
+	else:
+		create_tween().tween_property(_dark, "color:a", 0.0, 0.6)
+		_begin()
+
+
+func _begin() -> void:
+	set_process(true)
+	Sound.music("title")
+	Sound.ambience("")
 	_greet()
 	if waiting == null and Settings.now.updates:
 		updater.look()

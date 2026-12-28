@@ -17,6 +17,7 @@ uniform sampler2D earth : repeat_enable, filter_linear_mipmap;
 uniform vec2 tiles;
 uniform vec2 up;  // one pixel up on the screen, in tiles; it turns with the view
 uniform float time;
+uniform float storey = 0.0;  // how far one floor of a house lies above the next, in pixels: then the corners say in red how high they lie
 
 const float DEEP = 13.0;  // how far the water lies below the ground, in pixels
 const vec3 INK = vec3(0.045, 0.03, 0.04);
@@ -40,6 +41,10 @@ float wetness(vec2 at) {
 
 float chance(vec2 cell) {
 	return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	VERTEX += up * 48.0 * storey * (COLOR.r - 0.5) * 4.0 * step(0.001, COLOR.r);
 }
 
 void fragment() {

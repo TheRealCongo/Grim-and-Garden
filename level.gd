@@ -24,7 +24,7 @@ const HOLLOWS := {
 ## The one spot in the first world that still looks as everything did on the first evening (view.gd draws it so).
 const EVENING := ["The First Evening", "The trees had not been delivered yet."]
 
-enum {WALL, FLOOR, CRACKED, THORNS, SHUT, TREE, FENCE, POOL}
+enum {WALL, FLOOR, CRACKED, THORNS, SHUT, TREE, FENCE, POOL, HARD}  # HARD: pale earth that only a mole gets through, see dig_tunnel()
 
 var strata: Dictionary = Content.STRATA[0]
 var dug_from := 0  # the dice this land was made with: generate() makes it again with a `state` like this
@@ -38,7 +38,13 @@ var seen := PackedByteArray()  # 1 where the player has looked
 var banks := PackedFloat32Array()  # how deep each tile lies inside a bank of earth, 0 to 1
 var ponds := PackedFloat32Array()
 var with_portrait := false  # whether a picture is still to be found here
+var dungeon := ""  # which dungeon this land has a door to; "" for none. Nothing else in it depends on that
+var door_at := Vector2.INF  # where that door stands
 var portrait := {}  # {door, pos, clues: [{kind, pos, way}]}: its sealed room, and what lies on the way there from the nearest trail
+var unwanted := false  # nobody will ever go in: stop digging
+var straight := false  # nothing is softened: walls run along the tiles
+var faces := {}  # tile -> where the front of what stands there looks
+var runs := {}  # tile -> true: what stands there is long, and runs along the y of the map instead of its x
 var hollows := {}  # tile -> the hidden place it belongs to, or SEALED + a number in `vaults`; closed, these look like solid ground
 var vaults: Array[Array] = []  # [the cracked wall or thorns in front, the tiles behind]: rooms that nobody sees until those are gone
 var evening := Rect2i()  # the square room of the first evening; empty where there is none
@@ -58,13 +64,14 @@ var _noise := FastNoiseLite.new()
 func generate(rng: RandomNumberGenerator) -> void:
 	dug_from = rng.state
 	while not _dig_all(rng):
-		pass
-	if strata.boss == "duke":
-		if not with_portrait and not portrait.is_empty():  # its wall was only kept free, so that the world is the same without it
-			portrait = {}
-			var room: Array = vaults.pop_back()
-			for tile: Vector2i in room[1] + [room[0]]:
-				_put(tile, WALL)
+		if unwanted:
+			return
+	door_at = _find_door() if dungeon != "" else Vector2.INF
+	if not with_portrait and not portrait.is_empty():  # its wall was only kept free, so that the world is the same without it
+		portrait = {}
+		var room: Array = vaults.pop_back()
+		for tile: Vector2i in room[1] + [room[0]]:
+			_put(tile, WALL)
 	_build_paths()
 
 
@@ -74,7 +81,7 @@ func _dig_all(rng: RandomNumberGenerator) -> bool:
 		return false
 	_dig_hollows()
 	evening = Rect2i()
-	portrait = _hang_portrait() if with_portrait or strata.boss == "duke" else {}
+	portrait = _hang_portrait() if with_portrait or strata.boss == "duke" or dungeon != "" else {}
 	if strata.boss != "duke":
 		return true
 	_dig_evening()
@@ -82,8 +89,8 @@ func _dig_all(rng: RandomNumberGenerator) -> bool:
 
 
 ## One empty cave, for the rule checks.
-func make_arena() -> void:
-	size = Vector2i(25, 19)
+func make_arena(wide := Vector2i(25, 19)) -> void:
+	size = wide
 	tiles.resize(size.x * size.y)
 	tiles.fill(FLOOR)
 	regions.resize(tiles.size())
@@ -397,13 +404,16 @@ func _stamp_places(rng: RandomNumberGenerator) -> void:
 
 
 ## A spot in the open beside a trail out of the burial shaft, about `gap` tiles from its middle: Gerald's.
-func beside_the_trail(gap: float) -> Vector2:
+func beside_the_trail(gap: float, tall := false) -> Vector2:
 	var centre := tile_of(places[0].pos)
 	var best := centre
 	var best_score := INF
 	for tile in _disc(centre, 8.0):
 		var score := absf(Vector2(tile).distance_to(centre) - gap)
 		if score >= best_score or tile_at(tile) != FLOOR or not _all_open(tile):
+			continue
+		var off := tile - centre
+		if tall and off.x + off.y > 1 and absi(off.x - off.y) < 6:  # between him and whoever looks: he would come out of the shaft behind it
 			continue
 		var to_trail := INF
 		for y in range(-3, 4):
@@ -414,6 +424,39 @@ func beside_the_trail(gap: float) -> Vector2:
 			best = tile
 			best_score = score
 	return middle(best)
+
+
+## Where the door of a dungeon stands: in the open beside a trail, a good way from the shaft and away from everything else. It changes no
+## tile, and is chosen while the picture's room is there for everybody, so the same seed has the same door whether you have that picture or not.
+func _find_door() -> Vector2:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(tiles) + 4
+	var start := tile_of(places[0].pos)
+	var open := _flood(start)
+	var closed: Array = vaults.map(func(vault): return vault[0])  # a crack in the wall is to be seen, and to be got at
+	var clues: Array = portrait.get("clues", []).map(func(clue): return clue.pos)
+	for room in [3.2, 2.3, 1.5]:  # so many tiles round it are open, for a house front is wide; less only where a world has no more
+		var spots: Array[Vector2i] = []
+		for tile: Vector2i in open:
+			if trail.has(tile) or hollows.has(tile) or tile_at(tile) != FLOOR or not _all_open(tile) or Vector2(tile).distance_to(start) < 16.0:
+				continue
+			var to_trail := INF
+			for y in range(-4, 5):
+				for x in range(-4, 5):
+					if trail.has(tile + Vector2i(x, y)):
+						to_trail = minf(to_trail, Vector2(x, y).length())
+			if to_trail < 2.0 or to_trail > 4.5:
+				continue
+			if not range(2, 5).all(func(i): return [Vector2i(i, i), Vector2i(i + 1, i), Vector2i(i, i + 1)].all(func(step): return tile_at(tile + step) == FLOOR)) or not _disc(tile, room).all(func(near): return tile_at(near) == FLOOR):
+				continue  # something in its way, or between it and whoever looks
+			var at := middle(tile)
+			if places.any(func(place): return place.pos.distance_to(at) < (place.radius + 3.0) * TILE) or marks.any(func(mark): return mark.pos.distance_to(at) < 2.5 * TILE) \
+					or closed.any(func(other): return Vector2(other).distance_to(tile) < 5.0) or clues.any(func(other): return other.distance_to(at) < 2.5 * TILE):
+				continue
+			spots.append(tile)
+		if not spots.is_empty():
+			return middle(spots[rng.randi() % spots.size()])
+	return Vector2.INF
 
 
 ## A tree only grows where all eight neighbours stay open, so trees can never close off a way through.
@@ -909,6 +952,165 @@ func _build_paths() -> void:
 				paths.set_point_solid(Vector2i(x, y), false)
 
 
+# ---------------------------------------------------------------- hard earth, and those who dig in it
+
+const TUNNEL := 1.01  # tiles to either side of the line a mole takes: its tunnel is two wide
+var shell := {}  # hard earth that no ordinary mole gets through
+var loose := {}  # tile -> the thing it belongs to, by its tile: what the moles have dragged in, and it breaks when one comes through
+var posts: Array[Dictionary] = []  # {tile, pos, spot, whole}: they stand like a tree until something goes through them
+var tunnels := {}  # tiles that a mole has opened
+var fresh: Array[Vector2i] = []  # what has changed since view.gd last looked
+
+
+## Where a mole gets to that goes straight from `from` to `to`, and what it opens on the way: {tiles, posts, end, stopped}. It goes
+## through open ground, hard earth, posts and what lies about loose; ordinary earth, rock and water stop it. `great`: she who gets through the shell, too.
+func mole_line(from: Vector2, to: Vector2, great := false) -> Dictionary:
+	var line := {"tiles": [] as Array[Vector2i], "posts": [] as Array[int], "end": to, "stopped": false}
+	var free := _digs_until(from / TILE, to / TILE, great)
+	if free < 1.0:
+		line.stopped = true
+		line.end = from.lerp(to, maxf(free - 1.0 / maxf(from.distance_to(to), 1.0), 0.0))
+	var room := Rect2(from, Vector2.ZERO).expand(line.end).grow(TUNNEL * TILE)
+	var first := tile_of(room.position)
+	var last := tile_of(room.end)
+	for y in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			var tile := Vector2i(x, y)
+			if tile_at(tile) == HARD and (great or not shell.has(tile)) and _far_from(from, line.end, tile) <= TUNNEL * TILE:
+				line.tiles.append(tile)
+			elif loose.has(tile) and tile_at(tile) == TREE and _far_from(from, line.end, tile) <= 0.71 * TILE:  # as far as a corner of it: whatever the line touches
+				line.tiles.append(tile)
+	for i in posts.size():
+		if posts[i].whole and _far_from(from, line.end, posts[i].tile) <= TUNNEL * TILE:
+			line.posts.append(i)
+	return line
+
+
+## How far of the way is free for a mole, 1 for all of it. Visits every tile the line crosses, as _crosses_only() does; exactly through a
+## corner it goes if one of the two tiles beside it lets it.
+func _digs_until(from: Vector2, to: Vector2, great: bool) -> float:
+	var tile := Vector2i(from.floor())
+	var last := Vector2i(to.floor())
+	if not digs(tile, great):
+		return 0.0
+	var line := to - from
+	var step := Vector2i(int(signf(line.x)), int(signf(line.y)))
+	var stride := Vector2(1.0 / absf(line.x) if line.x != 0.0 else INF, 1.0 / absf(line.y) if line.y != 0.0 else INF)
+	var next := Vector2(
+		(tile.x + 1 - from.x if step.x > 0 else from.x - tile.x) * stride.x if step.x != 0 else INF,
+		(tile.y + 1 - from.y if step.y > 0 else from.y - tile.y) * stride.y if step.y != 0 else INF)
+	while tile != last:
+		var at := minf(next.x, next.y)
+		if at > 1.0:
+			break
+		if absf(next.x - next.y) < 0.00001:
+			if not digs(tile + Vector2i(step.x, 0), great) and not digs(tile + Vector2i(0, step.y), great):
+				return at
+			tile += step
+			next += stride
+		elif next.x < next.y:
+			tile.x += step.x
+			next.x += stride.x
+		else:
+			tile.y += step.y
+			next.y += stride.y
+		if not digs(tile, great):
+			return at
+	return 1.0
+
+
+## The same, and it is dug: for good. The whole way at once, or step by step while something is under way. Returns what it opened.
+func dig_tunnel(from: Vector2, to: Vector2, great := false) -> Array[Vector2i]:
+	var opened: Array[Vector2i] = mole_line(from, to, great).tiles
+	for tile in opened:
+		if tile_at(tile) == TREE:
+			break_loose(tile)
+			continue
+		set_tile(tile, FLOOR)
+		tunnels[tile] = true
+		fresh.append(tile)
+	return opened
+
+
+## Rubble lies on these tiles from now on: nobody gets through, and no mole either.
+func bury(under: Array[Vector2i]) -> void:
+	for tile in under:
+		props[tile] = "roof_rubble%d" % ((tile.x * 7 + tile.y * 3) % 2)
+		tunnels.erase(tile)
+		set_tile(tile, TREE)
+		fresh.append(tile)
+
+
+## The long shelf falls as a whole.
+func break_loose(tile: Vector2i) -> void:
+	var todo: Array[Vector2i] = [tile]
+	for at in todo:  # it grows while we walk along it
+		if not loose.has(at) or tile_at(at) != TREE:
+			continue
+		for side: Vector2i in SIDES:
+			if loose.get(at + side) == loose[at]:
+				todo.append(at + side)
+		loose.erase(at)
+		props.erase(at)
+		runs.erase(at)
+		set_tile(at, FLOOR)
+		fresh.append(at)
+
+
+const HELPS := [3, -3, 6, -6, 9, -9, 12, -12]  # degrees, the nearest first
+
+## Where a mole goes that wants to get to `to`. If the straight way is barred, and one a little beside it leads through the wall he stands
+## behind, it takes that one. It opens nothing he does not stand behind, and changes nothing where the way is free.
+func helped(from: Vector2, to: Vector2) -> Vector2:
+	var line := mole_line(from, to)
+	if not line.stopped:
+		return to
+	var shut := _hard_between(line.end, to)
+	if shut.is_empty():
+		return to
+	for turn: int in HELPS:
+		var other := mole_line(from, from + (to - from).rotated(deg_to_rad(turn)))
+		if tile_at(tile_of(other.end)) == FLOOR and _is_open_between(other.end, to) and _hard_between(from, other.end).any(func(tile): return shut.any(func(wall): return wall.distance_squared_to(tile) <= 9)):
+			return other.end
+	return to
+
+
+## Nothing between the two but ground and what lies about: whoever stands at one end is on the same side as the other.
+func _is_open_between(from: Vector2, to: Vector2) -> bool:
+	return not mole_line(from, to).stopped and _hard_between(from, to).is_empty()
+
+
+func _hard_between(from: Vector2, to: Vector2) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var many := ceili(from.distance_to(to) / TILE * 4.0)
+	for i in many + 1:
+		var tile := tile_of(from.lerp(to, float(i) / maxi(many, 1)))
+		if tile_at(tile) == HARD and not shell.has(tile) and tile not in found:
+			found.append(tile)
+	return found
+
+
+func break_post(index: int) -> void:
+	if posts[index].whole:
+		posts[index].whole = false
+		props.erase(posts[index].tile)
+		set_tile(posts[index].tile, FLOOR)
+		fresh.append(posts[index].tile)
+
+
+func _far_from(from: Vector2, to: Vector2, tile: Vector2i) -> float:
+	return Geometry2D.get_closest_point_to_segment(middle(tile), from, to).distance_to(middle(tile))
+
+
+## Does a mole get through here?
+func digs(tile: Vector2i, great := false) -> bool:
+	match tile_at(tile):
+		FLOOR: return true
+		HARD: return great or not shell.has(tile)
+		TREE: return loose.has(tile) or posts.any(func(post): return post.whole and post.tile == tile)
+	return false
+
+
 # ---------------------------------------------------------------- questions
 
 static func middle(tile: Vector2i) -> Vector2:
@@ -991,21 +1193,21 @@ func _soften(from: Vector2i, to: Vector2i) -> void:
 			for around: int in [at - size.x - 1, at - size.x, at - size.x + 1, at + size.x - 1, at + size.x, at + size.x + 1] if alike else []:
 				alike = alike and tiles[around] == here
 			if alike:  # most tiles: nothing to soften
-				bank = 1.0 if here == WALL else 0.0
+				bank = 1.0 if here == WALL or here == HARD else 0.0
 				pond = 1.0 if here == POOL else 0.0
 			else:
 				for dy in range(-1, 2):
 					for dx in range(-1, 2):
 						var weight := (2.0 - absi(dx)) * (2.0 - absi(dy)) / 16.0
 						var kind := tile_at(Vector2i(x + dx, y + dy))
-						bank += weight if kind == WALL else 0.0
+						bank += weight if kind == WALL or kind == HARD else 0.0
 						pond += weight if kind == POOL else 0.0
 			var rough := _noise.get_noise_2d(x * 11.0, y * 11.0) * 0.35
-			if evening.grow(1).has_point(Vector2i(x, y)):  # nobody had softened anything yet: straight along the tiles
-				banks[at] = 1.0 if here == WALL else 0.0
-				ponds[at] = 0.0
+			if straight or evening.grow(1).has_point(Vector2i(x, y)):  # nobody had softened anything yet: straight along the tiles
+				banks[at] = 1.0 if here == WALL or here == HARD else 0.0
+				ponds[at] = 1.0 if here == POOL else 0.0
 				continue
-			banks[at] = clampf(bank + rough, 0.62, 1.0) if here == WALL else clampf(bank + rough, 0.0, 0.2)
+			banks[at] = clampf(bank + rough, 0.62, 1.0) if here == WALL or here == HARD else clampf(bank + rough, 0.0, 0.2)
 			ponds[at] = clampf(pond + rough, 0.62, 1.0) if here == POOL else clampf(pond + rough, 0.0, 0.2)
 
 
@@ -1026,7 +1228,7 @@ func _in_bank(pos: Vector2) -> bool:
 	var pond := lerpf(lerpf(ponds[row], ponds[row + 1], fx), lerpf(ponds[under], ponds[under + 1], fx), fy)
 	if bank > 0.5 or pond > 0.5:
 		return true
-	return bank + pond > 0.5 and tile_at(tile_of(pos)) in [WALL, POOL]  # no slit to slip into where a pond meets a bank
+	return bank + pond > 0.5 and tile_at(tile_of(pos)) in [WALL, POOL, HARD]  # no slit to slip into where a pond meets a bank
 
 
 ## The 16 tiles that matter to a body with its upper left corner in this one: 1 all open, 2 banks or ponds among them but
@@ -1041,13 +1243,13 @@ func _look_at(tile: Vector2i) -> int:
 	for y in range(tile.y - 1, tile.y + 3):
 		for x in range(tile.x - 1, tile.x + 3):
 			var kind := tile_at(Vector2i(x, y))
-			if kind == WALL or kind == POOL:
+			if kind == WALL or kind == POOL or kind == HARD:
 				bank = true
 			elif kind == TREE:
 				trunks.append(middle(Vector2i(x, y)))
 			elif kind != FLOOR:
 				blocks.append(Vector2(x, y) * TILE)
-			lies = maxi(lies, 1 if kind == FLOOR else 2 if kind == WALL or kind == POOL else 3)
+			lies = maxi(lies, 1 if kind == FLOOR else 2 if kind == WALL or kind == POOL or kind == HARD else 3)
 	var row := tile.y * size.x + tile.x
 	if lies == 3:
 		_solid[row] = [bank, trunks, blocks]
@@ -1100,7 +1302,7 @@ func blocked(pos: Vector2, radius: float) -> bool:
 				var kind := tile_at(Vector2i(x, y))
 				if kind == FLOOR:
 					continue
-				if kind == WALL or kind == POOL:
+				if kind == WALL or kind == POOL or kind == HARD:
 					near_bank = true
 				elif kind == TREE:
 					if pos.distance_squared_to(middle(Vector2i(x, y))) < pow(radius + 16.0, 2.0):

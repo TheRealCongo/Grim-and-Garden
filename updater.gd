@@ -33,6 +33,7 @@ var _last := [0, 0.0]  # [bytes, seconds since there were more]
 var _child := 0
 var _swapped: Array = []  # [the game's file, what it is called now, where the new one came from]
 var _waited := 0.0
+var _still: Array = []  # [who holds still while the files change places, the process mode it had]
 
 
 static func version() -> String:
@@ -245,6 +246,7 @@ func _end_work() -> void:
 func _fail(reason: String, only_by_hand := false) -> void:
 	_end_work()
 	_clear(beside().path_join(FOLDER))
+	_go_on()
 	state = "failed"
 	why = reason
 	by_hand = only_by_hand
@@ -294,7 +296,10 @@ func _process(delta: float) -> void:
 		"swapping":
 			_waited += delta
 			if _waited > 0.2:
-				_swap()
+				if _still.is_empty():
+					_hold_still()  # what this picture still asks for comes out of the old files
+				else:
+					_swap()
 		"starting":
 			_waited += delta
 			if FileAccess.file_exists(sign_file):
@@ -419,8 +424,22 @@ func unpack(zip: FileAccess, into: String) -> String:
 
 # ---------------------------------------------------------------- the swap
 
+## The whole game, menus and sounds too, so that nobody loads anything any more. Only the updater goes on.
+func _hold_still() -> void:
+	for child in get_tree().root.get_children():
+		_still.append([child, child.process_mode])
+		child.process_mode = PROCESS_MODE_DISABLED
+
+
+func _go_on() -> void:
+	for one: Array in _still:
+		if is_instance_valid(one[0]):
+			one[0].process_mode = one[1]
+	_still.clear()
+
+
 ## Everything into its place at once, or everything back. From here on the running game must not load anything any more: its
-## files are other ones now. That is why this is the last thing it does.
+## files are other ones now, and a picture it does not find ends in a crash. That is why it holds still, and this is the last thing it does.
 func _swap() -> void:
 	var new := beside().path_join(FOLDER).path_join("new")
 	var exe := OS.get_executable_path().get_file()

@@ -7,6 +7,7 @@ const Ink := preload("res://ui/ink.gd")
 const Book := preload("res://ui/book.gd")
 const Sprouting := preload("res://ui/sprouting.gd")
 const Belt := preload("res://ui/belt.gd")
+const Trade := preload("res://ui/trade.gd")
 const Bench := preload("res://ui/bench.gd")
 const Ending := preload("res://ui/ending.gd")
 const Between := preload("res://ui/between.gd")
@@ -48,6 +49,10 @@ const TEA_ENDS := Vector2(44, 122)  # how high the tea stands when the tank is f
 const BELT := 606.0  # its upper edge
 const TANKS := Vector2(139, 616)
 const TANKS_SIZE := 0.6
+const TAG := Vector2(8, 622)  # in a dungeon a label hangs at the jar ...
+const HEFTS := {"light": Color("56683a"), "middling": Color("a8610f"), "heavy": Color("9a2f20")}  # ... and says how heavy he is
+# What has to be found in a dungeon, as the label shows it: its picture, and the part of it without the chain it hangs on.
+const PARTS := {"tin": ["tin", Rect2(0, 0, 87, 76)], "weight": ["weigh_counterweight", Rect2(5, 130, 152, 215)], "cord": ["hall_night_cord", Rect2(0, 0, 96, 211)]}
 const HEALTH := Vector2(347, 620)  # upper left corner of the coffin
 const HEALTH_SIZE := 1.04
 const ROOT := Vector2(289, 676)
@@ -87,6 +92,8 @@ var _shown := 1.0  # 0: gone, because a hand has you and that wants the screen t
 var _lesson := ""
 var _lesson_left := 0.0
 var _dry := false  # the tea has run out, and there is not a sip again yet
+var _turned := 0.0  # 1 when he has just become lighter or heavier
+var _last_heft := ""
 var _parts: Array[Node2D] = []  # what seldom changes is kept as it was drawn: health and jar, the map, you on it, growths
 var _drawn := []  # what each part was last drawn from, and the rest in the middle
 var _smelled := {}  # what Worm Sense puts on the map
@@ -108,7 +115,7 @@ func _ready() -> void:
 	_low.modulate.a = 0.0
 	add_child(_low)
 	_low.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	for draws: Callable in [_draw_vitals, _draw_map, _draw_you, _draw_growths, _draw_tanks, _draw_heart]:
+	for draws: Callable in [_draw_vitals, _draw_map, _draw_you, _draw_growths, _draw_tanks, _draw_heart, _draw_tag]:
 		var part := Node2D.new()
 		part.show_behind_parent = true
 		part.hide()
@@ -191,6 +198,15 @@ func _show_belt() -> void:
 	_open(Belt.new(world.asking.id, _player))
 	screen.chose.connect(func(out: String):
 		world.swap(out)
+		_close_growths())
+	get_tree().paused = true
+
+
+## One tier of a growth for a ware, at the end of a dungeon.
+func _show_trade() -> void:
+	_open(Trade.new(world.trading.growths, world.trading.wares))
+	screen.chose.connect(func(growth: String, ware: String):
+		world.trade(growth, ware)
 		_close_growths())
 	get_tree().paused = true
 
@@ -420,10 +436,15 @@ func _process(delta: float) -> void:
 	elif screen is Belt:
 		if world.asking.is_empty():
 			_close_growths()
+	elif screen is Trade:
+		if world.trading.is_empty():
+			_close_growths()
 	elif screen == null and world.over == "" and world.pulled() == 0.0 and not _player.choices.is_empty() and is_visible_in_tree():
 		_show_growths()
 	elif screen == null and world.over == "" and not world.asking.is_empty() and is_visible_in_tree():
 		_show_belt()
+	elif screen == null and world.over == "" and not world.trading.is_empty() and is_visible_in_tree():
+		_show_trade()
 	if world.over != "" and screen == null and is_visible_in_tree():
 		if _over_for == 0.0:
 			_book()
@@ -481,7 +502,7 @@ func _redraw_changes() -> void:
 	var player := _player
 	var view = world.view
 	var any := [player, size, get_window().size, Ink.on_pad, screen]
-	var gone := _shown <= 0.0 or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt
+	var gone := _shown <= 0.0 or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt or screen is Trade
 	_mold.visible = not gone
 	_mold.modulate.a = _shown
 	_crust.visible = not gone
@@ -500,16 +521,17 @@ func _redraw_changes() -> void:
 				[0, any, _flash, player.hp, player.max_hp(), player.composted.values(), player.mutation_cost(), ceili(player.crust), _belt_end(), _filled, _bloom, player.choices.is_empty()],
 				[1, any, view.laid, view.map_texture, _marks, world.seals, world.progress.seeds, world.secrets_found, world.secrets_total],
 				[2, any, you, player.facing],
-				[3, any, player.mutations.duplicate(), player.tiers.duplicate(), player.synergies.duplicate(), player.relics.duplicate(), player.mold_used, player.dandelion_used, player.gourd_cooldown, player.flask, player.flask_max()],
+				[3, any, player.mutations.duplicate(), player.tiers.duplicate(), player.synergies.duplicate(), player.relics.duplicate(), player.found.duplicate(), player.mold_used, player.dandelion_used, player.gourd_cooldown, player.flask, player.flask_max()],
 				[5, any, moving],
-				[4, any, _clock if player.brewing or player.bloated else 0.0, snappedf(player.tea, 0.02), player.tea_max(), player.worn.id, player.loads.duplicate(), player.pack.values(), player.pack_max()]]:
+				[4, any, _clock if player.brewing or player.bloated else 0.0, snappedf(player.tea, 0.02), player.tea_max(), player.worn.id, player.loads.duplicate(), player.pack.values(), player.pack_max(), _jar_marks()],
+				[6, any, _heft(), _needs(), snappedf(_turned, 0.02), _on_the_scale(), view._needles.get("side"), view._needles.get("lie"), snappedf(view._needles.get("more", 0.0), 0.005), snappedf(view._needles.get("shakes", 0.0), 0.005) if _on_the_scale() else 0.0]]:
 			if _changed(part):
 				_parts[part[0]].queue_redraw()
 	# What is said in the middle, and how much of it shows.
 	var thing: Dictionary = world.usable() if world.over == "" else {}
 	var boss = _foe()
 	_behind = move_toward(_behind, 1.0 if boss != null and _stands_behind(boss) else 0.0, get_process_delta_time() * 5.0)
-	if _changed([6, any, gone, boss, _behind, _shown <= 0.0, world.over, world.farewell > 0.0, minf((HELP_TIME - world.time) * 1.5, 1.0) if world.time < HELP_TIME else 0.0, boss.hp if boss != null else 0.0,
+	if _changed([7, any, gone, boss, _behind, _shown <= 0.0, world.over, world.farewell > 0.0, minf((HELP_TIME - world.time) * 1.5, 1.0) if world.time < HELP_TIME else 0.0, boss.hp if boss != null else 0.0,
 			minf(view.hint_left / 0.6, 1.0), thing.get("pos"), world.is_bound(thing) if not thing.is_empty() else false, world.things.size(), player.pack_total() >= world.THORN_MULCH,
 			player.snared_left, player.lying, player.looks_dead(), player.bloated, player.bloated and fmod(_clock, 0.6) < 0.42, _lesson, minf(_lesson_left * 2.0, 1.0), player.news, minf(player.news_left * 2.0, 1.0),
 			world.banner, world.banner_tip, clampf(minf(world.banner_left * 2.0, (4.0 - world.banner_left) * 4.0), 0.0, 1.0), player.seed_left]):
@@ -533,6 +555,10 @@ func _changed(part: Array) -> bool:
 
 
 func _teach(delta: float) -> void:
+	_turned = maxf(_turned - delta * 2.5, 0.0)
+	if _heft() != _last_heft:
+		_turned = 1.0 if _last_heft != "" else 0.0
+		_last_heft = _heft()
 	if _player.spraying and Ledger.count("sprayed") == 0:
 		Ledger.add("sprayed")
 	_dry = not _player.worn.has("pull") and (_player.tea <= 0.0 or _dry and _player.tea < 0.5)
@@ -557,7 +583,7 @@ func _needed() -> String:
 	var mulch: float = _player.pack_total()
 	if _player.lying:
 		return "grow" if mulch > 0.0 and _player.looks_dead() and Ledger.count("compostings") <= 3 else ""
-	if _player.seed_left > 0.0 or (world.boss != null and world.boss.awake):
+	if _player.seed_left > 0.0 or (world.boss != null and world.boss.awake) or (world.dungeon != null and world.guard() != null):
 		return ""
 	if world.enemies.any(func(enemy): return enemy.alert and enemy.position.distance_to(_player.position) < NEAR):
 		if Ledger.count("fooled") == 0 and _player.hp < 0.6 * _player.max_hp():
@@ -576,9 +602,9 @@ func _needed() -> String:
 	var gerald = world.gerald
 	if gerald != null and gerald.mode == "idle" and Ledger.count("gerald") == 0 and gerald.pos.distance_to(_player.position) < gerald.NEAR:
 		return "gerald"
-	if Ledger.count("runs") == 0 and world.time > 8.0 and _player.position.distance_to(world.level.places[0].pos) < 6.0 * Level.TILE:
+	if Ledger.count("runs") == 0 and world.time > 8.0 and world.dungeon == null and _player.position.distance_to(world.level.places[0].pos) < 6.0 * Level.TILE:
 		return "trail"
-	return "seals" if world.seals == 0 and Ledger.count("seals") < 3 and world.time > HELP_TIME and world.time < HELP_TIME + 14.0 else ""
+	return "seals" if world.seals == 0 and world.dungeon == null and Ledger.count("seals") < 3 and world.time > HELP_TIME and world.time < HELP_TIME + 14.0 else ""
 
 
 func _new_grave() -> void:
@@ -596,7 +622,7 @@ func _new_grave() -> void:
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
-	if _player == null or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt:  # the way down is an Ending too
+	if _player == null or screen is Ending or screen is Bench or screen is Sprouting or screen is Belt or screen is Trade:  # the way down is an Ending too
 		return
 	if _shown <= 0.0:
 		if world.over == "" or world.farewell > 0.0:
@@ -736,9 +762,70 @@ func _draw_tanks(on: Node2D) -> void:
 		on.draw_set_transform(Vector2.ZERO)
 	else:
 		Ink.draw(on, "pack_lid", jar + Vector2(0, -1))
+	if not horn:
+		for mark: float in _jar_marks():
+			_draw_mark(on, jar, mark)
 	var says := "%d/%d" % [player.pack_total(), player.pack_max()]
 	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / TANKS_SIZE)  # letters at their own size, or they blur
 	Ink.write_middle(on, says, Vector2(36, 92), 16, Ink.GROWN.rotten if player.bloated else Ink.BONE)
+	on.draw_set_transform(Vector2.ZERO)
+
+
+## Where something changes in here at so much in the jar. Those he has passed are lit.
+func _jar_marks() -> Array[float]:
+	var none: Array[float] = []
+	return none if world.dungeon == null else world.dungeon.marks()
+
+
+func _draw_mark(on: Node2D, jar: Vector2, mark: float) -> void:
+	if mark >= _player.pack_max():
+		return
+	var at := jar + Vector2(80, 130.0 * (0.94 - 0.75 * mark / _player.pack_max()))
+	var points := PackedVector2Array([at + Vector2(-22, 0), at + Vector2(3, -7), at + Vector2(3, 7)])
+	on.draw_colored_polygon(points, Color("c99b48") if _player.pack_total() >= mark else Ink.BONE)
+	on.draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), Ink.INK, 2.6, true)
+
+
+## How heavy he is, if that means anything in here.
+func _heft() -> String:
+	return "" if world.dungeon == null else world.dungeon.heft()
+
+
+## What opens the end of this dungeon: {id, has, of}, empty where nothing is left to do.
+func _needs() -> Dictionary:
+	return {} if world.dungeon == null else world.dungeon.needs()
+
+
+## Whether he and Alderman Suet are being weighed against each other just now.
+func _on_the_scale() -> bool:
+	return world.dungeon != null and world.dungeon.has_method("scale") and not world.dungeon.scale().is_empty()
+
+
+## A paper label at the jar, in dungeons only: how heavy he is, and what he still has to find.
+func _draw_tag(on: Node2D) -> void:
+	var heft := _heft()
+	var needs := _needs()
+	if _on_the_scale():  # the post is not always in the picture
+		on.draw_set_transform(TAG + Vector2(66, 60), 0.0, Vector2.ONE * 0.84)
+		world.view.draw_dial(on)
+		on.draw_set_transform(Vector2.ZERO)
+		return
+	if heft == "" and needs.is_empty():
+		return
+	on.draw_polyline(PackedVector2Array([TAG + Vector2(101, 38), TAG + Vector2(116, 28), TAG + Vector2(129, 22), TAG + Vector2(142, 25)]), Ink.INK, 4.5, true)
+	on.draw_polyline(PackedVector2Array([TAG + Vector2(101, 38), TAG + Vector2(116, 28), TAG + Vector2(129, 22), TAG + Vector2(142, 25)]), Color("c9a86a"), 2.0, true)
+	on.draw_set_transform(TAG, 0.0, Vector2.ONE * (1.0 + 0.12 * _turned))
+	Ink.draw(on, "heft_tag", Vector2.ZERO)
+	if heft != "":
+		Ink.write_middle(on, heft, Vector2(49, 27 if not needs.is_empty() else 45), 18, HEFTS.get(heft, Ink.INK))
+	for i: int in needs.get("of", 0):
+		var picture := Ink.picture("dungeon/" + PARTS[needs.id][0])
+		var part: Rect2 = PARTS[needs.id][1]
+		var high := 36.0 if heft != "" else 58.0
+		var wide := minf(high * part.size.x / part.size.y, 36.0)
+		high = wide * part.size.y / part.size.x
+		var at := Vector2(49.0 + (i - (needs.of - 1) / 2.0) * 40.0, 52 if heft != "" else 41)
+		on.draw_texture_rect_region(picture, Rect2(at - Vector2(wide, high) / 2.0, Vector2(wide, high)), part, Color.WHITE if i < needs.has else Color(0.12, 0.08, 0.12, 0.3))
 	on.draw_set_transform(Vector2.ZERO)
 
 
@@ -783,7 +870,9 @@ func _map_lies() -> Transform2D:
 func _draw_map(on: Node2D) -> void:
 	var level = world.level
 	var corner := Vector2(size.x - 262.0, 2)
-	Ink.draw(on, "stain_right", Vector2(size.x - 290.0, 0))
+	on.draw_set_transform(Vector2(size.x - 290.0, 0), 0.0, Vector2(1.0, 0.78 if world.dungeon != null else 1.0))  # down there it is only for the map
+	Ink.draw(on, "stain_right", Vector2.ZERO)
+	on.draw_set_transform(Vector2.ZERO)
 	var middle := corner + Vector2(128, 69)
 	var turned := _map_lies()
 	var sheet: Transform2D = world.view.laid * world.view.GROUND.affine_inverse()  # the paper is painted for the usual view
@@ -801,11 +890,21 @@ func _draw_map(on: Node2D) -> void:
 	for mark: Array in _marks:
 		if mark[0] == "seal":
 			Ink.draw(on, "wax", turned * mark[1] - Vector2(10, 10), 0.72)
+		elif mark[0] == "key":  # beside the seal that lies there as well
+			var at: Vector2 = turned * mark[1] + Vector2(15, -11)
+			on.draw_circle(at, 10.5, Ink.INK)
+			on.draw_set_transform(at, -0.6)
+			Ink.draw(on, "key", Vector2(-10, -4.8), 0.24)
+			on.draw_set_transform(Vector2.ZERO)
+		elif mark[0] == "door":
+			_draw_map_door(on, turned * mark[1], mark[2])
 		elif mark[0] == "dot":
 			on.draw_circle(turned * mark[1], 3.6, Ink.INK)
 			on.draw_circle(turned * mark[1], 2.6, mark[2])
 		else:
 			Ink.draw(on, "mark_" + mark[0], turned * mark[1] - Vector2(11, 12), 0.85)
+	if world.dungeon != null:  # neither seals nor secrets down there
+		return
 	var x := size.x - 214.0
 	for i in world.SEALS_NEEDED:
 		Ink.draw(on, "wax" if i < world.seals else "wax_none", Vector2(x - 2 + i * 27, 141), 0.82)
@@ -814,6 +913,19 @@ func _draw_map(on: Node2D) -> void:
 	Ink.write(on, str(world.progress.seeds), Vector2(x + 28, 186), 20, Ink.OCHRE)
 	Ink.draw(on, "eye", Vector2(size.x - 142, 168), 0.85)
 	Ink.write(on, "%d/%d secrets" % [world.secrets_found, world.secrets_total], Vector2(size.x - 104, 186), 18, Ink.BONE)
+
+
+## The door into a dungeon: dark while it is locked, lit once he may go in, crossed out when he has been through with it.
+func _draw_map_door(on: Node2D, at: Vector2, state: String) -> void:
+	var arch := PackedVector2Array([Vector2(-7, 7), Vector2(-7, -3), Vector2(-5, -8), Vector2(0, -10), Vector2(5, -8), Vector2(7, -3), Vector2(7, 7)])
+	for i in arch.size():
+		arch[i] += at
+	on.draw_colored_polygon(arch, {"locked": Color("5b4636"), "open": Ink.OCHRE, "done": Color("8d8069")}[state])
+	on.draw_polyline(arch + PackedVector2Array([arch[0]]), Ink.INK, 2.4, true)
+	if state == "done":
+		on.draw_line(at + Vector2(-9, 8), at + Vector2(9, -10), Ink.BLOOD, 2.6, true)
+	else:
+		on.draw_circle(at + Vector2(3, 0), 1.8, Ink.INK)
 
 
 func _draw_you(on: Node2D) -> void:
@@ -833,6 +945,11 @@ func _places() -> Array:
 		var done: bool = place.state == "done"
 		var mark: String = "secret" if place.type in ["nook", "evening"] else place.type if place.type in ["start", "boss", "secret"] else "done" if done else "seal" if world.holds_seal(place) else "place"
 		marks.append([mark, place.pos / Level.TILE])
+		if world.dungeon == null and world.holds_key(place):
+			marks.append(["key", place.pos / Level.TILE])
+	var door: Dictionary = world.door_mark() if world.dungeon == null else {}
+	if not door.is_empty():
+		marks.append(["door", door.at / Level.TILE, door.state])
 	if _player.grew("worm"):
 		var shut: int = world.level.tiles.count(Level.CRACKED) + world.level.tiles.count(Level.THORNS)
 		if _smelled.get("shut") != shut or _smelled.get("level") != world.level:
@@ -874,7 +991,7 @@ func _growths_apart() -> float:
 func _belt_end() -> float:
 	var things: int = _player.mutations.size() + _player.synergies.size()
 	var end := maxf(BUD.x + 20.0, _things_from() + things * _growths_apart() - (0.0 if things > 0 else 24.0))
-	var relics: int = _player.relics.size() - (1 if "gourd" in _player.relics else 0)
+	var relics: int = _player.relics.size() + _player.found.size() - (1 if "gourd" in _player.relics else 0)
 	var row := _things_from() + relics * THING
 	for thing in _handy():
 		row += THING + Ink.hint_width(BUTTONS[thing[0]], 24) + 14.0
@@ -899,6 +1016,9 @@ func _draw_growths(on: Node2D) -> void:
 			if Content.CURSED.has(id):
 				on.draw_line(at + Vector2(-9, 20), at + Vector2(9, 19), Color("e58a78"), 3.0, true)
 			at.x += THING
+	for id: String in _player.found:  # from the end of a dungeon: takes up no place at the belt
+		_draw_thing(on, id, at, 33, false)
+		at.x += THING
 	at.x += 6.0
 	for thing in _handy():
 		var id: String = thing[0]
@@ -987,7 +1107,7 @@ func _say(action: String, words: String, top: float, shown: float) -> void:
 ## What you could take or open, on a slip of paper.
 func _draw_prompt(bottom: float) -> float:
 	var thing: Dictionary = world.usable()
-	if thing.is_empty():
+	if thing.is_empty() or thing.kind == "rope":  # that one has its button hanging beside it
 		return bottom
 	var title := ""
 	var text := ""
@@ -1008,6 +1128,13 @@ func _draw_prompt(bottom: float) -> float:
 	elif thing.kind == "abyss":
 		title = "Peer into the abyss"
 		text = "Take what you want from up here first"
+	elif thing.kind == "door":
+		title = "Go back up" if thing.to == "out" else world.DUNGEONS[thing.to][0]
+		text = world.door_says(thing)
+	elif thing.kind == "prize":
+		title = thing.title
+		var says: String = thing.text.get_slice("\n", 0)
+		text = says.left(1).to_upper() + says.substr(1) + "." + thing.text.substr(says.length())
 	else:
 		title = "Feed the thorn gate"
 		text = "It wants %d mulch" % world.THORN_MULCH if _player.pack_total() >= world.THORN_MULCH else "Not enough mulch. It takes %d health instead" % world.THORN_BLOOD
@@ -1015,13 +1142,14 @@ func _draw_prompt(bottom: float) -> float:
 	var wide := Ink.width(title, 28, Ink.tall) + 60.0
 	for line in lines:
 		wide = maxf(wide, Ink.width(line, 20))
-	wide += 128.0 if thing.kind == "relic" else 62.0
+	var pictured: bool = thing.kind in ["relic", "prize"]
+	wide += 128.0 if pictured else 62.0
 	var high := 62.0 + lines.size() * 24.0
 	var box := Rect2((size.x - wide) / 2.0, bottom - high, wide, high)
 	Ink.strip(self, "slip", box, 24)
 	var x := box.position.x + 26.0
-	if thing.kind == "relic":
-		Ink.icon(self, thing.id, Vector2(x + 26, box.position.y + high / 2.0 - 2), 58)
+	if pictured:
+		Ink.icon(self, {"trade": "dungeon/prize_trade", "mulch": "mulch_bloom"}.get(thing.id, "dungeon/relic_" + thing.id if thing.kind == "prize" and ResourceLoader.exists("res://art/dungeon/relic_%s.png" % thing.id) else thing.id), Vector2(x + 26, box.position.y + high / 2.0 - 2), 58)
 		x += 68.0
 	var after := x
 	if bound:
@@ -1039,7 +1167,9 @@ func _draw_prompt(bottom: float) -> float:
 func _draw_state(bottom: float) -> float:
 	if _player.snared_left > 0.0:
 		bottom = _pill("Tangled in a tripwire!", bottom, Color("e58a78"), "", minf(_player.snared_left / world.WIRE_SNARE, 1.0))
-	if _player.lying:
+	if _player.looks_dead() and _player.smelled_out():
+		bottom = _pill("This one can smell you", bottom, Color("e58a78"))
+	elif _player.lying:
 		bottom = _pill("They think you are dead" if _player.looks_dead() else "Lie still...", bottom, Ink.GROWN.rotten if _player.looks_dead() else Ink.PALE, "mold" if _player.looks_dead() else "")
 	return bottom
 

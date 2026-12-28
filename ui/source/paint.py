@@ -2,7 +2,7 @@
 python paint.py [picture ...]      without names it paints them all into ui/pictures"""
 import math, os, sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from pen import K, Page, curve, ellipse, move, resample, rgb
 
 PAPER, INK, SOIL, SCRATCH = "d8c8a0", "1d1620", "2b1f2d", "6d5668"
@@ -566,6 +566,58 @@ def tag():
     p = paper(260, 84, [(5, 8), (218, 4), (250, 38), (224, 74), (7, 76)], PAPER, 19)
     p.fill(ellipse(230, 39, 4.5, 4.5), INK)
     return p
+
+
+def heft_tag():
+    """The label tied to the jar in a dungeon, its point to the right."""
+    p = paper(122, 84, [(5, 9), (92, 5), (113, 38), (95, 72), (7, 76)], PAPER, 191)
+    with p.inside([(5, 9), (92, 5), (113, 38), (95, 72), (7, 76)]):
+        p.hatch([(4, 60), (40, 78), (4, 80)], 46, 5, 1.1, SCRATCH, keep=0.7)
+    p.fill(ellipse(102, 38, 3.8, 3.8), INK)
+    return p
+
+
+def weigh_dial():
+    """The face of the Great Scale: half a moon without any marks. The needle turns on (78, 84), the two who are weighed sit at its feet."""
+    p = Page(156, 116, seed=192)
+
+    def moon(x, y, r, low=14):
+        return [(x + math.cos(math.radians(a)) * r, y + math.sin(math.radians(a)) * r) for a in range(180, 361, 6)] + [(x + r, y + low), (x - r, y + low)]
+    p.fill(moon(81, 80, 63, 26), INK)
+    p.fill(moon(78, 76, 63, 26), OCHRE)
+    with p.inside(moon(78, 76, 63, 26)):
+        p.hatch([(78, 60), (150, 20), (150, 104), (40, 104)], 60, 5, 1.6)
+    p.outline(moon(78, 76, 63, 26), 3)
+    p.fill(moon(78, 75, 53), BONE)
+    with p.inside(moon(78, 75, 53)):
+        p.hatch([(30, 74), (126, 74), (126, 90), (30, 90)], 46, 6, 1.1, SCRATCH, keep=0.7)
+    p.outline(moon(78, 75, 53), 2.2)
+    return p
+
+
+def weighed(picture, part, high):
+    """Who sits on that side of the scale, cut out of one of his pictures. The game lays the round ground under it, pale or golden."""
+    p = Page(56, 56, seed=193)
+    who = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pictures", picture + ".png")).convert("RGBA").crop(part)
+    who = who.resize((round(high * K * who.width / who.height), round(high * K)), Image.LANCZOS)
+    at = ((p.img.width - who.width) // 2, (p.img.height - who.height) // 2)
+    seen = Image.new("L", p.img.size, 0)
+    seen.paste(who.getchannel("A"), at)
+    seen = ImageChops.multiply(seen, p.mask(ellipse(28, 28, 25, 25)))
+    whole = Image.new("RGB", p.img.size, rgb(INK))
+    whole.paste(who.convert("RGB"), at)
+    p.img.paste(whole, (0, 0), seen)
+    p.seen.paste(255, (0, 0), seen)
+    p.outline(ellipse(28, 28, 25, 25), 3.2)
+    return p
+
+
+def weigh_you():
+    return weighed("hat", (0, 0, 340, 360), 42)
+
+
+def weigh_him():
+    return weighed("killer_suet", (130, 0, 554, 530), 52)
 
 
 def sheet():
@@ -2214,7 +2266,7 @@ def earth():
 
 WARES = {"coat": coat, "blade": blade, "gut": gut, "satchel": satchel, "urea": urea, "boots": boots, "map": chart, "keepsake": box, "crust": crust, "flask": flask, "fall": fall, "fussy": fussy, "brew": brew, "tank": tank}
 PICTURES = {f.__name__.strip("_"): f for f in (title_back, sleeper, sleeper_eyes, sleeper_leaves, open_grave, logo,
-    coffin_plain, coffin_lit, coffin_dull, hand, label_plain, label_dear, label_lit, slip, tag, sheet, key_, lock, seed_, scratch, dot, arrow,
+    coffin_plain, coffin_lit, coffin_dull, hand, label_plain, label_dear, label_lit, slip, tag, heft_tag, weigh_dial, weigh_you, weigh_him, sheet, key_, lock, seed_, scratch, dot, arrow,
     keycap, pad_button, mouse_left, mouse_right, mouse_move, mouse_wheel, tick_box, tick, bench_back, hole, seed_jar, boards,
     stain_left, stain_right, stain_top, stain_low, stain_row, pill, blot, health_back, health_fill, heart, pack_back, pack_rotten, pack_bloom, pack_burrow, pack_front, pack_lid, tanks_back, tea, tea_top, tea_mark, tea_drop, tea_dry, tanks_front, tanks_horn, stain_tanks,
     bud_back, bud_fill, stain_belt, health_shield, root_back, root_fill, root_leaf, root_bud, root_bud_open, low_edges, tanks_front_small, tanks_horn_small, tea_small, tea_mark_small, wax, wax_none, eye, map_sheet, map_edge, mark_start, mark_place, mark_done, mark_boss, mark_secret, mark_you, boss_back, boss_fill, earth)}

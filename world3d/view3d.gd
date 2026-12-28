@@ -73,6 +73,23 @@ func _draw() -> void:
 	material.set_shader_parameter("fine", stage.fine)
 
 
+func _has_model(id: String) -> bool:
+	return Model.has(id)
+
+
+## Where on the map a sleeve of his ends in this frame, how high over it, in pixels, and how much its opening looks towards us.
+func _cuff(id: String, at: Vector2, seen: Dictionary, move: String, frame: int, size_share: float) -> Array:
+	var its: Array = Model.of(id).hands.get(move, []) if Model.has(id) else []
+	if its.is_empty():
+		return []
+	var one: Array = its[clampi(frame, 0, its.size() - 1)]
+	var facing: float = seen.way * TAU / WAYS - turn if seen.has("way") else deg_to_rad(seen.facing)
+	var unit := Stage.WIDE * size_share
+	var on_map := unit / Vector2(laid.x.x, laid.y.x).length()
+	var opens: float = Vector2(one[3], one[5]).rotated(facing).dot(_nearer.normalized()) * sin(PI / 3.0) + one[4] * 0.5
+	return [at + Vector2(one[0], one[2]).rotated(facing) * on_map, one[1] * unit * cos(PI / 6.0), opens]
+
+
 func _draw_undertaker(at: Vector2, seen: Dictionary, pose: String, progress: float, tint: Color, sunk := 0.0) -> void:
 	_layers = (outfit + Outfit.USUAL + _grown(world.player.mutations)).filter(Model.has)
 	super(at, seen, pose, progress, tint, sunk)
@@ -160,6 +177,6 @@ func _draw_cell(at: Vector2, seen: Dictionary, pose: String, tint: Color, lift: 
 		box.size.y *= kept
 		source.size.y *= kept
 	if mouth == Vector2.INF:
-		draw_texture_rect_region(sheet, box, source, tint)
+		draw_cut(sheet, box, source, tint, at)
 	else:
 		_draw_out_of(mouth, sheet, box, source, tint)

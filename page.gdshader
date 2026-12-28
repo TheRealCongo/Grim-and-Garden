@@ -10,6 +10,7 @@ uniform sampler2D noise : repeat_enable, filter_linear;
 uniform float time;
 uniform float bright = 1.0;  // as the settings have it
 uniform float grain = 1.0;  // pixels of the window for one of this picture
+uniform float fog_much = 0.42;
 uniform float dead;  // 1 while the player lies still
 
 void fragment() {
@@ -46,7 +47,7 @@ void fragment() {
 	// Low fog that crawls past.
 	float fog = texture(noise, at / vec2(5200.0, 2400.0) + vec2(time * 0.004, time * 0.001)).r
 		* texture(noise, at / vec2(3300.0, 1500.0) - vec2(time * 0.005, 0.0)).g;
-	color += vec3(0.30, 0.33, 0.40) * smoothstep(0.16, 0.55, fog) * 0.42 * smoothstep(0.7, 0.2, light);
+	color += vec3(0.30, 0.33, 0.40) * smoothstep(0.16, 0.55, fog) * fog_much * smoothstep(0.7, 0.2, light);
 #endif
 
 	color *= 0.95 + texture(noise, at / 60.0).r * 0.1;

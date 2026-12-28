@@ -14,6 +14,7 @@ from strength import HERE, RUNNER, TASTE, RELICS, CURSED, mean, wilson
 OUT = os.environ.get("RUNS_RESULTS") or os.path.join(HERE, "tests", "runs_results.jsonl")
 NAMES = ["Duke's", "Widow's", "General's", "Count's"]
 LOCK = threading.Lock()
+DUNGEONS = os.environ.get("DUNGEONS") == "1"  # he fetches the keys and goes in, see runs.gd
 MOST = int(os.environ.get("MOST_GODOTS", 3))  # on this whole machine, whoever they belong to
 
 
@@ -32,6 +33,7 @@ def cell(kind, bench, change):
     numbers += "".join(re.findall(r'"[a-z]+": \{"hp": [\d.]+', open(os.path.join(HERE, "content.gd"), encoding="utf-8").read()))
     job = dict(kind=kind, bench=bench, change=change, numbers=hashlib.md5(re.sub(r"#.*", "", numbers).encode()).hexdigest()[:8])
     if tools: job["tools"] = tools
+    if DUNGEONS: job["dungeons"] = True
     taste, relics = TASTE, {**RELICS, **CURSED}
     if kind in BUILDS:
         plan = BUILDS[kind]; job["plan"] = plan

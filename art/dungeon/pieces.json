@@ -1,0 +1,2554 @@
+{
+ "barrel": {
+  "file": "dungeon/barrel.png",
+  "size": [
+   102,
+   134
+  ],
+  "anchor": [
+   51,
+   107
+  ]
+ },
+ "bed": {
+  "file": "dungeon/bed_0.png",
+  "size": [
+   657,
+   587
+  ],
+  "anchor": [
+   328,
+   434
+  ]
+ },
+ "bed_0": {
+  "file": "dungeon/bed_0.png",
+  "size": [
+   657,
+   587
+  ],
+  "anchor": [
+   328,
+   434
+  ]
+ },
+ "bed_1": {
+  "file": "dungeon/bed_1.png",
+  "size": [
+   417,
+   543
+  ],
+  "anchor": [
+   210,
+   408
+  ]
+ },
+ "bed_2": {
+  "file": "dungeon/bed_2.png",
+  "size": [
+   658,
+   585
+  ],
+  "anchor": [
+   330,
+   432
+  ]
+ },
+ "bed_3": {
+  "file": "dungeon/bed_3.png",
+  "size": [
+   538,
+   478
+  ],
+  "anchor": [
+   269,
+   377
+  ]
+ },
+ "bed_4": {
+  "file": "dungeon/bed_4.png",
+  "size": [
+   658,
+   587
+  ],
+  "anchor": [
+   328,
+   434
+  ]
+ },
+ "bed_5": {
+  "file": "dungeon/bed_5.png",
+  "size": [
+   415,
+   543
+  ],
+  "anchor": [
+   207,
+   408
+  ]
+ },
+ "bed_6": {
+  "file": "dungeon/bed_6.png",
+  "size": [
+   658,
+   585
+  ],
+  "anchor": [
+   330,
+   432
+  ]
+ },
+ "bed_7": {
+  "file": "dungeon/bed_7.png",
+  "size": [
+   538,
+   478
+  ],
+  "anchor": [
+   269,
+   377
+  ]
+ },
+ "bed_earth": {
+  "file": "dungeon/bed_earth.png",
+  "size": [
+   276,
+   188
+  ],
+  "anchor": [
+   138,
+   122
+  ]
+ },
+ "boulder": {
+  "file": "dungeon/boulder.png",
+  "size": [
+   60,
+   50
+  ],
+  "anchor": [
+   30,
+   34
+  ]
+ },
+ "boulders0": {
+  "file": "dungeon/boulders0.png",
+  "size": [
+   106,
+   73
+  ],
+  "anchor": [
+   44,
+   47
+  ]
+ },
+ "boulders1": {
+  "file": "dungeon/boulders1.png",
+  "size": [
+   92,
+   60
+  ],
+  "anchor": [
+   51,
+   31
+  ]
+ },
+ "brass_weight": {
+  "file": "dungeon/brass_weight.png",
+  "size": [
+   146,
+   119
+  ],
+  "anchor": [
+   72,
+   80
+  ]
+ },
+ "candle_cave": {
+  "file": "dungeon/candle_cave.png",
+  "size": [
+   48,
+   54
+  ],
+  "anchor": [
+   24,
+   41
+  ]
+ },
+ "coat_stand": {
+  "file": "dungeon/coat_stand.png",
+  "size": [
+   128,
+   274
+  ],
+  "anchor": [
+   63,
+   248
+  ]
+ },
+ "counter": {
+  "file": "dungeon/counter_0.png",
+  "size": [
+   319,
+   260
+  ],
+  "anchor": [
+   160,
+   185
+  ]
+ },
+ "counter_0": {
+  "file": "dungeon/counter_0.png",
+  "size": [
+   319,
+   260
+  ],
+  "anchor": [
+   160,
+   185
+  ]
+ },
+ "counter_1": {
+  "file": "dungeon/counter_1.png",
+  "size": [
+   352,
+   241
+  ],
+  "anchor": [
+   176,
+   199
+  ]
+ },
+ "counter_2": {
+  "file": "dungeon/counter_2.png",
+  "size": [
+   323,
+   294
+  ],
+  "anchor": [
+   159,
+   219
+  ]
+ },
+ "counter_3": {
+  "file": "dungeon/counter_3.png",
+  "size": [
+   162,
+   320
+  ],
+  "anchor": [
+   81,
+   231
+  ]
+ },
+ "counter_4": {
+  "file": "dungeon/counter_4.png",
+  "size": [
+   320,
+   295
+  ],
+  "anchor": [
+   159,
+   220
+  ]
+ },
+ "counter_5": {
+  "file": "dungeon/counter_5.png",
+  "size": [
+   352,
+   240
+  ],
+  "anchor": [
+   176,
+   198
+  ]
+ },
+ "counter_6": {
+  "file": "dungeon/counter_6.png",
+  "size": [
+   324,
+   259
+  ],
+  "anchor": [
+   164,
+   184
+  ]
+ },
+ "counter_7": {
+  "file": "dungeon/counter_7.png",
+  "size": [
+   162,
+   286
+  ],
+  "anchor": [
+   81,
+   197
+  ]
+ },
+ "door_dampley_hall": {
+  "file": "dungeon/door_hall_1.png",
+  "size": [
+   616,
+   555
+  ],
+  "anchor": [
+   308,
+   434
+  ],
+  "sill": [
+   308,
+   482
+  ],
+  "lock": [
+   308,
+   382
+  ]
+ },
+ "door_dampley_hall_0": {
+  "file": "dungeon/door_hall_0.png",
+  "size": [
+   558,
+   578
+  ],
+  "anchor": [
+   261,
+   451
+  ],
+  "sill": [
+   194,
+   485
+  ],
+  "lock": [
+   194,
+   385
+  ]
+ },
+ "door_dampley_hall_1": {
+  "file": "dungeon/door_hall_1.png",
+  "size": [
+   616,
+   555
+  ],
+  "anchor": [
+   308,
+   434
+  ],
+  "sill": [
+   308,
+   482
+  ],
+  "lock": [
+   308,
+   382
+  ]
+ },
+ "door_dampley_hall_2": {
+  "file": "dungeon/door_hall_2.png",
+  "size": [
+   564,
+   515
+  ],
+  "anchor": [
+   313,
+   384
+  ],
+  "sill": [
+   380,
+   418
+  ],
+  "lock": [
+   380,
+   318
+  ]
+ },
+ "door_dampley_hall_3": {
+  "file": "dungeon/door_hall_3.png",
+  "size": [
+   495,
+   503
+  ],
+  "anchor": [
+   254,
+   348
+  ],
+  "sill": [
+   349,
+   348
+  ]
+ },
+ "door_dampley_hall_4": {
+  "file": "dungeon/door_hall_4.png",
+  "size": [
+   558,
+   477
+  ],
+  "anchor": [
+   297,
+   326
+  ],
+  "sill": [
+   364,
+   292
+  ]
+ },
+ "door_dampley_hall_5": {
+  "file": "dungeon/door_hall_5.png",
+  "size": [
+   616,
+   448
+  ],
+  "anchor": [
+   308,
+   320
+  ],
+  "sill": [
+   308,
+   272
+  ]
+ },
+ "door_dampley_hall_6": {
+  "file": "dungeon/door_hall_6.png",
+  "size": [
+   564,
+   517
+  ],
+  "anchor": [
+   251,
+   370
+  ],
+  "sill": [
+   184,
+   336
+  ]
+ },
+ "door_dampley_hall_7": {
+  "file": "dungeon/door_hall_7.png",
+  "size": [
+   495,
+   580
+  ],
+  "anchor": [
+   241,
+   425
+  ],
+  "sill": [
+   146,
+   425
+  ]
+ },
+ "door_hall": {
+  "file": "dungeon/door_hall_1.png",
+  "size": [
+   616,
+   555
+  ],
+  "anchor": [
+   308,
+   434
+  ],
+  "sill": [
+   308,
+   482
+  ],
+  "lock": [
+   308,
+   382
+  ]
+ },
+ "door_hall_0": {
+  "file": "dungeon/door_hall_0.png",
+  "size": [
+   558,
+   578
+  ],
+  "anchor": [
+   261,
+   451
+  ],
+  "sill": [
+   194,
+   485
+  ],
+  "lock": [
+   194,
+   385
+  ]
+ },
+ "door_hall_1": {
+  "file": "dungeon/door_hall_1.png",
+  "size": [
+   616,
+   555
+  ],
+  "anchor": [
+   308,
+   434
+  ],
+  "sill": [
+   308,
+   482
+  ],
+  "lock": [
+   308,
+   382
+  ]
+ },
+ "door_hall_2": {
+  "file": "dungeon/door_hall_2.png",
+  "size": [
+   564,
+   515
+  ],
+  "anchor": [
+   313,
+   384
+  ],
+  "sill": [
+   380,
+   418
+  ],
+  "lock": [
+   380,
+   318
+  ]
+ },
+ "door_hall_3": {
+  "file": "dungeon/door_hall_3.png",
+  "size": [
+   495,
+   503
+  ],
+  "anchor": [
+   254,
+   348
+  ],
+  "sill": [
+   349,
+   348
+  ]
+ },
+ "door_hall_4": {
+  "file": "dungeon/door_hall_4.png",
+  "size": [
+   558,
+   477
+  ],
+  "anchor": [
+   297,
+   326
+  ],
+  "sill": [
+   364,
+   292
+  ]
+ },
+ "door_hall_5": {
+  "file": "dungeon/door_hall_5.png",
+  "size": [
+   616,
+   448
+  ],
+  "anchor": [
+   308,
+   320
+  ],
+  "sill": [
+   308,
+   272
+  ]
+ },
+ "door_hall_6": {
+  "file": "dungeon/door_hall_6.png",
+  "size": [
+   564,
+   517
+  ],
+  "anchor": [
+   251,
+   370
+  ],
+  "sill": [
+   184,
+   336
+  ]
+ },
+ "door_hall_7": {
+  "file": "dungeon/door_hall_7.png",
+  "size": [
+   495,
+   580
+  ],
+  "anchor": [
+   241,
+   425
+  ],
+  "sill": [
+   146,
+   425
+  ]
+ },
+ "door_night": {
+  "file": "dungeon/door_night_1.png",
+  "size": [
+   353,
+   276
+  ],
+  "anchor": [
+   177,
+   202
+  ],
+  "sill": [
+   177,
+   246
+  ],
+  "lock": [
+   177,
+   195
+  ]
+ },
+ "door_night_0": {
+  "file": "dungeon/door_night_0.png",
+  "size": [
+   318,
+   283
+  ],
+  "anchor": [
+   155,
+   204
+  ],
+  "sill": [
+   93,
+   235
+  ],
+  "lock": [
+   93,
+   184
+  ]
+ },
+ "door_night_1": {
+  "file": "dungeon/door_night_1.png",
+  "size": [
+   353,
+   276
+  ],
+  "anchor": [
+   177,
+   202
+  ],
+  "sill": [
+   177,
+   246
+  ],
+  "lock": [
+   177,
+   195
+  ]
+ },
+ "door_night_2": {
+  "file": "dungeon/door_night_2.png",
+  "size": [
+   310,
+   287
+  ],
+  "anchor": [
+   155,
+   208
+  ],
+  "sill": [
+   217,
+   239
+  ],
+  "lock": [
+   217,
+   188
+  ]
+ },
+ "door_night_3": {
+  "file": "dungeon/door_night_3.png",
+  "size": [
+   301,
+   288
+  ],
+  "anchor": [
+   158,
+   201
+  ],
+  "sill": [
+   246,
+   201
+  ]
+ },
+ "door_night_4": {
+  "file": "dungeon/door_night_4.png",
+  "size": [
+   319,
+   287
+  ],
+  "anchor": [
+   164,
+   208
+  ],
+  "sill": [
+   226,
+   177
+  ]
+ },
+ "door_night_5": {
+  "file": "dungeon/door_night_5.png",
+  "size": [
+   353,
+   275
+  ],
+  "anchor": [
+   177,
+   206
+  ],
+  "sill": [
+   177,
+   162
+  ]
+ },
+ "door_night_6": {
+  "file": "dungeon/door_night_6.png",
+  "size": [
+   310,
+   289
+  ],
+  "anchor": [
+   155,
+   205
+  ],
+  "sill": [
+   93,
+   174
+  ]
+ },
+ "door_night_7": {
+  "file": "dungeon/door_night_7.png",
+  "size": [
+   300,
+   294
+  ],
+  "anchor": [
+   142,
+   204
+  ],
+  "sill": [
+   54,
+   204
+  ]
+ },
+ "door_outside": {
+  "file": "dungeon/door_outside_1.png",
+  "size": [
+   672,
+   395
+  ],
+  "anchor": [
+   329,
+   323
+  ],
+  "sill": [
+   329,
+   366
+  ],
+  "lock": [
+   329,
+   288
+  ]
+ },
+ "door_outside_0": {
+  "file": "dungeon/door_outside_0.png",
+  "size": [
+   563,
+   439
+  ],
+  "anchor": [
+   220,
+   325
+  ],
+  "sill": [
+   160,
+   355
+  ],
+  "lock": [
+   160,
+   277
+  ]
+ },
+ "door_outside_1": {
+  "file": "dungeon/door_outside_1.png",
+  "size": [
+   672,
+   395
+  ],
+  "anchor": [
+   329,
+   323
+  ],
+  "sill": [
+   329,
+   366
+  ],
+  "lock": [
+   329,
+   288
+  ]
+ },
+ "door_outside_2": {
+  "file": "dungeon/door_outside_2.png",
+  "size": [
+   512,
+   436
+  ],
+  "anchor": [
+   286,
+   325
+  ],
+  "sill": [
+   346,
+   355
+  ],
+  "lock": [
+   346,
+   277
+  ]
+ },
+ "door_outside_3": {
+  "file": "dungeon/door_outside_3.png",
+  "size": [
+   429,
+   461
+  ],
+  "anchor": [
+   287,
+   305
+  ],
+  "sill": [
+   373,
+   305
+  ]
+ },
+ "door_outside_4": {
+  "file": "dungeon/door_outside_4.png",
+  "size": [
+   565,
+   437
+  ],
+  "anchor": [
+   345,
+   296
+  ],
+  "sill": [
+   405,
+   266
+  ]
+ },
+ "door_outside_5": {
+  "file": "dungeon/door_outside_5.png",
+  "size": [
+   671,
+   412
+  ],
+  "anchor": [
+   342,
+   286
+  ],
+  "sill": [
+   342,
+   243
+  ]
+ },
+ "door_outside_6": {
+  "file": "dungeon/door_outside_6.png",
+  "size": [
+   513,
+   466
+  ],
+  "anchor": [
+   224,
+   291
+  ],
+  "sill": [
+   164,
+   261
+  ]
+ },
+ "door_outside_7": {
+  "file": "dungeon/door_outside_7.png",
+  "size": [
+   429,
+   490
+  ],
+  "anchor": [
+   142,
+   317
+  ],
+  "sill": [
+   56,
+   317
+  ]
+ },
+ "dust_sheet0": {
+  "file": "dungeon/dust_sheet0.png",
+  "size": [
+   185,
+   203
+  ],
+  "anchor": [
+   96,
+   161
+  ]
+ },
+ "dust_sheet1": {
+  "file": "dungeon/dust_sheet1.png",
+  "size": [
+   151,
+   265
+  ],
+  "anchor": [
+   72,
+   230
+  ]
+ },
+ "dust_sheet2": {
+  "file": "dungeon/dust_sheet2.png",
+  "size": [
+   141,
+   173
+  ],
+  "anchor": [
+   69,
+   138
+  ]
+ },
+ "earth_heap": {
+  "file": "dungeon/earth_heap.png",
+  "size": [
+   139,
+   98
+  ],
+  "anchor": [
+   70,
+   57
+  ]
+ },
+ "hall_bin": {
+  "file": "dungeon/hall_bin.png",
+  "size": [
+   154,
+   168
+  ],
+  "anchor": [
+   63,
+   136
+  ]
+ },
+ "hall_candle": {
+  "file": "dungeon/hall_candle.png",
+  "size": [
+   44,
+   52
+  ],
+  "anchor": [
+   22,
+   39
+  ]
+ },
+ "hall_chair": {
+  "file": "dungeon/hall_chair_0.png",
+  "size": [
+   97,
+   180
+  ],
+  "anchor": [
+   48,
+   153
+  ]
+ },
+ "hall_chair_0": {
+  "file": "dungeon/hall_chair_0.png",
+  "size": [
+   97,
+   180
+  ],
+  "anchor": [
+   48,
+   153
+  ]
+ },
+ "hall_chair_1": {
+  "file": "dungeon/hall_chair_1.png",
+  "size": [
+   96,
+   175
+  ],
+  "anchor": [
+   48,
+   150
+  ]
+ },
+ "hall_chair_2": {
+  "file": "dungeon/hall_chair_2.png",
+  "size": [
+   98,
+   179
+  ],
+  "anchor": [
+   50,
+   153
+  ]
+ },
+ "hall_chair_3": {
+  "file": "dungeon/hall_chair_3.png",
+  "size": [
+   96,
+   172
+  ],
+  "anchor": [
+   48,
+   147
+  ]
+ },
+ "hall_chair_4": {
+  "file": "dungeon/hall_chair_4.png",
+  "size": [
+   98,
+   159
+  ],
+  "anchor": [
+   50,
+   132
+  ]
+ },
+ "hall_chair_5": {
+  "file": "dungeon/hall_chair_5.png",
+  "size": [
+   96,
+   144
+  ],
+  "anchor": [
+   48,
+   119
+  ]
+ },
+ "hall_chair_6": {
+  "file": "dungeon/hall_chair_6.png",
+  "size": [
+   98,
+   157
+  ],
+  "anchor": [
+   48,
+   131
+  ]
+ },
+ "hall_chair_7": {
+  "file": "dungeon/hall_chair_7.png",
+  "size": [
+   96,
+   171
+  ],
+  "anchor": [
+   48,
+   146
+  ]
+ },
+ "hall_cup": {
+  "file": "dungeon/hall_cup.png",
+  "size": [
+   61,
+   45
+  ],
+  "anchor": [
+   30,
+   30
+  ]
+ },
+ "hall_embers0": {
+  "file": "dungeon/hall_embers0.png",
+  "size": [
+   100,
+   55
+  ],
+  "anchor": [
+   56,
+   28
+  ]
+ },
+ "hall_embers1": {
+  "file": "dungeon/hall_embers1.png",
+  "size": [
+   98,
+   59
+  ],
+  "anchor": [
+   48,
+   26
+  ]
+ },
+ "hall_horse": {
+  "file": "dungeon/hall_horse.png",
+  "size": [
+   186,
+   167
+  ],
+  "anchor": [
+   93,
+   129
+  ]
+ },
+ "hall_linen": {
+  "file": "dungeon/hall_linen_0.png",
+  "size": [
+   277,
+   322
+  ],
+  "anchor": [
+   141,
+   253
+  ]
+ },
+ "hall_linen_0": {
+  "file": "dungeon/hall_linen_0.png",
+  "size": [
+   277,
+   322
+  ],
+  "anchor": [
+   141,
+   253
+  ]
+ },
+ "hall_linen_1": {
+  "file": "dungeon/hall_linen_1.png",
+  "size": [
+   369,
+   232
+  ],
+  "anchor": [
+   183,
+   194
+  ]
+ },
+ "hall_linen_2": {
+  "file": "dungeon/hall_linen_2.png",
+  "size": [
+   277,
+   326
+  ],
+  "anchor": [
+   141,
+   254
+  ]
+ },
+ "hall_linen_3": {
+  "file": "dungeon/hall_linen_3.png",
+  "size": [
+   148,
+   371
+  ],
+  "anchor": [
+   74,
+   278
+  ]
+ },
+ "hall_linen_4": {
+  "file": "dungeon/hall_linen_4.png",
+  "size": [
+   277,
+   325
+  ],
+  "anchor": [
+   136,
+   253
+  ]
+ },
+ "hall_linen_5": {
+  "file": "dungeon/hall_linen_5.png",
+  "size": [
+   371,
+   232
+  ],
+  "anchor": [
+   186,
+   194
+  ]
+ },
+ "hall_linen_6": {
+  "file": "dungeon/hall_linen_6.png",
+  "size": [
+   277,
+   323
+  ],
+  "anchor": [
+   136,
+   254
+  ]
+ },
+ "hall_linen_7": {
+  "file": "dungeon/hall_linen_7.png",
+  "size": [
+   148,
+   372
+  ],
+  "anchor": [
+   74,
+   278
+  ]
+ },
+ "hall_night_cord": {
+  "file": "dungeon/hall_night_cord.png",
+  "size": [
+   96,
+   211
+  ],
+  "anchor": [
+   43,
+   189
+  ]
+ },
+ "hall_pail": {
+  "file": "dungeon/hall_pail.png",
+  "size": [
+   76,
+   76
+  ],
+  "anchor": [
+   38,
+   56
+  ]
+ },
+ "hall_pan_lid": {
+  "file": "dungeon/hall_pan_lid.png",
+  "size": [
+   82,
+   47
+  ],
+  "anchor": [
+   41,
+   26
+  ]
+ },
+ "hall_slipper": {
+  "file": "dungeon/hall_slipper.png",
+  "size": [
+   72,
+   50
+  ],
+  "anchor": [
+   35,
+   29
+  ]
+ },
+ "hall_slippers": {
+  "file": "dungeon/hall_slippers.png",
+  "size": [
+   78,
+   47
+  ],
+  "anchor": [
+   39,
+   24
+  ]
+ },
+ "hall_sofa": {
+  "file": "dungeon/hall_sofa_0.png",
+  "size": [
+   337,
+   262
+  ],
+  "anchor": [
+   172,
+   176
+  ]
+ },
+ "hall_sofa_0": {
+  "file": "dungeon/hall_sofa_0.png",
+  "size": [
+   337,
+   262
+  ],
+  "anchor": [
+   172,
+   176
+  ]
+ },
+ "hall_sofa_1": {
+  "file": "dungeon/hall_sofa_1.png",
+  "size": [
+   397,
+   188
+  ],
+  "anchor": [
+   197,
+   141
+  ]
+ },
+ "hall_sofa_2": {
+  "file": "dungeon/hall_sofa_2.png",
+  "size": [
+   339,
+   257
+  ],
+  "anchor": [
+   166,
+   177
+  ]
+ },
+ "hall_sofa_3": {
+  "file": "dungeon/hall_sofa_3.png",
+  "size": [
+   205,
+   281
+  ],
+  "anchor": [
+   104,
+   184
+  ]
+ },
+ "hall_sofa_4": {
+  "file": "dungeon/hall_sofa_4.png",
+  "size": [
+   337,
+   239
+  ],
+  "anchor": [
+   165,
+   159
+  ]
+ },
+ "hall_sofa_5": {
+  "file": "dungeon/hall_sofa_5.png",
+  "size": [
+   397,
+   167
+  ],
+  "anchor": [
+   200,
+   116
+  ]
+ },
+ "hall_sofa_6": {
+  "file": "dungeon/hall_sofa_6.png",
+  "size": [
+   339,
+   239
+  ],
+  "anchor": [
+   173,
+   158
+  ]
+ },
+ "hall_sofa_7": {
+  "file": "dungeon/hall_sofa_7.png",
+  "size": [
+   205,
+   280
+  ],
+  "anchor": [
+   101,
+   186
+  ]
+ },
+ "hall_stove": {
+  "file": "dungeon/hall_stove_0.png",
+  "size": [
+   241,
+   274
+  ],
+  "anchor": [
+   120,
+   213
+  ]
+ },
+ "hall_stove_0": {
+  "file": "dungeon/hall_stove_0.png",
+  "size": [
+   241,
+   274
+  ],
+  "anchor": [
+   120,
+   213
+  ]
+ },
+ "hall_stove_1": {
+  "file": "dungeon/hall_stove_1.png",
+  "size": [
+   276,
+   281
+  ],
+  "anchor": [
+   138,
+   242
+  ]
+ },
+ "hall_stove_2": {
+  "file": "dungeon/hall_stove_2.png",
+  "size": [
+   241,
+   321
+  ],
+  "anchor": [
+   120,
+   260
+  ]
+ },
+ "hall_stove_3": {
+  "file": "dungeon/hall_stove_3.png",
+  "size": [
+   154,
+   330
+  ],
+  "anchor": [
+   77,
+   260
+  ]
+ },
+ "hall_stove_4": {
+  "file": "dungeon/hall_stove_4.png",
+  "size": [
+   240,
+   301
+  ],
+  "anchor": [
+   120,
+   240
+  ]
+ },
+ "hall_stove_5": {
+  "file": "dungeon/hall_stove_5.png",
+  "size": [
+   276,
+   251
+  ],
+  "anchor": [
+   138,
+   212
+  ]
+ },
+ "hall_stove_6": {
+  "file": "dungeon/hall_stove_6.png",
+  "size": [
+   242,
+   254
+  ],
+  "anchor": [
+   121,
+   193
+  ]
+ },
+ "hall_stove_7": {
+  "file": "dungeon/hall_stove_7.png",
+  "size": [
+   154,
+   277
+  ],
+  "anchor": [
+   77,
+   207
+  ]
+ },
+ "hall_table": {
+  "file": "dungeon/hall_table_0.png",
+  "size": [
+   258,
+   224
+  ],
+  "anchor": [
+   129,
+   158
+  ]
+ },
+ "hall_table_0": {
+  "file": "dungeon/hall_table_0.png",
+  "size": [
+   258,
+   224
+  ],
+  "anchor": [
+   129,
+   158
+  ]
+ },
+ "hall_table_1": {
+  "file": "dungeon/hall_table_1.png",
+  "size": [
+   298,
+   175
+  ],
+  "anchor": [
+   149,
+   133
+  ]
+ },
+ "hall_table_2": {
+  "file": "dungeon/hall_table_2.png",
+  "size": [
+   258,
+   226
+  ],
+  "anchor": [
+   129,
+   160
+  ]
+ },
+ "hall_table_3": {
+  "file": "dungeon/hall_table_3.png",
+  "size": [
+   162,
+   234
+  ],
+  "anchor": [
+   81,
+   158
+  ]
+ },
+ "hall_table_4": {
+  "file": "dungeon/hall_table_4.png",
+  "size": [
+   258,
+   224
+  ],
+  "anchor": [
+   129,
+   158
+  ]
+ },
+ "hall_table_5": {
+  "file": "dungeon/hall_table_5.png",
+  "size": [
+   298,
+   172
+  ],
+  "anchor": [
+   149,
+   130
+  ]
+ },
+ "hall_table_6": {
+  "file": "dungeon/hall_table_6.png",
+  "size": [
+   258,
+   222
+  ],
+  "anchor": [
+   129,
+   156
+  ]
+ },
+ "hall_table_7": {
+  "file": "dungeon/hall_table_7.png",
+  "size": [
+   162,
+   233
+  ],
+  "anchor": [
+   81,
+   157
+  ]
+ },
+ "hall_table_eleven": {
+  "file": "dungeon/hall_table_eleven_0.png",
+  "size": [
+   571,
+   363
+  ],
+  "anchor": [
+   286,
+   230
+  ]
+ },
+ "hall_table_eleven_0": {
+  "file": "dungeon/hall_table_eleven_0.png",
+  "size": [
+   571,
+   363
+  ],
+  "anchor": [
+   286,
+   230
+  ]
+ },
+ "hall_table_eleven_1": {
+  "file": "dungeon/hall_table_eleven_1.png",
+  "size": [
+   654,
+   208
+  ],
+  "anchor": [
+   327,
+   152
+  ]
+ },
+ "hall_table_eleven_2": {
+  "file": "dungeon/hall_table_eleven_2.png",
+  "size": [
+   572,
+   364
+  ],
+  "anchor": [
+   286,
+   231
+  ]
+ },
+ "hall_table_eleven_3": {
+  "file": "dungeon/hall_table_eleven_3.png",
+  "size": [
+   220,
+   433
+  ],
+  "anchor": [
+   110,
+   268
+  ]
+ },
+ "hall_table_eleven_4": {
+  "file": "dungeon/hall_table_eleven_4.png",
+  "size": [
+   571,
+   364
+  ],
+  "anchor": [
+   286,
+   231
+  ]
+ },
+ "hall_table_eleven_5": {
+  "file": "dungeon/hall_table_eleven_5.png",
+  "size": [
+   654,
+   207
+  ],
+  "anchor": [
+   327,
+   151
+  ]
+ },
+ "hall_table_eleven_6": {
+  "file": "dungeon/hall_table_eleven_6.png",
+  "size": [
+   571,
+   363
+  ],
+  "anchor": [
+   286,
+   230
+  ]
+ },
+ "hall_table_eleven_7": {
+  "file": "dungeon/hall_table_eleven_7.png",
+  "size": [
+   220,
+   411
+  ],
+  "anchor": [
+   110,
+   246
+  ]
+ },
+ "hall_tea_tray": {
+  "file": "dungeon/hall_tea_tray.png",
+  "size": [
+   120,
+   76
+  ],
+  "anchor": [
+   60,
+   45
+  ]
+ },
+ "hall_tray": {
+  "file": "dungeon/hall_tray.png",
+  "size": [
+   114,
+   77
+  ],
+  "anchor": [
+   57,
+   48
+  ]
+ },
+ "hall_trunk": {
+  "file": "dungeon/hall_trunk.png",
+  "size": [
+   201,
+   141
+  ],
+  "anchor": [
+   104,
+   102
+  ]
+ },
+ "hat_tuesday": {
+  "file": "dungeon/hat_tuesday.png",
+  "size": [
+   94,
+   79
+  ],
+  "anchor": [
+   47,
+   53
+  ]
+ },
+ "loose_earth0": {
+  "file": "dungeon/loose_earth0.png",
+  "size": [
+   228,
+   119
+  ],
+  "anchor": [
+   116,
+   62
+  ]
+ },
+ "loose_earth1": {
+  "file": "dungeon/loose_earth1.png",
+  "size": [
+   231,
+   125
+  ],
+  "anchor": [
+   118,
+   68
+  ]
+ },
+ "mole_clods0": {
+  "file": "dungeon/mole_clods0.png",
+  "size": [
+   196,
+   107
+  ],
+  "anchor": [
+   98,
+   51
+  ]
+ },
+ "mole_clods1": {
+  "file": "dungeon/mole_clods1.png",
+  "size": [
+   196,
+   114
+  ],
+  "anchor": [
+   98,
+   58
+  ]
+ },
+ "mole_hole": {
+  "file": "dungeon/mole_hole.png",
+  "size": [
+   236,
+   133
+  ],
+  "anchor": [
+   117,
+   68
+  ]
+ },
+ "pit_beam": {
+  "file": "dungeon/pit_beam.png",
+  "size": [
+   215,
+   98
+  ],
+  "anchor": [
+   99,
+   52
+  ]
+ },
+ "pit_frame0": {
+  "file": "dungeon/pit_frame0.png",
+  "size": [
+   278,
+   252
+  ],
+  "anchor": [
+   142,
+   221
+  ]
+ },
+ "pit_frame1": {
+  "file": "dungeon/pit_frame1.png",
+  "size": [
+   271,
+   260
+  ],
+  "anchor": [
+   138,
+   226
+  ]
+ },
+ "post": {
+  "file": "dungeon/post.png",
+  "size": [
+   166,
+   334
+  ],
+  "anchor": [
+   81,
+   290
+  ]
+ },
+ "post_broken": {
+  "file": "dungeon/post_broken.png",
+  "size": [
+   184,
+   141
+  ],
+  "anchor": [
+   87,
+   96
+  ]
+ },
+ "prize_trade": {
+  "file": "dungeon/prize_trade.png",
+  "size": [
+   190,
+   97
+  ],
+  "anchor": [
+   95,
+   78
+  ]
+ },
+ "relic_brass_weight": {
+  "file": "dungeon/relic_brass_weight.png",
+  "size": [
+   136,
+   79
+  ],
+  "anchor": [
+   68,
+   57
+  ]
+ },
+ "relic_perkins": {
+  "file": "dungeon/relic_perkins.png",
+  "size": [
+   97,
+   152
+  ],
+  "anchor": [
+   56,
+   120
+  ]
+ },
+ "relic_short_cut": {
+  "file": "dungeon/relic_short_cut.png",
+  "size": [
+   78,
+   99
+  ],
+  "anchor": [
+   40,
+   74
+  ]
+ },
+ "roof_rubble0": {
+  "file": "dungeon/roof_rubble0.png",
+  "size": [
+   260,
+   168
+  ],
+  "anchor": [
+   130,
+   100
+  ]
+ },
+ "roof_rubble1": {
+  "file": "dungeon/roof_rubble1.png",
+  "size": [
+   260,
+   192
+  ],
+  "anchor": [
+   130,
+   126
+  ]
+ },
+ "sacks": {
+  "file": "dungeon/sacks.png",
+  "size": [
+   171,
+   106
+  ],
+  "anchor": [
+   86,
+   75
+  ]
+ },
+ "shelf_larder": {
+  "file": "dungeon/shelf_larder.png",
+  "size": [
+   434,
+   354
+  ],
+  "anchor": [
+   217,
+   266
+  ]
+ },
+ "shelf_scales": {
+  "file": "dungeon/shelf_scales_0.png",
+  "size": [
+   312,
+   325
+  ],
+  "anchor": [
+   155,
+   246
+  ]
+ },
+ "shelf_scales_0": {
+  "file": "dungeon/shelf_scales_0.png",
+  "size": [
+   312,
+   325
+  ],
+  "anchor": [
+   155,
+   246
+  ]
+ },
+ "shelf_scales_1": {
+  "file": "dungeon/shelf_scales_1.png",
+  "size": [
+   373,
+   224
+  ],
+  "anchor": [
+   186,
+   190
+  ]
+ },
+ "shelf_scales_2": {
+  "file": "dungeon/shelf_scales_2.png",
+  "size": [
+   312,
+   322
+  ],
+  "anchor": [
+   156,
+   245
+  ]
+ },
+ "shelf_scales_3": {
+  "file": "dungeon/shelf_scales_3.png",
+  "size": [
+   134,
+   352
+  ],
+  "anchor": [
+   67,
+   260
+  ]
+ },
+ "shelf_scales_4": {
+  "file": "dungeon/shelf_scales_4.png",
+  "size": [
+   311,
+   322
+  ],
+  "anchor": [
+   156,
+   245
+  ]
+ },
+ "shelf_scales_5": {
+  "file": "dungeon/shelf_scales_5.png",
+  "size": [
+   372,
+   222
+  ],
+  "anchor": [
+   186,
+   188
+  ]
+ },
+ "shelf_scales_6": {
+  "file": "dungeon/shelf_scales_6.png",
+  "size": [
+   312,
+   320
+  ],
+  "anchor": [
+   156,
+   242
+  ]
+ },
+ "shelf_scales_7": {
+  "file": "dungeon/shelf_scales_7.png",
+  "size": [
+   134,
+   354
+  ],
+  "anchor": [
+   67,
+   261
+  ]
+ },
+ "shelf_turnips": {
+  "file": "dungeon/shelf_turnips.png",
+  "size": [
+   276,
+   271
+  ],
+  "anchor": [
+   138,
+   215
+  ]
+ },
+ "shovel_snapped": {
+  "file": "dungeon/shovel_snapped.png",
+  "size": [
+   199,
+   106
+  ],
+  "anchor": [
+   115,
+   57
+  ]
+ },
+ "side_table": {
+  "file": "dungeon/side_table.png",
+  "size": [
+   102,
+   186
+  ],
+  "anchor": [
+   51,
+   159
+  ]
+ },
+ "slippers": {
+  "file": "dungeon/slippers.png",
+  "size": [
+   84,
+   61
+  ],
+  "anchor": [
+   41,
+   40
+  ]
+ },
+ "tin": {
+  "file": "dungeon/tin.png",
+  "size": [
+   87,
+   76
+  ],
+  "anchor": [
+   41,
+   54
+  ]
+ },
+ "weigh_barrel_candle": {
+  "file": "dungeon/weigh_barrel_candle.png",
+  "size": [
+   94,
+   137
+  ],
+  "anchor": [
+   47,
+   113
+  ]
+ },
+ "weigh_barrel_rolls0": {
+  "file": "dungeon/weigh_barrel_rolls0.png",
+  "size": [
+   120,
+   124
+  ],
+  "anchor": [
+   60,
+   93
+  ]
+ },
+ "weigh_barrel_side": {
+  "file": "dungeon/weigh_barrel_side.png",
+  "size": [
+   126,
+   115
+  ],
+  "anchor": [
+   63,
+   83
+  ]
+ },
+ "weigh_barrels": {
+  "file": "dungeon/weigh_barrels.png",
+  "size": [
+   201,
+   161
+  ],
+  "anchor": [
+   99,
+   129
+  ]
+ },
+ "weigh_button": {
+  "file": "dungeon/weigh_button.png",
+  "size": [
+   41,
+   37
+  ],
+  "anchor": [
+   21,
+   26
+  ]
+ },
+ "weigh_chain": {
+  "file": "dungeon/weigh_chain.png",
+  "size": [
+   28,
+   193
+  ],
+  "anchor": [
+   14,
+   9
+  ]
+ },
+ "weigh_counterweight": {
+  "file": "dungeon/weigh_counterweight.png",
+  "size": [
+   162,
+   409
+  ],
+  "anchor": [
+   81,
+   368
+  ]
+ },
+ "weigh_counterweight_down": {
+  "file": "dungeon/weigh_counterweight_down.png",
+  "size": [
+   239,
+   217
+  ],
+  "anchor": [
+   118,
+   156
+  ]
+ },
+ "weigh_dial": {
+  "file": "dungeon/weigh_dial.png",
+  "size": [
+   136,
+   305
+  ],
+  "anchor": [
+   68,
+   278
+  ]
+ },
+ "weigh_gold_link": {
+  "file": "dungeon/weigh_gold_link.png",
+  "size": [
+   23,
+   24
+  ],
+  "anchor": [
+   12,
+   19
+  ]
+ },
+ "weigh_hand": {
+  "file": "dungeon/weigh_hand.png",
+  "size": [
+   22,
+   58
+  ],
+  "anchor": [
+   11,
+   39
+  ]
+ },
+ "weigh_hat": {
+  "file": "dungeon/weigh_hat.png",
+  "size": [
+   96,
+   95
+  ],
+  "anchor": [
+   48,
+   68
+  ]
+ },
+ "weigh_hoist": {
+  "file": "dungeon/weigh_hoist.png",
+  "size": [
+   354,
+   255
+  ],
+  "anchor": [
+   180,
+   239
+  ]
+ },
+ "weigh_lump": {
+  "file": "dungeon/weigh_lump.png",
+  "size": [
+   115,
+   84
+  ],
+  "anchor": [
+   53,
+   38
+  ]
+ },
+ "weigh_lump_lies0": {
+  "file": "dungeon/weigh_lump_lies0.png",
+  "size": [
+   151,
+   104
+  ],
+  "anchor": [
+   73,
+   62
+  ]
+ },
+ "weigh_lump_lies1": {
+  "file": "dungeon/weigh_lump_lies1.png",
+  "size": [
+   164,
+   104
+  ],
+  "anchor": [
+   85,
+   66
+  ]
+ },
+ "weigh_medal": {
+  "file": "dungeon/weigh_medal.png",
+  "size": [
+   81,
+   45
+  ],
+  "anchor": [
+   36,
+   26
+  ]
+ },
+ "weigh_pan": {
+  "file": "dungeon/weigh_pan.png",
+  "size": [
+   379,
+   195
+  ],
+  "anchor": [
+   190,
+   118
+  ]
+ },
+ "weigh_remains": {
+  "file": "dungeon/weigh_remains.png",
+  "size": [
+   200,
+   130
+  ],
+  "anchor": [
+   100,
+   79
+  ]
+ },
+ "weigh_sack": {
+  "file": "dungeon/weigh_sack.png",
+  "size": [
+   94,
+   95
+  ],
+  "anchor": [
+   47,
+   71
+  ]
+ },
+ "weigh_sack_hangs": {
+  "file": "dungeon/weigh_sack_hangs.png",
+  "size": [
+   91,
+   301
+  ],
+  "anchor": [
+   45,
+   278
+  ]
+ },
+ "weigh_scale": {
+  "file": "dungeon/weigh_scale.png",
+  "size": [
+   967,
+   508
+  ],
+  "anchor": [
+   483,
+   419
+  ]
+ },
+ "weigh_scale_beam": {
+  "file": "dungeon/weigh_scale_beam.png",
+  "size": [
+   633,
+   99
+  ],
+  "anchor": [
+   316,
+   65
+  ]
+ },
+ "weigh_scale_post": {
+  "file": "dungeon/weigh_scale_post.png",
+  "size": [
+   236,
+   432
+  ],
+  "anchor": [
+   118,
+   372
+  ]
+ },
+ "weigh_seesaw_0": {
+  "file": "dungeon/weigh_seesaw_0.png",
+  "size": [
+   321,
+   178
+  ],
+  "anchor": [
+   161,
+   98
+  ]
+ },
+ "weigh_seesaw_1": {
+  "file": "dungeon/weigh_seesaw_1.png",
+  "size": [
+   140,
+   222
+  ],
+  "anchor": [
+   70,
+   119
+  ]
+ },
+ "weigh_seesaw_2": {
+  "file": "dungeon/weigh_seesaw_2.png",
+  "size": [
+   320,
+   181
+  ],
+  "anchor": [
+   158,
+   101
+  ]
+ },
+ "weigh_seesaw_3": {
+  "file": "dungeon/weigh_seesaw_3.png",
+  "size": [
+   403,
+   139
+  ],
+  "anchor": [
+   199,
+   107
+  ]
+ },
+ "weigh_seesaw_4": {
+  "file": "dungeon/weigh_seesaw_4.png",
+  "size": [
+   320,
+   243
+  ],
+  "anchor": [
+   160,
+   171
+  ]
+ },
+ "weigh_seesaw_5": {
+  "file": "dungeon/weigh_seesaw_5.png",
+  "size": [
+   140,
+   281
+  ],
+  "anchor": [
+   70,
+   190
+  ]
+ },
+ "weigh_seesaw_6": {
+  "file": "dungeon/weigh_seesaw_6.png",
+  "size": [
+   317,
+   241
+  ],
+  "anchor": [
+   160,
+   170
+  ]
+ },
+ "weigh_seesaw_7": {
+  "file": "dungeon/weigh_seesaw_7.png",
+  "size": [
+   401,
+   137
+  ],
+  "anchor": [
+   204,
+   105
+  ]
+ },
+ "weigh_sign": {
+  "file": "dungeon/weigh_sign_1.png",
+  "size": [
+   108,
+   175
+  ],
+  "anchor": [
+   54,
+   159
+  ]
+ },
+ "weigh_sign_0": {
+  "file": "dungeon/weigh_sign_0.png",
+  "size": [
+   80,
+   192
+  ],
+  "anchor": [
+   45,
+   176
+  ]
+ },
+ "weigh_sign_1": {
+  "file": "dungeon/weigh_sign_1.png",
+  "size": [
+   108,
+   175
+  ],
+  "anchor": [
+   54,
+   159
+  ]
+ },
+ "weigh_sign_2": {
+  "file": "dungeon/weigh_sign_2.png",
+  "size": [
+   84,
+   187
+  ],
+  "anchor": [
+   38,
+   171
+  ]
+ },
+ "weigh_sign_3": {
+  "file": "dungeon/weigh_sign_3.png",
+  "size": [
+   62,
+   196
+  ],
+  "anchor": [
+   31,
+   180
+  ]
+ },
+ "weigh_sign_4": {
+  "file": "dungeon/weigh_sign_4.png",
+  "size": [
+   82,
+   191
+  ],
+  "anchor": [
+   36,
+   175
+  ]
+ },
+ "weigh_sign_5": {
+  "file": "dungeon/weigh_sign_5.png",
+  "size": [
+   109,
+   183
+  ],
+  "anchor": [
+   54,
+   167
+  ]
+ },
+ "weigh_sign_6": {
+  "file": "dungeon/weigh_sign_6.png",
+  "size": [
+   84,
+   197
+  ],
+  "anchor": [
+   46,
+   181
+  ]
+ },
+ "weigh_sign_7": {
+  "file": "dungeon/weigh_sign_7.png",
+  "size": [
+   62,
+   201
+  ],
+  "anchor": [
+   31,
+   185
+  ]
+ },
+ "weigh_slip": {
+  "file": "dungeon/weigh_slip.png",
+  "size": [
+   135,
+   53
+  ],
+  "anchor": [
+   68,
+   30
+  ]
+ },
+ "weigh_steam0": {
+  "file": "dungeon/weigh_steam0.png",
+  "size": [
+   164,
+   364
+  ],
+  "anchor": [
+   93,
+   397
+  ]
+ },
+ "weigh_steam1": {
+  "file": "dungeon/weigh_steam1.png",
+  "size": [
+   184,
+   350
+  ],
+  "anchor": [
+   80,
+   396
+  ]
+ },
+ "weigh_steam2": {
+  "file": "dungeon/weigh_steam2.png",
+  "size": [
+   176,
+   351
+  ],
+  "anchor": [
+   69,
+   396
+  ]
+ },
+ "weigh_weight_iron": {
+  "file": "dungeon/weigh_weight_iron.png",
+  "size": [
+   76,
+   72
+  ],
+  "anchor": [
+   38,
+   52
+  ]
+ },
+ "fat_dot": {"file": "dungeon/fat_dot.png", "size": [46, 30], "anchor": [23, 15]}
+}

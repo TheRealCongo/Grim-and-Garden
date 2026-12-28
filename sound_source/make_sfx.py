@@ -2,14 +2,15 @@
 python make_sfx.py json   writes sound/sounds.json from all of them"""
 import sys
 from sfx_core import *
-GROUPS = ("player", "vermin", "world", "boss", "heap", "descent", "gerald", "menu", "loops", "rescue", "growths")
+GROUPS = ("player", "vermin", "world", "boss", "heap", "descent", "gerald", "menu", "loops", "rescue", "growths", "dungeons", "houses", "bosses")
 
 
 ORDER = {"clock_tick": "alternate", "seed_count": "climb"}
 ENDS = {n: ["mold_holds", "mold_tears"] for n in ("mold_holds", "mold_tears")}       # whose place it takes: they fade out quickly as it begins
 STAYS = ("mold_holds", "mold_tears")                                                # heard to the end even when Gerald walks in and everything else stops
 FRONT = STAYS                                                                       # everything but the warnings makes room for them
-WARNINGS = ("widow_aim", "duke_rise_warning", "morell_horn_breath", "geyser_hiss", "eye_warn", "lantern_notice", "cocoon_fuse", "shell_whistle", "count_rise_warning", "count_inhale", "count_toast", "host_looks_up")
+WARNINGS = ("widow_aim", "duke_rise_warning", "morell_horn_breath", "geyser_hiss", "eye_warn", "lantern_notice", "cocoon_fuse", "shell_whistle", "count_rise_warning", "count_inhale", "count_toast", "host_looks_up", "post_cracks")
+CARRIES = ("dig_far", "delve_rumbles", "delve_digs")                               # heard from twice as far as anything else
 is_warning = lambda n: n.endswith("_windup") or n in WARNINGS
 
 PROWL_DB = 3.0                                                       # loud enough to be heard over the bass from half a screen away
@@ -37,7 +38,7 @@ SPOKEN = {"duke": "You can't bury me. I'm a root vegetable.", "widow": "Don't se
 
 def members(group):
     """Imports a group and says which sounds it brought; groups it leans on come first and are not counted."""
-    for first in {"heap": ("world", "boss"), "descent": ("world", "boss", "heap"), "gerald": ("world", "boss", "heap"), "loops": ("boss",), "rescue": ("world", "boss", "heap", "loops")}.get(group, ()): __import__("sfx_" + first)
+    for first in {"heap": ("world", "boss"), "descent": ("world", "boss", "heap"), "gerald": ("world", "boss", "heap"), "loops": ("boss",), "rescue": ("world", "boss", "heap", "loops"), "dungeons": ("growths",), "houses": ("growths",), "bosses": ("growths", "dungeons", "houses")}.get(group, ()): __import__("sfx_" + first)
     before = set(BOOK); __import__("sfx_" + group); return [n for n in BOOK if n not in before]
 
 
@@ -77,6 +78,8 @@ if __name__ == "__main__":
             if n in ENDS: out[n]["ends"] = ENDS[n]
             if n in STAYS: out[n]["stays"] = True
             if n in FRONT: out[n]["front"] = True
+            if n in CARRIES: out[n]["carries"] = 2.0
+            if n == "shovel_swing": out[n]["from"] = [0.045, 0.06, 0.055, 0.05]         # begins where it is about to strike
         for n in [n for n in out if n.startswith("step_")]:           # the same steps, but somebody else's
             out["prowl_" + n[5:]] = out[n] | dict(group="vermin", volume_db=PROWL_DB, max_at_once=6, when="vermin walking near you while you play dead, on the same ground as " + n)
         for n, e in MUSIC.items():
@@ -84,6 +87,7 @@ if __name__ == "__main__":
         for b, line in SPOKEN.items():                                # from last_words.py
             fs = [f"last_words_{b}.ogg"]
             out["last_words_" + b] = dict(group="speech", takes=fs, volume_db=0.0, pitch=[1.0, 1.0], max_at_once=1, loop=False, wait=WAIT[b], seconds=round(max(load(os.path.join(OUT, f)).shape[1] / SR for f in fs), 2), when=f"the end of {b}: {line}")
+        out = {m: v for n, e in out.items() for m, v in (sys.modules["sfx_houses"].bells(e) if n == "bell_calls" else [(n, e)])}
         for f in {f for v in out.values() for f in v["takes"]}: assert os.path.exists(os.path.join(OUT, f)), f
         json.dump(out, open(os.path.join(OUT, "sounds.json"), "w", encoding="utf8", newline="\n"), indent="\t", ensure_ascii=False)
         print(len(out), "names,", len({f for v in out.values() for f in v["takes"]}), "files,", round(sum(os.path.getsize(os.path.join(OUT, f)) for f in {f for v in out.values() for f in v["takes"]}) / 1e6, 2), "MB")
