@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/fermented.png-8a832202212754553f2d5663c444e7d
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

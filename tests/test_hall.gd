@@ -5,6 +5,7 @@ extends SceneTree
 const Bot := preload("res://tests/bot.gd")
 const Level := preload("res://level.gd")
 const House := preload("res://dampley_hall.gd")
+const Sound := preload("res://sound.gd")
 const Dampley := preload("res://dampley.gd")
 
 var world: Node2D
@@ -515,7 +516,7 @@ func _room() -> void:
 					at = next
 				most = maxf(most, far / player.SPEED)
 	print("    doors in plain sight 0 to 3: %s, the longest way %.1f s" % [seen, most])
-	check(seen[0] == 0 and most <= Dampley.RINGS[1], "one of them always, and all of them within his shortest bell")
+	check(seen[0] == 0 and most <= 3.4, "one of them always, and all of them within 3.4 seconds, however long his bell rings")
 
 
 ## In the Bedroom, his lordship awake.
@@ -531,7 +532,19 @@ func _first() -> void:
 	check(await until(func(): return lord.mode == "reach", 3.0) > 0.0, "First of all he rings")
 	var index: int = lord._last
 	check(not world.level.mats.any(func(mat): return mat.has("lit")) and lord.bell.is_empty(), "nothing is lit before he pulls")
-	var reached := await until(func(): return not lord.bell.is_empty() or world.level.mats.any(func(mat): return mat.has("lit")), 2.0)
+	var tugs := []
+	var silent: bool = Sound.off
+	Sound.off = false  # it goes to the silent sound card
+	Sound._last_time.erase("rope_pulled")
+	var since := [0.0]
+	var reached := await until(func():
+		since[0] += 1.0 / 60.0
+		if Sound._last_time.has("rope_pulled"):
+			tugs.append(since[0])
+		return not lord.bell.is_empty() or world.level.mats.any(func(mat): return mat.has("lit")), 2.0)
+	Sound.off = silent
+	Sound._wanted.clear()
+	check(tugs.size() > 0 and absf(tugs[0] - Dampley.TUGS) < 0.1, "one hears the rope when his arm goes down with it, not before (%s)" % [tugs.slice(0, 2)])
 	check(absf(reached - 1.0) < 0.1, "that takes a second (%.1f)" % reached)
 	check(world.level.mats[index].get("rings", false) and world.level.mats[index].get("lit", false) and lord.bell.get("mat") == index, "bell, light and door come together")
 	var took := await until(func(): return lord.bell.is_empty(), 8.0)

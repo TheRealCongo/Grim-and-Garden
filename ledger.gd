@@ -328,8 +328,8 @@ static func fastest(boss: String) -> float:
 
 
 ## What the end of a world adds, won or not. `result` is "won", "lost" or "gave_up" (which is no death), `depth` that world's number from 1.
-## `by`: who beat you, or whom you beat.
-static func run_over(result: String, depth: int, seconds: float, by := "", hit_gerald := false) -> void:
+## `by`: who beat you, or whom you beat. `above`: the seconds this grave took in the worlds before.
+static func run_over(result: String, depth: int, seconds: float, by := "", hit_gerald := false, above := 0.0) -> void:
 	last = {"result": result, "by": by, "hit_gerald": hit_gerald}
 	add("runs")
 	if count("runs") % 10 == 0:
@@ -338,7 +338,47 @@ static func run_over(result: String, depth: int, seconds: float, by := "", hit_g
 	_counts.furthest = maxf(_counts.get("furthest", 0.0), depth)
 	if result == "lost":
 		add("deaths")
+		if by != "":  # giving up on Hardcore is a death too, but nobody did it
+			_died(by, depth, above + seconds)
 	save_file()
+
+
+## For the headstones, see stones(). All of it is in the counts, killer and world in the name: a game from before this keeps counts it does not know,
+## and would drop anything else the next time it writes.
+static func _died(by: String, depth: int, seconds: float) -> void:
+	add("killed_%d_%s" % [depth, by])
+	_counts["longest_" + by] = maxf(seconds, _counts.get("longest_" + by, 0.0))
+	_counts["shortest_" + by] = minf(seconds, _counts.get("shortest_" + by, INF))
+
+
+## Four of the headstones, each [killer, number], or empty as long as nobody has died since this is counted. `usual`: who did it most often, and how
+## often. `deepest`: who did it most often in the deepest world anybody died in, and which. `longest`, `shortest`: the grave in seconds, all its worlds.
+static func stones() -> Dictionary:
+	var times := {}
+	var there := {}
+	var deepest := 0
+	var found := {"usual": [], "deepest": [], "longest": [], "shortest": []}
+	var ids := _counts.keys()
+	ids.sort()  # as many of each: always the same one, before and after a save
+	for id: String in ids:
+		var much: float = _counts[id]
+		if id.begins_with("killed_"):
+			var parts := id.split("_", true, 2)
+			times[parts[2]] = times.get(parts[2], 0.0) + much
+			if int(parts[1]) > deepest:
+				deepest = int(parts[1])
+				there = {}
+			if int(parts[1]) == deepest:
+				there[parts[2]] = much
+		elif id.begins_with("longest_") and (found.longest.is_empty() or much > found.longest[1]):
+			found.longest = [id.trim_prefix("longest_"), much]
+		elif id.begins_with("shortest_") and (found.shortest.is_empty() or much < found.shortest[1]):
+			found.shortest = [id.trim_prefix("shortest_"), much]
+	if deepest > 0:
+		var usual: String = times.keys().reduce(func(one, other): return other if times[other] > times[one] else one)
+		found.usual = [usual, int(times[usual])]
+		found.deepest = [there.keys().reduce(func(one, other): return other if there[other] > there[one] else one), deepest]
+	return found
 
 
 ## How many deaths running that makes for the same killer. `boss` is the one who waited in that world, `vermin` whether it was some of his.

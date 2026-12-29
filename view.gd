@@ -292,6 +292,7 @@ class Bank:
 	var outs := PackedVector2Array()  # where each face looks
 	var storeys := PackedInt32Array()  # in a house: on which floor lies what is before each face, by its number in _storeys
 	var ends := PackedVector2Array()  # how far along the outline each face begins and ends, for its paint
+	var around: Array[Array] = []  # out in the world, two for each face: where the others look that meet it at its first end, and at its second
 	var heights := {}  # step of the view -> the height of each point
 	var hard := false
 	var torn := false  # its faces are the side of a tunnel
@@ -312,7 +313,7 @@ class Bank:
 	var drawn := -1  # the step for which the rest is right, or -1
 	var top: PackedVector2Array
 	var rims: Array[PackedVector2Array] = []
-	var sides: Array[Array] = []  # [corners, shades, paint, the shadow at its foot, how much light its edge catches, the floor it is on]
+	var sides: Array[Array] = []  # [corners, shades, paint, the shadow at its foot, how much light its edge catches, the floor it is on, two for its bright line, whether the earth ends at either end]
 
 
 ## Banks that lie side by side as seen from one step of the view: one mesh, because every mesh costs the same to draw.
@@ -1131,6 +1132,7 @@ func _recut(tiles: Array) -> void:
 
 func _cut_anew(cells: Array[Vector2i]) -> void:
 	var made := _cut_banks(cells, false, true)
+	_walls_by.clear()  # the old pieces are in there
 	for cell in cells:
 		var old: Bank = banks.get(cell)
 		var new: Bank = made.get(cell)
@@ -1142,6 +1144,16 @@ func _cut_anew(cells: Array[Vector2i]) -> void:
 			_mend_strip(eighth, cell, old, new)
 		if not _ahead_done.is_empty():
 			_ahead_done[cell.y * world.level.size.x + cell.x] = 0
+	if world.level.straight:
+		var near := {}
+		for cell in cells:
+			for y in range(-4, 5):
+				for x in range(-4, 5):
+					near[cell + Vector2i(x, y)] = true
+		for cell: Vector2i in near:  # and in what those around hide, and how low their cuts reach, see _outlines()
+			if banks.has(cell):
+				banks[cell].hides.clear()
+				banks[cell].shapes.clear()
 
 
 func _mend_strip(eighth: int, cell: Vector2i, old: Bank, new: Bank) -> void:
@@ -1580,6 +1592,7 @@ func _cut_banks(cells: Array[Vector2i], closed: bool, anew := false) -> Dictiona
 			part.spot = bank.spot
 			bank.beside = part
 		made[cell] = bank
+	_look_round_corners(made, cells, anew or closed)
 	if closed:  # painted like the open ones, wherever both have the same face
 		for name: int in starts:
 			starts[name][0].ends[starts[name][1]] = _painted.get(name, Vector2(0, 0.13))
@@ -1703,6 +1716,60 @@ func _hardness(tile: Vector2i) -> float:
 				share += weight if kind == Level.HARD else 0.0
 	share = share / maxf(all, 1.0) + (_scatter(tile) % 100 - 50) * 0.003
 	return clampf(share, 0.6, 1.0) if level.tile_at(tile) == Level.HARD else clampf(share, 0.0, 0.4)
+
+
+## A face has to know where those look that meet it: where all of them turn away from us, the earth ends in the picture. `beside`: what
+## was not cut now lies around it, and goes on from there.
+func _look_round_corners(made: Dictionary, cells: Array[Vector2i], beside: bool) -> void:
+	var meet := {}  # name of an end -> where the faces look that have it
+	var all: Array = made.values()
+	if beside:
+		var cut := {}
+		for cell in cells:
+			cut[cell] = true
+		for cell: Vector2i in made:
+			for side: Vector2i in Level.SIDES:
+				if not cut.has(cell + side) and banks.has(cell + side):
+					cut[cell + side] = true
+					all.append(banks[cell + side])
+	for bank: Bank in all:
+		for k in bank.faces.size():
+			for end in [2, 3]:
+				var name := bank.faces[k][end]
+				if meet.has(name):
+					meet[name].append(bank.outs[k])
+				else:
+					meet[name] = [bank.outs[k]]
+	for bank: Bank in made.values():
+		for k in bank.faces.size():
+			for end in [2, 3]:
+				var others: Array = meet[bank.faces[k][end]].duplicate()
+				others.erase(bank.outs[k])
+				bank.around.append(others)
+
+
+## Whether the earth ends in the picture at the first end of this face, and at its second.
+func _ends_here(bank: Bank, face: int) -> Array[bool]:
+	var ends: Array[bool] = [false, false]
+	if not bank.around.is_empty():
+		for i in 2:
+			var others := bank.around[face * 2 + i]
+			ends[i] = not others.is_empty()
+			for out: Vector2 in others:
+				if out.dot(_nearer) > 0.02:
+					ends[i] = false
+	return ends
+
+
+## Where the earth ends the shadow at its foot fades out sideways too: [three corners] for each such end.
+func _shadow_ends(side: PackedVector2Array, ends: Array) -> Array[PackedVector2Array]:
+	var fades: Array[PackedVector2Array] = []
+	var aside := Vector2(signf(side[0].x - side[1].x) * FOOT * 0.8, 0)
+	if ends[0]:
+		fades.append(PackedVector2Array([side[3], side[3] + aside, side[3] + Vector2(0, FOOT)]))
+	if ends[1]:
+		fades.append(PackedVector2Array([side[2], side[2] - aside, side[2] + Vector2(0, FOOT)]))
+	return fades
 
 
 ## The outline runs on into what was not cut: there its paint begins, and runs along the new part.
@@ -2018,7 +2085,7 @@ func _lay_bank(bank: Bank) -> void:
 			var foot := [bank.top[j] + Vector2(0, tall[j] - low), bank.top[i] + Vector2(0, tall[i] - low)]
 			bank.rims.append(PackedVector2Array([bank.top[i], bank.top[j]]))
 			bank.sides.append([PackedVector2Array([bank.top[i], bank.top[j], foot[0], foot[1]]), PackedColorArray([dark, dark, dark, dark]),
-				PackedVector2Array([Vector2(0, 0), Vector2(0.06, 0), Vector2(0.06, 0.6), Vector2(0, 0.6)]), PackedVector2Array([foot[1], foot[0], foot[0], foot[1]]), border[3] * border[3], _storeys.keys().find(_floor_before((bank.flats[i] + bank.flats[j]) / 2.0))])
+				PackedVector2Array([Vector2(0, 0), Vector2(0.06, 0), Vector2(0.06, 0.6), Vector2(0, 0.6)]), PackedVector2Array([foot[1], foot[0], foot[0], foot[1]]), border[3] * border[3], _storeys.keys().find(_floor_before((bank.flats[i] + bank.flats[j]) / 2.0)), Vector2(0, -3), Vector2(0, -3), [false, false]])
 	if bank.seam.size() == 2:
 		bank.rims.append(PackedVector2Array([bank.top[bank.seam[0]], bank.top[bank.seam[1]]]))
 	for k in bank.faces.size():
@@ -2030,6 +2097,11 @@ func _lay_bank(bank: Bank) -> void:
 			continue
 		var light := clampf(0.8 - laid.basis_xform(out).x * 0.22, 0.5, 1.0)
 		var bright := Color(BANK_FACE * light, 1.0)
+		var rise := Vector2(0, -3)  # how far the bright line lies in from the edge
+		if world.level.straight:  # along the joint to the next piece: straight up it would end on that one, which may be drawn later
+			var edge := bank.top[j] - bank.top[i]
+			var inward := laid.basis_xform(-out)
+			rise = inward * edge.cross(rise) / edge.cross(inward)
 		for part: Array in _parts_of(bank, k, feet):
 			var from := bank.top[i].lerp(bank.top[j], part[0])
 			var to := bank.top[i].lerp(bank.top[j], part[1])
@@ -2037,7 +2109,16 @@ func _lay_bank(bank: Bank) -> void:
 			var goes_to := lerpf(bank.ends[k].x, bank.ends[k].y, part[1])
 			bank.sides.append([PackedVector2Array([from, to, part[3], part[2]]), PackedColorArray([bright, bright, Color(bright * 0.7, foot_there), Color(bright * 0.7, foot_there)]),
 				PackedVector2Array([Vector2(begins, 0), Vector2(goes_to, 0), Vector2(goes_to, minf((part[3].y - to.y) / full, 1.0)), Vector2(begins, minf((part[2].y - from.y) / full, 1.0))]),
-				PackedVector2Array([part[2], part[3], part[3] + Vector2(0, FOOT), part[2] + Vector2(0, FOOT)]), 1.0, bank.storeys[k] if world.level.straight else 0])
+				PackedVector2Array([part[2], part[3], part[3] + Vector2(0, FOOT), part[2] + Vector2(0, FOOT)]), 1.0, bank.storeys[k] if world.level.straight else 0,
+				rise if part[0] > 0.0 or not _is_corner(bank, k, i) else Vector2(0, -3), rise if part[1] < 1.0 or not _is_corner(bank, k, j) else Vector2(0, -3), _ends_here(bank, k)])
+
+
+## Whether two faces of a piece of wall meet at this point of it.
+func _is_corner(bank: Bank, face: int, point: int) -> bool:
+	for k in bank.faces.size():
+		if k != face and (bank.flats[bank.faces[k][0]].is_equal_approx(bank.flats[point]) or bank.flats[bank.faces[k][1]].is_equal_approx(bank.flats[point])):
+			return true
+	return false
 
 
 func _draw_bank(bank: Bank) -> void:
@@ -2060,8 +2141,13 @@ func _draw_bank(bank: Bank) -> void:
 		_draw_bank(bank.beside)
 	for side in bank.sides:
 		draw_primitive(side[3], [Color(0.03, 0.02, 0.05, 0.6 * there), Color(0.03, 0.02, 0.05, 0.6 * there), Color(0.03, 0.02, 0.05, 0.0), Color(0.03, 0.02, 0.05, 0.0)], [])
+		for fade in _shadow_ends(side[0], side[8]):
+			draw_primitive(fade, [Color(0.03, 0.02, 0.05, 0.6 * there), Color(0.03, 0.02, 0.05, 0.0), Color(0.03, 0.02, 0.05, 0.0)], [])
 		draw_primitive(side[0], side[1] if there == 1.0 else _faded(side[1], there), side[2], _face_paint(bank, side[5]))
 		draw_line(side[0][3], side[0][2], Color(0.07, 0.04, 0.05, 0.55 * there), 3.0)
+		for end in 2:
+			if side[8][end]:
+				draw_line(side[0][end], side[0][3 - end], Color(0.07, 0.04, 0.05, 0.9 * there), 2.5)
 	var shades := bank.shades if there == 1.0 else _faded(bank.shades, there)
 	if bank.top.size() <= 4:
 		draw_primitive(bank.top, shades, bank.paint, _over_paint(bank))
@@ -2071,7 +2157,7 @@ func _draw_bank(bank: Bank) -> void:
 		draw_line(rim[0], rim[1], Color(0.07, 0.04, 0.05, 0.9 * there), 2.5)
 	_draw_wires(bank, bank.top)
 	for side in bank.sides:  # the edge towards you catches the light
-		draw_line(side[0][0] - Vector2(0, 3), side[0][1] - Vector2(0, 3), Color(BANK_RIM, 0.75 * there * side[4]), 2.5)
+		draw_line(side[0][0] + side[6], side[0][1] + side[7], Color(BANK_RIM, 0.75 * there * side[4]), 2.5)
 
 
 ## The same between two steps of the view. Every bank on the screen comes through here in every frame of a turn, so it
@@ -2112,9 +2198,17 @@ func _draw_turning(bank: Bank) -> void:
 			var to := top[i].lerp(top[j], part[1])
 			var ends := Vector2(lerpf(bank.ends[k].x, bank.ends[k].y, part[0]), lerpf(bank.ends[k].x, bank.ends[k].y, part[1]))
 			draw_primitive([part[2], part[3], part[3] + Vector2(0, FOOT), part[2] + Vector2(0, FOOT)], [Color(0.03, 0.02, 0.05, 0.6 * there), Color(0.03, 0.02, 0.05, 0.6 * there), Color(0.03, 0.02, 0.05, 0.0), Color(0.03, 0.02, 0.05, 0.0)], [])
+			var over := _ends_here(bank, k)
+			if over[0] or over[1]:
+				for fade in _shadow_ends(PackedVector2Array([from, to, part[3], part[2]]), over):
+					draw_primitive(fade, [Color(0.03, 0.02, 0.05, 0.6 * there), Color(0.03, 0.02, 0.05, 0.0), Color(0.03, 0.02, 0.05, 0.0)], [])
 			draw_primitive([from, to, part[3], part[2]], [bright, bright, low, low],
 				[Vector2(ends.x, 0), Vector2(ends.y, 0), Vector2(ends.y, minf((part[3].y - to.y) / full, 1.0)), Vector2(ends.x, minf((part[2].y - from.y) / full, 1.0))], _face_paint(bank, bank.storeys[k] if world.level.straight else 0))
 			draw_line(part[2], part[3], Color(0.07, 0.04, 0.05, 0.55 * there), 3.0)
+			if over[0]:
+				rims.append_array([from, part[2]])
+			if over[1]:
+				rims.append_array([to, part[3]])
 	var shades := bank.shades if there == 1.0 else _faded(bank.shades, there)
 	if top.size() <= 4:
 		draw_primitive(top, shades, bank.paint, _over_paint(bank))
@@ -2390,11 +2484,17 @@ func _build_parts(bank: Bank) -> void:
 	var top_lies := PAINT_HARD_TOP if bank.hard else PAINT_TOP
 	for side in bank.sides:
 		plain.call(side[3], Color(0.03, 0.02, 0.05, 0.6), Color(0.03, 0.02, 0.05, 0.0))
+		for fade in _shadow_ends(side[0], side[8]):
+			var white := Vector2(6, PAINT_WHITE + 6)
+			add.call(fade, PackedColorArray([Color(0.03, 0.02, 0.05, 0.6), Color(0.03, 0.02, 0.05, 0.0), Color(0.03, 0.02, 0.05, 0.0)]), PackedVector2Array([white, white, white]))
 		if world.level.straight:
 			side_lies = PAINT_FLOORS[side[5]]
 		var whole := floorf(minf(side[2][0].x, side[2][1].x))
 		add.call(side[0], side[1], Transform2D(0.0, Vector2(side_lies.size), 0.0, Vector2(side_lies.position) - Vector2(whole * side_lies.size.x, 0)) * side[2])
 		line.call(side[0][3], side[0][2], Color(0.07, 0.04, 0.05, 0.55), 3.0)
+		for end in 2:
+			if side[8][end]:
+				line.call(side[0][end], side[0][3 - end], Color(0.07, 0.04, 0.05, 0.9), 2.5)
 	var least := bank.paint[0]
 	for spot in bank.paint:
 		least = least.min(spot)
@@ -2405,7 +2505,7 @@ func _build_parts(bank: Bank) -> void:
 		line.call(wire[0], wire[1], Color("17100f"), 4.0)
 		line.call(wire[0], wire[1], wire[2], 2.0)
 	for side in bank.sides:
-		line.call(side[0][0] - Vector2(0, 3), side[0][1] - Vector2(0, 3), Color(BANK_RIM, 0.75 * side[4]), 2.5)
+		line.call(side[0][0] + side[6], side[0][1] + side[7], Color(BANK_RIM, 0.75 * side[4]), 2.5)
 	if not bank.tiles.is_empty():
 		var before := _covers(bank)
 		if not before.is_empty():
@@ -3311,7 +3411,7 @@ static func _row_of(depth: float) -> int:
 func _cut_beside(strip: Strip, other: Strip, cuts: Dictionary) -> void:
 	for bank in strip.banks:
 		var at := iso(bank.spot)
-		if not other.spots.grow(60.0).has_point(at):
+		if not other.spots.grow(100.0).has_point(at):  # some are exactly 60 away
 			continue
 		var depth := _depth(bank.spot)
 		for behind in other.banks:
@@ -3341,9 +3441,9 @@ func _send_back(standing: Array, early: Dictionary, many: int, hung := {}) -> vo
 			var room := _room_on_wall(item[2])
 			for end: float in [-1.0, 0.0, 1.0]:
 				var there: Vector2 = item[2].pos - item[2].wall * 4.0 + item[2].wall.orthogonal() * end * _half_of_it(item[2]) * TILE
-				var walls_there := _walls_by_tile(Level.tile_of(there))
-				if not walls_there[0].is_empty():
-					places.append([item, there, walls_there[0], [], room])
+				var walls_there := _walls_before(there, room)
+				if not walls_there.is_empty():
+					places.append([item, there, walls_there, [], room])
 					if i < many:
 						_send_from(places[-1], early, sent)
 		elif at != Vector2.INF:
@@ -3376,6 +3476,19 @@ func _send_back(standing: Array, early: Dictionary, many: int, hung := {}) -> vo
 				_send_from(place, early, sent)
 		if sent.is_empty():
 			return
+
+
+## The pieces of wall around that somebody there stands before, however much farther away they are. _walls_by_tile() knows only those that are
+## nearer than the tile, and that is not enough for a door that has moved back, see _hang_behind().
+func _walls_before(at: Vector2, room: Rect2) -> Array:
+	var tile := Level.tile_of(at)
+	_walls_by_tile(tile)
+	var found := []
+	for bank: Bank in _walls_by[-1 - tile.y * stands_wide - tile.x]:
+		var box := _box_of(bank)
+		if box.intersects(room) and _stands_before(at, bank):
+			found.append([bank, _depth(bank.spot), box])
+	return found
 
 
 func _send_from(place: Array, early: Dictionary, sent: Array[Bank]) -> void:
@@ -3514,6 +3627,17 @@ func _outlines(bank: Bank, eighth: float) -> Array:
 			var feet := [lies * bank.flats[j] - Vector2(0, lift_at(bank.flats[j] + bank.outs[k] * 4.0)), lies * bank.flats[i] - Vector2(0, lift_at(bank.flats[i] + bank.outs[k] * 4.0))]
 			shapes.append(PackedVector2Array([top[i], top[j], feet[0], feet[1]]))
 			box = box.expand(feet[0]).expand(feet[1])
+	if eighth == floorf(eighth):  # and the cut where the next piece is lower, see _lay_bank()
+		for border in bank.borders:
+			var other: Bank = banks.get(border[2])
+			var i: int = border[0]
+			var j: int = border[1]
+			if other == null or border[3] < 0.2 or bank.flats[i].direction_to(bank.flats[j]).orthogonal().dot(nearer) <= 0.02:
+				continue
+			var low := _bank_heights(other, int(eighth))[0]
+			if low < tall[i]:
+				shapes.append(PackedVector2Array([top[i], top[j], top[j] + Vector2(0, tall[j] - low), top[i] + Vector2(0, tall[i] - low)]))
+				box = box.expand(shapes[-1][2]).expand(shapes[-1][3])
 	bank.shapes[eighth] = [box, shapes]
 	return bank.shapes[eighth]
 
@@ -3692,7 +3816,7 @@ func _gather_walls(standing: Array) -> void:
 		for row: Array in _strip_rows.values():
 			for strip: Strip in row:
 				for other: Strip in row:
-					if strip != other and strip.spots.grow(60.0).intersects(other.spots):
+					if strip != other and strip.spots.grow(100.0).intersects(other.spots):
 						_cut_beside(strip, other, cuts)
 		_send_back(standing, _early, standing.size())
 		for row: Array in _strip_rows.values():

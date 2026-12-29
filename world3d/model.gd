@@ -4,6 +4,7 @@ extends RefCounted
 
 const Beside := preload("res://beside.gd")
 const FOLDER := "res://models/"
+const ZSTD := 0xFD2FB528  # how such bytes begin: addons/packed_sheets packs the models again for the exported game
 
 static var _known := {}  # name -> Model
 static var _coming := {}  # name -> [the task that reads it, the Model as soon as that is done]
@@ -88,7 +89,8 @@ func _init(name: String, beside := false) -> void:
 	var packed := file.get_32()
 	var plain := file.get_32()
 	var head: Dictionary = JSON.parse_string(file.get_buffer(long).get_string_from_utf8())
-	var bytes := file.get_buffer(packed).decompress(plain, FileAccess.COMPRESSION_DEFLATE)
+	var bytes := file.get_buffer(packed)
+	bytes = bytes.decompress(plain, FileAccess.COMPRESSION_ZSTD if bytes.decode_u32(0) == ZSTD else FileAccess.COMPRESSION_DEFLATE)
 	var part := {}
 	for entry: Array in head.arrays:
 		part[entry[0]] = bytes.slice(int(entry[1]), int(entry[1] + entry[2]))

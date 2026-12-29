@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/weigh_weight_iron.png-cab1fe97abf949cb2a311cb
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

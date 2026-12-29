@@ -35,6 +35,7 @@ func _run() -> void:
 			await _nothing_changes(run_seed)
 		await _a_visit()
 		await _again_from_inside()
+		await _earth_ends()
 	Bot.release_all()
 	failures += errors.report()
 	print("%d passed, %d FAILED" % [passed, failures] if failures else "ALL %d DOOR CHECKS PASSED" % passed)
@@ -172,6 +173,7 @@ func _nothing_changes(run_seed: int) -> void:
 	_compare(before, _all(), free, "seed %d, in, dug and out" % run_seed)
 	world.enter("night")
 	check(world.level.tiles.count(Level.HARD) == hard - opened.size(), "seed %d: the tunnel is still there" % run_seed)
+	_count_ends("in a cave, seed %d, %d tiles dug" % [run_seed, opened.size()], 20)
 	_check_cut()
 	world.leave()
 
@@ -300,3 +302,48 @@ func _pace(graphics: String) -> void:
 			await process_frame
 			frames.append((Time.get_ticks_usec() - last) / 1000.0)
 		print("%s, %s: %.1f ms, the frames after it %.1f %.1f %.1f ms, longest of 30 %.1f ms" % [graphics, what, rules, frames[0], frames[1], frames[2], frames.max()])
+
+
+# ---------------------------------------------------------------- where the earth ends in the picture
+
+## A bank of earth has an ink line down each end of it, where it turns away from us, and nowhere else. Before that it looked cut off
+## with a knife. What the picture says is held against the corners themselves: an end that no other face shares.
+func _earth_ends() -> void:
+	for depth in 4:
+		world.progress.runs = 5
+		world.progress.keys.assign(world.Content.STRATA.slice(0, depth).map(func(entry): return entry.boss))
+		world.progress.strata = depth
+		world.start(20 + depth)
+		await physics_frame
+		_count_ends("in world %d, %s" % [depth + 1, world.strata.name], 1000)
+
+
+func _count_ends(where: String, least: int) -> void:
+	var view = world.view
+	var lines := 0
+	var wrong := 0
+	for eighth in 8:
+		view.step = eighth
+		view.way = 0
+		view._lay(float(eighth))
+		var shares := {}
+		for tile: Vector2i in view.banks:
+			var bank = view.banks[tile]
+			if bank.drawn != eighth:
+				view._lay_bank(bank)
+			for side: Array in bank.sides:
+				for end in 2:
+					var at := Vector2i((side[0][end] * 4.0).round())
+					shares[at] = shares.get(at, 0) + 1
+		for tile: Vector2i in view.banks:
+			for side: Array in view.banks[tile].sides:
+				for end in 2:
+					var at := Vector2i((side[0][end] * 4.0).round())
+					var others := -1
+					for y in range(-1, 2):
+						for x in range(-1, 2):
+							others += shares.get(at + Vector2i(x, y), 0)
+					lines += int(side[8][end])
+					wrong += int(side[8][end] != (others == 0))
+	print("    ends of banks %s: %d lines, %d wrong" % [where, lines, wrong])
+	check(lines >= least and wrong == 0, "every bank of earth ends in a line %s, and only there (%d wrong)" % [where, wrong])

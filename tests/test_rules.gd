@@ -34,7 +34,7 @@ func _run() -> void:
 	world.hide()
 	await physics_frame
 	for group in [_buttons, _directions, _turning, _light, _hidden_places, _facing, _playing_dead, _enemies, _gives_up, _shovel_and_compost, _overfull, _full_jar, _spray_and_dash, _effects,
-			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _sick, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _saved_and_rescued, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _diary, _name, _wipe, _layers, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer,
+			_rotten, _bloom, _burrow, _relics, _pots_and_jars, _gates_and_walls, _choices, _two_spots, _power_ups, _gourd, _synergies, _repairs, _pairs, _old_shelves, _hazards, _vigil, _ambush, _guards, _sick, _tiers, _threat, _cards_tell_the_truth, _limits, _beetle, _duke, _boss_health, _catacombs, _barracks, _heap, _rescue, _saved_and_rescued, _blame, _only_the_shovel, _descent, _farewell, _boss_words, _gerald, _gerald_alone, _left_over, _scouts, _daily, _ledger, _diary, _name, _wipe, _layers, _stones, _pages, _portraits, _evening, _difficulty, _spares, _endings, _bench, _shed, _found_trowel, _shovel_steps, _rake, _scythe, _trowel, _sprayer_steps, _wheezer,
 			_lures, _growths_13, _relics_13, _wares_13, _offers_13, _pairs_13, _seeds, _two_tanks]:
 		var asked := OS.get_cmdline_user_args()
 		if asked.is_empty() or group.get_method() in asked:
@@ -4163,6 +4163,34 @@ func _wipe() -> void:
 	sweep.call()
 	for i in range(1, 10):
 		DirAccess.remove_absolute(books[0] + ".broken" + (str(i) if i > 1 else ""))
+
+
+## What four headstones will tell. Kept in the counts, where a game from before leaves it alone.
+func _stones() -> void:
+	const BOOK := "user://test_stones_ledger.json"
+	const NOTHING := {"usual": [], "deepest": [], "longest": [], "shortest": []}
+	var file := FileAccess.open(BOOK, FileAccess.WRITE)
+	file.store_string('{"counts": {"runs": 38, "deaths": 30, "furthest": 4, "fights_lost_duke": 9}, "killer": "wasp", "killer_again": 2}')
+	file.close()
+	Ledger.open(BOOK)
+	check(Ledger.stones() == NOTHING and Ledger.count("deaths") == 30 and Ledger.killer == "wasp", "an old book opens as before, and its stones start at nothing")
+	Ledger.run_over("won", 1, 400.0, "duke")
+	Ledger.run_over("gave_up", 3, 9.0)
+	Ledger.run_over("lost", 4, 8.0)  # Hardcore, given up
+	check(Ledger.stones() == NOTHING and Ledger.count("deaths") == 31, "neither a win nor giving up is written on a stone")
+	Ledger.run_over("lost", 2, 100.5, "bone_mole", false, 400.0)
+	check(Ledger.stones() == {"usual": ["bone_mole", 1], "deepest": ["bone_mole", 2], "longest": ["bone_mole", 500.5], "shortest": ["bone_mole", 500.5]}, "one death is on all four, with the worlds above it: %s" % Ledger.stones())
+	Ledger.run_over("lost", 1, 19.0, "wasp")
+	Ledger.run_over("lost", 1, 60.0, "wasp")
+	Ledger.run_over("won", 1, 5.0, "duke")
+	Ledger.run_over("won", 4, 5.0, "count", false, 3000.0)
+	var all := {"usual": ["wasp", 2], "deepest": ["bone_mole", 2], "longest": ["bone_mole", 500.5], "shortest": ["wasp", 19.0]}
+	check(Ledger.stones() == all, "two by the same one, one deeper down: %s" % Ledger.stones())
+	Ledger.open(BOOK)
+	check(Ledger.stones() == all, "and on disk: %s" % Ledger.stones())
+	Ledger.open("")
+	check(Ledger.stones() == NOTHING, "a new book has none")
+	DirAccess.remove_absolute(BOOK)
 
 
 ## Every tenth grave keeps what did it. Older books do not know, and say so.

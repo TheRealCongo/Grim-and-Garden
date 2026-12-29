@@ -1,6 +1,32 @@
 {
 	"issues": [
 		{
+			"version": "BETA 1.4.1",
+			"price": "Price: a third less to carry",
+			"headline": "Walls told to wait their turn",
+			"lead": "Some at the back had pushed to the front. One stood across half a door.",
+			"picture": "killer_mole",
+			"caption": "The builder. Swears it was straight.",
+			"stories": [
+				{
+					"title": "Nearest goes in front",
+					"text": "In the Weigh House and Dampley Hall, the wall closer to you now covers the one behind it, and not the other way round. Half a door has been found and given back to its owner."
+				},
+				{
+					"title": "No more nibbles",
+					"text": "The bright line on top of those walls had small notches in it. They are filled, and nobody admits to the teeth marks."
+				},
+				{
+					"title": "Earth gets an edge",
+					"text": "Out in the world, some banks of earth looked cut off with a knife. They now end in a proper ink line, and we have hidden the knife."
+				},
+				{
+					"title": "Packed tighter",
+					"text": "The download is about 230 MB instead of 357. Nobody was left out, but some had to breathe in."
+				}
+			]
+		},
+		{
 			"version": "BETA 1.4",
 			"price": "Price: one growth, any condition",
 			"headline": "Undertaker ignores \"Staff only\"",
@@ -384,13 +410,33 @@
 	],
 	"changes": [
 		{
+			"version": "BETA 1.4.1",
+			"sections": [
+				{
+					"title": "Fixed",
+					"lines": [
+						"Weigh House and Dampley Hall: once the view stands still, a nearer wall lies over the one behind it. Was: sometimes the other way round, and half a door could be covered.",
+						"The bright line on top of the walls there runs through. Was: small notches in it.",
+						"Out in the world, banks of earth end in an ink line. Was: they looked cut off with a knife.",
+						"Lord Dampley's bell rope sounds when he pulls it. Was: when he reached for it."
+					]
+				},
+				{
+					"title": "Smaller",
+					"lines": [
+						"The download is about 230 MB. Was: 357 MB."
+					]
+				}
+			]
+		},
+		{
 			"version": "BETA 1.4",
 			"sections": [
 				{
 					"title": "Dungeons",
 					"lines": [
 						"Three dungeons: The Weigh House in world 1, The Night Shift in world 2, Dampley Hall in world 4. Was: none.",
-						"How often: 40 times in 100, each of these worlds has its dungeon. So a run can have none, or all three. The seed decides.",
+						"How often: each of these worlds has its dungeon 40% of the time. So a run can have none, or all three. The seed decides.",
 						"The key: one mini-boss of that world has it, beside the wax seal he always had. With the key, the door is on your map. Try the door without it, and you are told who has it. Wax seals and the boss's gate work as before.",
 						"You never have to go in, and you may come out and go in again, until the boss of that world falls. Then the door stays shut, and the dungeon is gone for this run.",
 						"Inside: rooms dug anew each time, and a big one at the end. Stay out of the room of Alderman Suet or Lord Dampley for 5 seconds, and he has all his health again.",

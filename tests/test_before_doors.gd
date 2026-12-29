@@ -1,6 +1,7 @@
 extends SceneTree
 ## Whoever stands before a door of a house is drawn after it: the way out, every gate, the doors of the bedroom and the ropes, with the
 ## undertaker close to the wall at the left end, in the middle and at the right end, from all eight sides and half way between two of them.
+## And the bright line on top of a wall: each piece of it ends on its own piece of wall, or the next one covers its end and leaves a notch.
 ##   ... --headless --fixed-fps 60 -s tests/test_before_doors.gd -- <weigh_house or dampley_hall> <first seed> <how many seeds>
 
 const Bot := preload("res://tests/bot.gd")
@@ -12,6 +13,8 @@ var world: Node2D
 var looks := 0
 var wrong := {}  # what -> how often it lay over him
 var missing := 0
+var lines := 0
+var beside := 0  # ends of the bright line that lie on another piece of wall
 
 
 func _initialize() -> void:
@@ -38,10 +41,31 @@ func _run() -> void:
 		for enemy in world.enemies.duplicate():
 			enemy.position = Vector2(-5000, -5000)
 			enemy.set_physics_process(false)
+		_bright_lines()
 		await _house(dice)
-	print("%s %s: %d looks at somebody before a door, door over him: %s, %d doors not drawn, %d script errors" % [
-		"PASS" if looks > 0 and wrong.is_empty() and missing == 0 and errors._many == 0 else "FAIL", words[0], looks, wrong, missing, errors._many])
-	quit(0 if looks > 0 and wrong.is_empty() and missing == 0 and errors._many == 0 else 1)
+	print("%s %s: %d looks at somebody before a door, door over him: %s, %d doors not drawn, %d of %d ends of the bright line beside their piece of wall, %d script errors" % [
+		"PASS" if looks > 0 and wrong.is_empty() and missing == 0 and lines > 0 and beside == 0 and errors._many == 0 else "FAIL", words[0], looks, wrong, missing, beside, lines, errors._many])
+	quit(0 if looks > 0 and wrong.is_empty() and missing == 0 and lines > 0 and beside == 0 and errors._many == 0 else 1)
+
+
+func _bright_lines() -> void:
+	var view = world.view
+	for eighth in 8:
+		view.step = eighth
+		view.way = 0
+		view._lay(float(eighth))
+		for bank in view.banks.values():
+			view._lay_bank(bank)
+			for side: Array in bank.sides:
+				if not bank.faces.any(func(face): return [bank.top[face[0]], bank.top[face[1]]].all(func(end): return absf((end - side[0][0]).cross(side[0][1] - side[0][0])) < 1.0)):
+					continue  # a step where the wall gets lower
+				for k in 2:
+					var end: Vector2 = side[0][k] + (side[6 + k] if side.size() > 6 else Vector2(0, -3))
+					var inside := Geometry2D.is_point_in_polygon(end, bank.top)
+					for i in bank.top.size():
+						inside = inside or Geometry2D.get_closest_point_to_segment(end, bank.top[i], bank.top[(i + 1) % bank.top.size()]).distance_to(end) < 0.6
+					lines += 1
+					beside += int(not inside)
 
 
 func _house(dice: int) -> void:

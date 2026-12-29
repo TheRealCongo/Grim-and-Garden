@@ -6,6 +6,7 @@ extends "res://tactics.gd"
 const Level := preload("res://level.gd")
 
 const REACHES := 1.0  # for the bell rope: it comes down, he has it, he pulls. Door and mat light up at the pull, with the bell
+const TUGS := 0.6  # so far into it his arm goes down with the rope, see art_source/dungeon/dampley_model.py
 const RINGS := [4.4, 4.0]  # until the door opens, in his first and second half: time to walk to the furthest from any corner
 const FIRST_RINGS := 5.6  # until somebody has poured once: time to read what to do, and to walk
 const RINGS_EVERY := 9.0
@@ -135,6 +136,8 @@ func _physics_process(delta: float) -> void:
 		world.player.tell("He looks down his own collar. \"Perkins! Where am I?\"")
 	clock -= delta
 	windup_left = maxf(clock, 0.01) if mode in ["reach", "pan", "fold"] else 0.0
+	if mode == "reach" and clock <= REACHES - TUGS and clock + delta > REACHES - TUGS:
+		Sound.play("rope_pulled", position)
 	match mode:
 		"rest":
 			rush_direction = position.direction_to(last_known)
@@ -220,7 +223,6 @@ func _reach() -> void:
 		_last = plain[0]
 	_since_bell = 0.0
 	_begin("reach", REACHES)
-	Sound.play("rope_pulled", position)
 
 
 func _ring() -> void:

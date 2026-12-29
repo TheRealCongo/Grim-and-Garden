@@ -238,7 +238,7 @@ func _paused_chose(what: String) -> void:
 
 func _book() -> void:
 	var result: String = "won" if world.over != "lost" else "gave_up" if _gave_up and world.progress.difficulty != "hardcore" else "lost"
-	Ledger.run_over(result, Content.STRATA.find(world.strata) + 1, world.time, world.strata.boss if result == "won" else "" if _gave_up else world.player.killer, world.gerald_hit)
+	Ledger.run_over(result, Content.STRATA.find(world.strata) + 1, world.time, world.strata.boss if result == "won" else "" if _gave_up else world.player.killer, world.gerald_hit, world.time_above)
 	if world.daily != "":
 		Ledger.dug_daily(world.daily, result, Content.STRATA.find(world.strata) + 1, world.seals, world.time_above + world.time)
 

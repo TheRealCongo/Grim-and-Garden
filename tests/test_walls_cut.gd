@@ -1,11 +1,12 @@
 extends SceneTree
 ## Whether a wall is ever drawn over something that stands or hangs before it, in every room of a house and all eight views, and whether
 ## what stands behind one shines through it. Looks at the order in which view.gd draws, so it needs no picture:
-##   ... --headless --fixed-fps 60 -s tests/test_walls_cut.gd -- <weigh_house or dampley_hall> [<seed word or number>] [<how many seeds>] [turning]
+##   ... --headless --fixed-fps 60 -s tests/test_walls_cut.gd -- <weigh_house or dampley_hall> [<seed word or number>] [<how many seeds>] [turning] [places=<how many>]
 
 const Bot := preload("res://tests/bot.gd")
 const Level := preload("res://level.gd")
 const View := preload("res://view.gd")
+const EDGE := 0.2  # a wall that is turned to us no more than this is seen from its narrow side: nobody stands before it
 const LEAST := 30.0  # square pixels of a thing that have to be gone
 
 var world: Node2D
@@ -13,6 +14,7 @@ var cuts := {}  # what -> [how often, the largest, where]
 var shines := {}
 var holes := {}
 var frames := 0
+var _places := 0  # beside walls, or 0 for as many as usual
 var pairs := 0
 var last := -1
 var stands := {}  # who -> where at the last look
@@ -27,6 +29,9 @@ func _run() -> void:
 	var errors = load("res://tests/errors.gd").listen()
 	var words := OS.get_cmdline_user_args()
 	var many := int(words[2]) if words.size() > 2 else 1
+	for word in words:
+		if word.begins_with("places="):
+			_places = int(word.trim_prefix("places="))
 	world = Bot.open(self, false)
 	await physics_frame
 	for index in many:
@@ -66,8 +71,10 @@ func _look(turning: bool) -> void:
 				if level.tile_at(tile + side) == Level.WALL:
 					by_wall.append(Level.middle(tile) + Vector2(side) * 5.0 + Vector2(side).orthogonal() * randf_range(-20.0, 20.0))
 					break
+	seed(level.size.x * 1000 + by_wall.size())  # the same places on a slow computer and on a fast one
 	by_wall.shuffle()
-	by_wall.resize(mini(by_wall.size(), 20 if turning else 160))
+	by_wall.resize(mini(by_wall.size(), _places if _places > 0 else 20 if turning else 160))
+	print("PLACES ", by_wall.map(func(at): return Vector2i(at)))  # so that a red run can be found again
 	print("%d places by a wall, %d doors" % [by_wall.size(), level.gates.size()])
 	for open in [false, true]:  # then with every door open: more to see, and rooms behind the walls of others
 		for index in level.gates.size() if open else 0:
@@ -128,6 +135,8 @@ func _check() -> void:
 				holes["a piece drawn twice"] = [1, 0, ""]
 			places[what] = i
 		else:
+			if all[i][1].get_method() == "_draw_picture" and all[i][0] < view._depth(view._foot_of_it(what)):  # it hangs on the far side
+				continue
 			var thing := _thing(all[i][1].get_method(), what)
 			if not thing.is_empty():
 				things.append([i] + thing)
@@ -236,7 +245,7 @@ func _is_before(foot: Vector2, bank) -> bool:
 	var fronts := 0
 	var seen := 0
 	for k in bank.faces.size():
-		if bank.outs[k].dot(nearer) > 0.02:
+		if bank.outs[k].dot(nearer) > EDGE:
 			seen += 1
 			if (foot - (bank.flats[bank.faces[k][0]] + bank.flats[bank.faces[k][1]]) / 2.0).dot(bank.outs[k]) >= -1.0:
 				fronts += 1
@@ -245,7 +254,7 @@ func _is_before(foot: Vector2, bank) -> bool:
 	if fronts > 0:
 		return true
 	for out: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		if out.dot(nearer) > 0.02 and Array(bank.flats).all(func(point): return (foot - point).dot(out) >= -1.0):
+		if out.dot(nearer) > EDGE and Array(bank.flats).all(func(point): return (foot - point).dot(out) >= -1.0):
 			return true
 	return false
 

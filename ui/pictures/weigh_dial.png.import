@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/weigh_dial.png-f4a6e968a0a2fa997b99cadb6101fb
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

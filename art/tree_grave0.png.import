@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/tree_grave0.png-94dcfaec53b1e939d72f1e9956b1b
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
